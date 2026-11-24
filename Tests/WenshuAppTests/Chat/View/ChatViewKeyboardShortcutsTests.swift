@@ -1,9 +1,10 @@
 //
 //  ChatViewKeyboardShortcutsTests.swift · Wenshu · T37-KEYBOARD-SHORTCUTS (2026-09-18)
 //
-//  Verifies the two new keyboard shortcuts registered in ChatView:
+//  Verifies the chat view's keyboard shortcuts:
 //    - ⌘K → focus the chat input (inputFocused = true)
 //    - ⌘L → clear chat (vm.inputText = "" + vm.startNewSession())
+//    - one chord, one owner (= the view's shortcut set names no chord twice)
 //
 
 import Foundation
@@ -96,5 +97,22 @@ struct ChatViewKeyboardShortcutsTests {
         // unchanged.
         #expect(inputBarSrc.contains("HStack(alignment: .bottom, spacing: 10) {"))
         #expect(!chatViewSrc.contains("HStack(alignment: .bottom, spacing: 10) {"))
+    }
+
+    /// One chord, one owner: the chat view's shortcut set must not name the
+    /// same chord twice (= two controls answering one chord is a SwiftUI
+    /// detail, not a product decision).
+    @Test func no_chord_is_bound_twice() throws {
+        let src = try SourceLocator.readGroup(prefixed: "ChatView")
+        let pattern = #"\.keyboardShortcut\("([^"]*)", modifiers: \[([^\]]*)\]\)"#
+        let regex = try NSRegularExpression(pattern: pattern)
+        let ns = src as NSString
+        var counts: [String: Int] = [:]
+        for match in regex.matches(in: src, range: NSRange(location: 0, length: ns.length)) {
+            let key = ns.substring(with: match.range(at: 1)) + "|" + ns.substring(with: match.range(at: 2))
+            counts[key, default: 0] += 1
+        }
+        let duplicated = counts.filter { $0.value > 1 }.keys.sorted()
+        #expect(duplicated.isEmpty, "the chat view binds one chord twice: \(duplicated)")
     }
 }

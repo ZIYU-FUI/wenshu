@@ -19,8 +19,6 @@ extension ChatView {
     /// Each button is hidden: = = it exists only to carry a shortcut.
     @ViewBuilder
     var keyboardShortcuts: some View {
-        // The compression pill dropped entirely - ⌘L → clear the input + the
-        // chat (= one keystroke returns the composer to an empty focused state)
         Button("Focus input") {
             inputFocused = true
         }
@@ -28,6 +26,8 @@ extension ChatView {
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
+        // ⌘L = clear chat (= one keystroke clears the input, starts a new
+        // session, and gives the composer the focus back).
         Button("Clear chat") {
             vm.inputText = ""
             vm.startNewSession()
@@ -230,7 +230,7 @@ extension ChatView {
         // them); = there is no popover or sheet (= the body just NSLogs a
         // cheat-sheet). Hidden Button pattern.
         Button("Show shortcuts") {
-            wenshuLogger.info("[wenshu.shortcuts] ⌘K focus input · ⌘L clear chat · ⌘N new chat · ⌘P print · ⌘R reload · ⌘. cancel streaming · ⌘⇧C copy conversation · ⌘⇧D copy last assistant · ⌘⇧E edit last user · ⌘⇧G regenerate · ⌘⇧K clear chat (in-place) · ⌘⇧O open chat markdown · ⌘⇧S export markdown · ⌥T toggle theme")
+            wenshuLogger.info("[wenshu.shortcuts] ⌘K focus input · ⌘L clear chat (new session) · ⌘N new chat · ⌘P print · ⌘R reload · ⌘. cancel streaming · ⌘⇧C copy conversation · ⌘⇧D copy last assistant · ⌘⇧E edit last user · ⌘⇧F code block · ⌘⇧G regenerate · ⌘⇧K clear chat (in place) · ⌘⇧O open chat markdown · ⌘⇧S export markdown · ⌥T toggle theme")
         }
         .keyboardShortcut("?", modifiers: [.command])
         .frame(width: 0, height: 0)
@@ -339,20 +339,18 @@ extension ChatView {
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
-        // ⌘K + ⇧⌘K = "insert code block" (= a wenshu-defined code
-        // fence toggle shortcut variant; = in wenshu =
-        // wraps the current chat input text in a Markdown code fence ``` ```
-        // for future syntax highlighting). Pairs with ⌘B / ⌘I / ⌘⇧X = the
-        // markdown formatting quartet. Note: already uses ⌘K for "focus
-        // input"; uses ⌘⇧K (= shift modifier) to avoid collision with 's ⌘K.
-        // Hidden Button pattern.
+        // ⌘⇧F = "insert code block" (= in wenshu = wraps the current chat
+        // input text in a Markdown code fence ``` ```). Sits with ⌘B / ⌘I /
+        // ⌘⇧X / ⌘⇧Q = the markdown formatting family. ⌘⇧K is the
+        // clear-chat control's chord (= one chord, one owner). Hidden Button
+        // pattern.
         Button("Wrap selection in code block") {
             let current = vm.inputText
             let coded = "```\n\(current)\n```"
             vm.inputText = coded
             wenshuLogger.info("[wenshu.codeblock] wrapped \(current.count) chars in ``` ```")
         }
-        .keyboardShortcut("k", modifiers: [.command, .shift])
+        .keyboardShortcut("f", modifiers: [.command, .shift])
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
