@@ -6,13 +6,12 @@
 //  a Markdown blockquote, prefixing each line with "> ").
 //
 
-import Testing
 import Foundation
+import Testing
 @testable import WenshuApp
 
 @Suite("ChatView quote shortcut (T102)")
 struct ChatViewQuoteShortcutTests {
-
     /// T102 contract: ⌘⇧Q shortcut registered.
     @Test func cmd_shift_q_shortcut_registered() throws {
         let src = try SourceLocator.readGroup(prefixed: "ChatView")
@@ -22,13 +21,13 @@ struct ChatViewQuoteShortcutTests {
     /// T102 contract: Button body wraps vm.inputText with "> " prefix.
     @Test func body_wraps_input_text_in_quote() throws {
         let src = try SourceLocator.readGroup(prefixed: "ChatView")
-        let btnPos = src.range(of: "Button(\"Wrap selection in blockquote\")")!
+        let btnPos = try #require(src.range(of: "Button(\"Wrap selection in blockquote\")"))
         let startOffset = src.distance(from: src.startIndex, to: btnPos.upperBound)
         let endOffset = min(startOffset + 1500,
                             src.distance(from: src.startIndex, to: src.endIndex))
         let startIdx = src.index(src.startIndex, offsetBy: startOffset)
         let endIdx = src.index(src.startIndex, offsetBy: endOffset)
-        let block = String(src[startIdx..<endIdx])
+        let block = String(src[startIdx ..< endIdx])
         #expect(block.contains("let current = vm.inputText"))
         #expect(block.contains("let lines = current.split(separator:"))
         #expect(block.contains("let quoted = lines.map"))
@@ -39,18 +38,21 @@ struct ChatViewQuoteShortcutTests {
     /// T102 contract: button is visually hidden.
     @Test func quote_button_is_visually_hidden() throws {
         let src = try SourceLocator.readGroup(prefixed: "ChatView")
-        let cmdShiftQIdx = src.range(of: ".keyboardShortcut(\"q\", modifiers: [.command, .shift])")!
+        let cmdShiftQIdx = try #require(src.range(of: ".keyboardShortcut(\"q\", modifiers: [.command, .shift])"))
         let after = src[cmdShiftQIdx.upperBound...]
         #expect(after.contains(".frame(width: 0, height: 0)"))
         #expect(after.contains(".opacity(0)"))
         #expect(after.contains(".accessibilityHidden(true)"))
     }
 
-    /// T102 contract: T101 ⌘⇧K code-block shortcut preserved.
+    /// The quote's contract: the ⌘⇧F code-block shortcut preserved (= on the
+    /// code-block control's OWN block, = = so the clear-chat control's chord
+    /// cannot satisfy it).
     @Test func t101_codeblock_preserved() throws {
         let src = try SourceLocator.readGroup(prefixed: "ChatView")
-        #expect(src.contains(".keyboardShortcut(\"k\", modifiers: [.command, .shift])"))
         #expect(src.contains("Button(\"Wrap selection in code block\")"))
+        let block = codeBlockControlBlock(src)
+        #expect(block.contains(".keyboardShortcut(\"f\", modifiers: [.command, .shift])"))
     }
 
     /// T102 contract: T95 ⌘⇧X strikethrough shortcut preserved.
@@ -81,7 +83,7 @@ struct ChatViewQuoteShortcutTests {
 
     /// T102 contract: HStack invariant preserved.
     @Test func hstack_invariant_preserved() throws {
-        // 
+        //
         // row out of ChatView.swift into ChatInputBarView.swift (= the top
         // layer; = the user-interactive controls). The hidden Button("Wrap selection in blockquote") Button
         // (= a hidden keyboard-shortcut Button outside the visible input
@@ -102,5 +104,18 @@ struct ChatViewQuoteShortcutTests {
         // ScrollViewReader; = not inside the input row).
         #expect(chatViewSrc.contains("Button(\"Wrap selection in blockquote\")"))
         #expect(!inputBarSrc.contains("Button(\"Wrap selection in blockquote\")"))
+    }
+
+    /// The code-block control's OWN binding: the text from its button label
+    /// through the end of the LINE that holds its `.keyboardShortcut(…)`
+    /// (= = so the clear-chat control's chord cannot satisfy it, = = and the
+    /// next control's binding is not inside the slice).
+    private func codeBlockControlBlock(_ src: String) -> String {
+        guard let label = src.range(of: "Button(\"Wrap selection in code block\")") else { return "" }
+        let after = src[label.upperBound...]
+        guard let chord = after.range(of: ".keyboardShortcut(") else { return "" }
+        let rest = after[chord.lowerBound...]
+        guard let lineEnd = rest.firstIndex(of: "\n") else { return String(rest) }
+        return String(rest[rest.startIndex ..< lineEnd])
     }
 }
