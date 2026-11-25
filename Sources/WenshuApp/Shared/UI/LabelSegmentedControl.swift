@@ -166,9 +166,9 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
     /// The AppKit control size (= the segment's own height and hit area; =
     /// `NSControl.ControlSize`).
     ///
-    /// The shared default is `.large` (= the macOS inspector-body
-    /// tab pill canonical; = 28 PT; = what the inspector body and the
-    /// editor tab strip have always used). A call site that wants the
+    /// The shared default is `.large` (= the value this parameter carries
+    /// when a call site says nothing; = 28 PT; = neither call site in
+    /// Sources/ uses it: = = `.regular` and `.small`). A call site that wants the
     /// smaller control passes `.small` (= 20 PT; = the size Apple ships for
     /// a compact switcher). The control size is the ONLY knob that changes
     /// the drawn capsule's height: AppKit draws the capsule to fill the
@@ -496,10 +496,10 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
         // the title budget is the share MINUS that inset
         // (`PaneTabStripTitle.fitted`). The control size (= the segment's
         // own height, hit area and label font) is the per-call-site knob; =
-        // the shared default is `.large` (= the inspector body and the
-        // editor tab strip both use it). RATIONALE: the size affects
-        // the system's accessibility math, the standard hit area,
-        // and the
+        // the shared default is `.large` (= neither call site in Sources/
+        // uses it: = = InspectorStylePresetPicker passes `.regular`,
+        // EditorTabStrip passes `.small`). RATIONALE: the size affects the
+        // system's accessibility math, the standard hit area, and the
         // system-supplied Liquid Glass rendering at the OS level; = a
         // control size is preferable to a custom `NSSegmentedControl`
         // height. AppKit draws the capsule to FILL the control's height, so
