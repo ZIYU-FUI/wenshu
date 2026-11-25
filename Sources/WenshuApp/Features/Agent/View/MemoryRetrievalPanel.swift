@@ -36,10 +36,10 @@ struct MemoryRetrievalPanel: View {
             // chromePaddingSmall = 6 PT) = 10 PT horizontal = too
             // tight (= the symptom reported: 'zone 6 too small').
             // chromePaddingLeading (= 8 PT per product convention; = the value
-            // of DesignTokens.spacingStandard per
-            // 'Apple API default spacing isn't PT, it's a semantic
-            // name' = the semantic name is '.small' = 8 PT)
-             // matches the rest of the
+            // of DesignTokens.spacingStandard; = = the semantic name is
+            // '.small' = 8 PT) = = the token declares itself as
+            // `static let spacingStandard: CGFloat = 8` in DesignTokens.swift,
+            // = = and this is that value; = = matches the rest of the
             // chrome (= zone chrome top bar uses 18 PT).
             .contentInsetStyle(.custom(18), edges: .horizontal)
             .padding(.top, DesignTokens.spacingTight)

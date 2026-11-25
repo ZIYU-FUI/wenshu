@@ -13,9 +13,9 @@
 //    - The card's title in the headline style (= a title outranks the
 //      caption-scale provenance strip under it; = the rank is the whole
 //      of what the header says with size).
-//    - 'Approve' / 'Decline' buttons at the bottom (= the standard
-//      modal-action footer pattern; = same shape as Mail's rule
-//      confirmation dialog).
+//    - 'Approve' / 'Decline' buttons at the bottom (= the product's own
+//      modal-action footer; = the footer row this view builds, whose
+//      Decline is onApprove with the plan dropped).
 //
 //  Hermes equivalent: useChatSendPlanMode (= runtime/chat/plan.ts) =
 //  displays a PlanCard component with steps + approve/decline buttons.

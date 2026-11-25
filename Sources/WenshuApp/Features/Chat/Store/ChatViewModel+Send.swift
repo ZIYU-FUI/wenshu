@@ -209,7 +209,7 @@ extension ChatViewModel {
         do {
             try Task.checkCancellation()
             // Streaming path = render each text chunk as it arrives (=
-            // character-by-character, ChatGPT-style). The conductor path remains
+            // character by character). The conductor path remains
             // blocking for now (= its WenshuConductor.handle returns a single
             // assembled reply = the WenshuConductor owns its own multi-agent
             // pipeline and isn't yet adapted to streaming). ships streaming for
