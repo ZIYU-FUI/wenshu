@@ -131,7 +131,6 @@ def classify(st, path="", carve=True, context=None):
     stripped = st
     for a in ALLOWED_CJK:
         stripped = stripped.replace(a, "")
-    stripped = re.sub(r'"[^"]*"\s*', " ", stripped)
     if CJK.search(stripped):
         # = = = = = = = = = = CHARGED, AND THE CHARGE BLOCKS WHEN THE BRANCH
         # = = = = = = = = = = WROTE THE LINE. = = = = = = = = = = = = = = = = = = = = = = =
