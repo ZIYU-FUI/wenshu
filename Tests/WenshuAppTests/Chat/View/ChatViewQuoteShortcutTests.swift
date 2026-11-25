@@ -106,8 +106,8 @@ struct ChatViewQuoteShortcutTests {
         #expect(!inputBarSrc.contains("Button(\"Wrap selection in blockquote\")"))
     }
 
-    /// The code-block control's OWN binding: the text from its button label
-    /// through the end of the LINE that holds its `.keyboardShortcut(…)`
+    /// The code-block control's OWN binding: the text from its own
+    /// `.keyboardShortcut(…)` through the end of the LINE that holds it
     /// (= = so the clear-chat control's chord cannot satisfy it, = = and the
     /// next control's binding is not inside the slice).
     private func codeBlockControlBlock(_ src: String) -> String {

@@ -36,6 +36,7 @@ struct ChatViewShortcutHelpTests {
         #expect(block.contains("⌘. cancel streaming"))
         #expect(block.contains("⌘⇧C copy conversation"))
         #expect(block.contains("⌘⇧E edit last user"))
+        #expect(block.contains("⌘⇧F code block"))
         #expect(block.contains("⌘⇧G regenerate"))
         #expect(block.contains("⌘⇧O open chat markdown"))
         #expect(block.contains("⌘⇧S export markdown"))
