@@ -357,7 +357,7 @@ extension ChatView {
         // ⌘⇧Q = "insert quote" (= a wenshu-defined shortcut; =
         // in wenshu = wraps the current chat input text in a Markdown
         // blockquote = each line prefixed with "> "; = pairs with ⌘B + ⌘I +
-        // ⌘⇧X + ⌘⇧K = the markdown formatting quintet). Hidden Button
+        // ⌘⇧X + ⌘⇧F = the markdown formatting quintet). Hidden Button
         // pattern.
         Button("Wrap selection in blockquote") {
             let current = vm.inputText

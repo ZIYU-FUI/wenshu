@@ -109,7 +109,16 @@ struct ChatViewKeyboardShortcutsTests {
         let ns = src as NSString
         var counts: [String: Int] = [:]
         for match in regex.matches(in: src, range: NSRange(location: 0, length: ns.length)) {
-            let key = ns.substring(with: match.range(at: 1)) + "|" + ns.substring(with: match.range(at: 2))
+            // = = ⇒ ⇒ THE KEY IS THE CHORD, = = NOT THE SPELLING: = = the
+            // = = ⇒ ⇒ chord is lowercased and the modifier tokens are
+            // = = ⇒ ⇒ trimmed and sorted, = = so [.shift, .command] and
+            // = = ⇒ ⇒ [.command, .shift] are one chord, = = and "K" is "k".
+            let chord = ns.substring(with: match.range(at: 1)).lowercased()
+            let modifiers = ns.substring(with: match.range(at: 2))
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                .sorted()
+            let key = chord + "|" + modifiers.joined(separator: ",")
             counts[key, default: 0] += 1
         }
         let duplicated = counts.filter { $0.value > 1 }.keys.sorted()
