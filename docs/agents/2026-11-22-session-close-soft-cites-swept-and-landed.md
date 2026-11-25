@@ -66,10 +66,15 @@ unchanged, and `Tests/` was not touched (`git diff --name-only
 c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
-two files under `Tests/`. Its own delta is comment-layer-only too — all 50
-changed `Sources/**/*.swift` files have a non-comment code part byte-equal
-to `bb107e8c1e`, and the only remaining code-looking lines are two
-trailing-comment separators and the `Info.plist` XML comment.
+two files under `Tests/`. Its own delta is comment-layer-only too, and after the replay onto
+`97ac0dfde5` the landing's `Sources/` diff against main is empty: every
+comment line the checkpoint added (= all 50 changed `Sources/**/*.swift`
+files there had a non-comment code part byte-equal to `bb107e8c1e`) is
+already present in main's blob for its file, so the landing carries the
+prose and none of the superseded reformatting. The only remaining
+code-looking lines in the whole landing are two trailing-comment
+separators and the `Info.plist` XML comment, both measured before the
+replay collapsed the `Sources/` delta to nothing.
 
 The residual list is structural, not asserted: every surviving line blames
 to a commit OTHER than the landing commit. It is (a) four captioned
@@ -79,13 +84,17 @@ rewrite re-charges the base text under the comment-lineage gate, and (c)
 one registry row in `SFRegions.md` that resolves to a real OOB entry.
 
 `docs/agents/nfi.md` row corrections of record: two registry cells were
-stale AT base — the Lifecycle and Layout rows — and this lane set them to
-the value `wc -l` printed at base AND at HEAD. They are registry
-corrections, not code deletions:
+stale when the sweep ran. They now hold the `wc -l` of the landed tree
+(= 288 and 164). The Layout count was already 164 at `bb107e8c1e`; the
+Lifecycle count moved 287 → 288 between that old base and main, so its
+row is true at the landing and was false at the old base. They are
+registry corrections, not code deletions. `origin/main` moves under this
+document, so the corroboration commands key on the fixed landed sha
+(= `97ac0dfde5`, the commit whose `Sources/` blob this landing keeps):
 
 ```
-git show origin/main:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
-git show origin/main:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
+git show 97ac0dfde5:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
+git show 97ac0dfde5:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
 ```
 
 ## Gates, tests, landing
@@ -171,9 +180,11 @@ document lists are real and they do survive (= DesignTokens' refutation quotes
 and the `SFRegions.md` registry row are both accounted for by the guard's
 negation rule and its one whitelist entry); they are just not the residual.
 
-**Census, re-printable** (run in the repo root, keyed on the two trees this
-landing can hand a reader: `bb107e8c1e` = the base it rebases onto, `HEAD` = the
-tree it ships):
+**Census, re-printable** (run in the repo root, keyed on the three trees this
+landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
+`97ac0dfde5` = the main it replays onto (whose `Sources/` is byte-equal to
+`HEAD`'s, so every `Sources/` figure below is main's figure and the landing's
+ alike), `HEAD` = the tree it ships):
 
 ```
 N="Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows"
@@ -182,7 +193,7 @@ git grep -lE "$N" bb107e8c1e -- Sources | wc -l   # 46   (base files)
 git grep -nE "$N" HEAD -- Sources | wc -l         # 42   (landed)
 git grep -lE "$N" HEAD -- Sources | wc -l         # 21   (landed files)
 git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
-git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 515
+git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 516
 ```
 
 The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
@@ -196,7 +207,7 @@ WENSHU_CITATION_ROOT="$S2/Sources" swift test --filter CitationHonestyTests  # 4
 ```
 
 92 attribution lines in 46 files at the base, 42 in 21 files as this lands. The
-bare word `canonical` appears on 575 lines at the base and 515 as this lands,
+bare word `canonical` appears on 575 lines at the base and 516 as this lands,
 almost all of them non-Apple senses (= "the canonical form of a path", "the
 canonical key"), which is why a probe keyed on that word would have been noise
 and the guard is keyed on the nine attribution phrases instead. Of the base's 92
@@ -204,8 +215,9 @@ lines, **73 are claims with no source behind them** (= today's guard reading tha
 base tree, printed by the first command pair above),
 spread over 41 files. The rejected block rule printed **36** for the card's own
 tree (= the number quoted from that commit below; = not this guard's reading, and
-not a tree a reader can fetch). After this change: **0**, in the 52 changed
-Sources files, plus the guard. The anchored reading charges 5 lines the
+not a tree a reader can fetch). After this change: **0** across the whole of
+`Sources/` (= the second command pair above; the replay itself changes no
+`Sources/` file at all), plus the guard. The anchored reading charges 5 lines the
 case-sensitive one does not at the base (= 97 against 92) and 5 as this lands
 (= 47 against 42).
 
@@ -245,11 +257,11 @@ that the card did not. `RE-VERIFY` is one command from the
 | # | the sentence as it stood | source verdict | disposition | RE-VERIFY |
 | --- | --- | --- | --- | --- |
 | E1 | `ImportServiceFileSystem.swift:61` under "Apple canonical" — "skip directories and symlinks pointing outside the source tree" | **true about the code, wrong in its scope, and the sweep's own first verdict on it was the false one.** `isRegularFileKey` does NOT resolve the link: a probe on a symlink to a regular file prints `link.txt isRegularFile: Optional(false)`, so the walk skips *every* symlink, inside the tree or out — the comment's "pointing outside the source tree" describes something narrower than the code does. | the comment now states the measured behaviour and says the key does not resolve the link. No behaviour card filed: there is no hole, and "should a symlinked asset import?" is a product question with no demand behind it. The half of this that IS silent: a symlinked **directory** is enumerated as one entry (`isRegularFile: false, isDirectory: false, isSymbolicLink: true`) and the walk never descends into it, so a folder that is a link imports zero files without a word — measured, and stated in the comment as "skips EVERY symlink" | `swift Tools/wenshu-devtool/probes/symlink_walk.swift` (= the committed probe: a root with `top.txt`, a real `sub/`, `real/a.txt` and `linkdir -> real/`; it prints the five entries the walk yields, asserts that no `linkdir/a.txt` ever appears, and fails loudly if Foundation's answers move. Output recorded in `Tools/wenshu-devtool/probe-index.md` under `symlink_walk.swift`) |
-| E2 | `ChatInputBarView.swift:73` — "Apple HIG canonical Messages / Slack pattern: focus stays in the input after a send" | **half true, wrongly sourced.** The HIG has a focus page and its sentence supports the behaviour; what is not Apple's is naming Messages / Slack. The Messages / Slack pattern repeats on 5 lines here (4 at the parent) and the focus sentence itself is on 1 line. | the rule now quotes Apple's own sentence with the slug, and keeps the boss's OOB directive as the origin of the Messages/Slack observation | `python3 $HIG search "Avoid changing focus"` |
+| E2 | `ChatInputBarView.swift:73` at `c015b8eb5c` — "Apple HIG canonical Messages / Slack pattern: focus stays in the input after a send" | **half true, wrongly sourced.** The HIG has a focus page and its sentence supports the behaviour; what is not Apple's is naming Messages / Slack. Venue: the phrase sat on 2 lines of this file at `c015b8eb5c` and on 5 lines of the card's own tree (`29b5a8371f`, 4 at its parent — an unreachable history, quoted as history); on the landed tree it sits on 0 lines here (`git show HEAD:Sources/WenshuApp/Features/Chat/View/ChatInputBarView.swift | grep -c "Messages / Slack"` = 0) and Apple's focus sentence on 1 (`grep -c "Avoid changing focus"` = 1). | the rule now quotes Apple's own sentence with the slug, and keeps the boss's OOB directive as the origin of the Messages/Slack observation | `python3 $HIG search "Avoid changing focus"` |
 | E3 | the working note this card inherited: "the HIG: a numeric count in the status bar is a distraction", cited as `menuBars` line 63 | **not in the corpus, and never was.** `search "numeric counts"` → 0 pages. The real slug is `the-menu-bar`, and its line 63 is the *Page Setup…* row of the File-menu table. | no code fix needed — `git grep -c "avoiding displaying numeric counts" HEAD -- Sources` = 0, nothing in the tree ever quoted it. Recorded because the fabrication was in the ORCHESTRATOR'S OWN NOTE, not in a comment, and it survived three rounds of review until someone re-ran the command | `python3 $HIG search "numeric counts"` · `git grep -c "avoiding displaying numeric counts" HEAD -- Sources` |
 | E4 | `LabelSegmentedControl.swift:40` — "a standard component picks the material up automatically", and `:51` — "do so sparingly" | **true**, verbatim: materials — "Standard components from system frameworks pick up the appearance and behavior of this material automatically. If you apply Liquid Glass effects to a custom control, do so sparingly." | kept, URL added (= an uncited true claim is still a fail under the guard) | `python3 $HIG search "pick up the appearance"` |
 | E5 | `LibraryExportEngine.swift:143` — "`/usr/bin/zip` (= Apple canonical tool shipped with macOS)" | **not a design claim** — a fact about the OS. | de-attributed to "the `zip` binary that ships with macOS" | `ls -l /usr/bin/zip` |
-| E6 | `ComponentIndex.md` — the 52 PT unified title bar, the "11 text styles mandated by the HIG", the "14/17/20/26 PT ladder", 28 PT control height, 4 PT corner, the 16/20/13 PT sidebar glyph table, the "Apple canonical" status bar and hover wash | **mixed, and the HIG's own numbers cut against the comment.** typography states "macOS 13 pt default, 10 pt minimum" (= the table), so the "14/17/20/26 ladder" attributed to the HIG inverts the table it cited; `search "control height"` → 0 pages (= the 28 PT hit in the corpus is the accessibility tap-target table); `search "sidebar toggle"` → 0 pages; `search "extends the window"` → 0 pages; the 16/20/13 PT glyph table and the 4 PT corner were measured by `2026-10-12-macos-spec-audit.md`, not published by Apple. | 11 lines rewritten: where Apple states a number the row now quotes it with the slug (= the 13 PT body size, restored), and where Apple states none the row says it is wenshu's, pointing at the audit file (= a repo file the next reader can open) | `python3 $HIG page typography` · `search "control height"` · `search "sidebar toggle"` |
+| E6 | `ComponentIndex.md` — the 52 PT unified title bar, the "11 text styles mandated by the HIG", the "14/17/20/26 PT ladder", 28 PT control height, 4 PT corner, the 16/20/13 PT sidebar glyph table, the "Apple canonical" status bar and hover wash | **mixed, and the HIG's own numbers cut against the comment.** typography states "macOS 13 pt default, 10 pt minimum" (= the table), so the "14/17/20/26 ladder" attributed to the HIG inverts the table it cited; `search "control height"` → 0 pages (= the 28 PT hit in the corpus is the accessibility tap-target table); `search "sidebar toggle"` → 0 pages; `search "extends the window"` → 0 pages; the 16/20/13 PT glyph table and the 4 PT corner were measured by `2026-10-12-macos-spec-audit.md`, not published by Apple. | 21 lines rewritten (`git diff --numstat bb107e8c1e HEAD -- Sources/WenshuApp/Shared/UI/ComponentDocs/ComponentIndex.md` = 21/21): where Apple states a number the citation was restored with the slug — `BookStyleSheet.swift:11-13` now quotes the typography table's "macOS 13 pt default, 10 pt minimum" with the page URL — and where Apple states none the row drops the Apple label and names itself (= the 52 PT titlebar line reads "wenshu's own window capture, measured here, not a published figure"; the status row says macOS has no such API; the 11 text styles and 4 button styles rows call themselves the project's closed set). The v4 draft of this row promised a pointer to `2026-10-12-macos-spec-audit.md` "a repo file the next reader can open": that file is NOT in the repo, so no shipped row points at it, and this row cites code lines instead. | `python3 $HIG page typography` · `search "control height"` · `search "sidebar toggle"` |
 | E7 | `PreviewPaneModels.swift:137` — "The Apple Swift API design guideline §\"Make illegal states unrepresentable\"" | **false attribution.** `search "illegal states"` → 0 pages; the phrase is a community maxim, not an Apple sentence. | the enum's rule is stated as the project's own (iron-rule 4) and the maxim is labelled as a maxim | `python3 $HIG search "illegal states"` |
 | E8 | `DisplayStateMachine.swift:62` / `ChatHelpTextOverlay.swift:93` — "The outline variant works well in toolbars, lists, and other places where you display a symbol alongside text" | **true**, verbatim, sf-symbols | kept, URL added | `python3 $HIG search "outline variant works well"` |
 | E9 | `SidebarRowView.swift:15` — the per-row context-menu arrangement is "Apple canonical pattern (= macOS 14+ Finder / Mail / Notes sidebar)" | **unsourced observation presented as a rule, and this row's own RE-VERIFY command was the wrong one.** The corpus has a `context-menus` page — `search "context menu"` prints 22 lines — where `search "contextual"` prints nothing, so the earlier "no HIG page in the corpus covers this" was an artefact of the keyword, not a finding. What the page does say, verbatim: "To reveal a context menu, people generally choose a view or select some content and then perform an action", "**Support context menus consistently throughout your app.**", and "a context menu displays only the actions that are relevant to the currently selected view or content". What no page says is which selection model a row's menu has to follow (= the pointer's hit target versus the list's selection) — that half stays unclaimed. | reworded to "the pattern wenshu copied from Finder / Mail / Notes", and the menu's behaviour is justified by the responder-chain and hit-target reading in the code, not by an Apple sentence | `python3 $HIG page context-menus \| grep -n "select\|consistent"` |
@@ -265,17 +277,21 @@ sentence's shape: attribution phrase → URL within 6 lines, or an explicit
 negation, or a named whitelist entry.
 
 **The guard:** `Tests/WenshuAppTests/UI/DesignSystem/CitationHonestyTests.swift`
-(nfi row 694). Eight tests: the tree scan (= the 9 alternatives, the ±6-line URL
-window, the comment-block negation scoped to the sentence, one whitelist entry —
+plus `CitationHonestyTests+Teeth.swift` (one merged registry row, 777/778 in
+`docs/agents/nfi.md`; 539 and 171 lines). Nine tests across the two files: the
+tree scan (= the 9 alternatives, the ±6-line URL window, the comment-block
+negation scoped to the sentence, one whitelist entry —
 `ComponentDocs/SFRegions.md`, whose line cites the boss's own HIG-first directive
 to `OOB.md`); the orphan rule (= a `.md` that shows a `developer.apple.com` URL
 must have that URL leaned on by some `.swift`, which is root cause (a) caught
-mechanically); four teeth probes planted in a temporary directory, on the code
-path the real scan uses (= the file walk, the sentence scoping, the orphan
-comparison, the classifier's four verdicts); a collector-count assertion that
-fails when the walk finds nothing; and a diagnostic that re-runs the whole scan
-against any tree named by `WENSHU_CITATION_ROOT`, so "what does this rule say
-about the tree before the change" is one command and not a memory.
+mechanically); a collector-count assertion that fails when the walk finds
+nothing; four teeth probes planted in a temporary directory, on the code path
+the real scan uses (= a planted uncited line, a laundering negation in the
+neighbouring sentence, the widened-versus-exact readings, an orphaned `.md`
+caught by the orphan rule); the classifier's four verdicts on planted inputs;
+and a diagnostic that re-runs the whole scan against any tree named by
+`WENSHU_CITATION_ROOT`, so "what does this rule say about the tree before the
+change" is one command and not a memory.
 
 The negation is scoped to the **sentence** because a block-wide negation lets any
 honest-looking word anywhere in the block launder an unsupported claim. The file
@@ -283,28 +299,36 @@ walk has to visit every file because a walk that stops at the first extension
 mismatch returns nothing, and a rule over nothing reports clean forever — which
 is what the orphan rule was doing until this version: the collector stopped at
 the first file whose extension differed, so over a `Sources/` that holds
-648 `.swift` files and 10 `.md` files it returned nothing on both sides and
+681 `.swift` files and 10 `.md` files (landed-tree count,
+`find Sources -name '*.swift' | wc -l`) it returned nothing on both sides and
 compared an empty set with an empty set, printing "no orphans".
 
-**v4's reading of both trees**, from `WENSHU_CITATION_ROOT=<the parent checkout>/Sources
-swift test --filter CitationHonestyTests`, the parent checkout being a `git worktree
-add --detach` of this commit's parent:
+**Before-and-after on the two trees a reader can fetch**, printed by the shipped
+guard and the grep census above (`bb107e8c1e` → `HEAD`):
 
 ```
-attribution lines in Sources/           90  →  38      (git grep -nE "<the 9 phrases>" -- Sources | wc -l)
-  in files                              45  →  22
-uncited by the guard (v4 semantics)     69  →   0      (the external scan, then the normal run)
-developer.apple.com URLs in Sources/    27  →  45      (git grep -n 'developer.apple.com' -- Sources | wc -l)
-  in files                              18  →  33
+attribution lines in Sources/           92  →  42      (git grep -nE "<the 9 phrases>" -- Sources | wc -l)
+  in files                              46  →  21
+anchored attribution lines              97  →  47      (the guard's case-insensitive reading)
+uncited by the shipped guard            73  →   0      (the WENSHU_CITATION_ROOT pair above)
+developer.apple.com URLs in Sources/    22  →  47      (git grep -n 'developer.apple.com' -- Sources | wc -l)
+  in files                              13  →  30
 ```
 
-69 and 36 are both counts of the same base tree, taken by two versions of this
-guard. The 36 is what the rejected version of this change printed, and it is
-quoted from that commit rather than reproduced: `git show -s --format=%B
-cbf080f310 | grep -c '36 of the 90'` prints 1. It was reached with a negation
+v4's table for the same shape read 90 → 38 lines / 45 → 22 files / 69 → 0
+uncited under v4 semantics / 27 → 45 URL lines / 18 → 33 files, at its own
+base and tip. Its tip commit `cbf080f310` is local-only history that no
+`origin` ref serves, so v4's numbers are quoted as history here and the
+fetchable pair above replaces them.
+
+69 and 36 were both counts of v4's base tree (90 lines), taken by two versions
+of this guard. The 36 is what the rejected version printed; its commit
+(`cbf080f310`) sits on no ref any `origin` serves, so the figure is carried
+here as history and is deliberately not re-printable. It was reached with a negation
 rule that read the whole comment block, so a denial anywhere within it excused
-every attribution line in that block. The 69 is the same tree read one sentence at a time. Neither
-figure is the claim this commit ships — the claim is the 0 on the right, and the
+every attribution line in that block. The 69 is that same v4 tree read one sentence at a time. Neither
+figure is the claim this commit ships — the claim is the 0 in the pair above
+(the shipped guard reads `bb107e8c1e` at 73 uncited and the landed tree at 0), and the
 20 comment lines it took to get there (= each one either gained its page URL, or
 moved its denial inside its own sentence, or stopped attributing the decision to
 Apple: `AppRootScene`, `SettingView`, `ChatMessageView`, `BookStyleSheet`,
