@@ -57,11 +57,19 @@ git grep -nE "Apple HIG|Apple's HIG|Apple Tahoe|per the HIG" HEAD        -- Sour
 ```
 
 The first prints the base census, the second the landed census; the ratio
-is carried on the cards, not here. The delta is comment-layer-only: the
-only non-comment added Swift lines are four `case` trailing-comment
-whitespace lines in `IconStyles.swift` whose code part is unchanged, and
-`Tests/` was not touched (the selector's `Tests/` census is identical at
-base and at HEAD).
+is carried on the cards, not here. Both print 8 (the selector was already
+spent at the base this document keys on), so the meaningful pair is
+`c015b8eb5c` 408 → `54c2c3895f` 8. The delta is comment-layer-only at that
+landing: the only non-comment added Swift lines are four `case`
+trailing-comment whitespace lines in `IconStyles.swift` whose code part is
+unchanged, and `Tests/` was not touched (`git diff --name-only
+c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
+census is identical at base and there). Both statements key on that
+landing, not on `HEAD`: the citation-honesty unit below adds the guard's
+two files under `Tests/`. Its own delta is comment-layer-only too — all 50
+changed `Sources/**/*.swift` files have a non-comment code part byte-equal
+to `bb107e8c1e`, and the only remaining code-looking lines are two
+trailing-comment separators and the `Info.plist` XML comment.
 
 The residual list is structural, not asserted: every surviving line blames
 to a commit OTHER than the landing commit. It is (a) four captioned
@@ -150,58 +158,84 @@ The first half of this document says the residual list "is structural, not
 asserted: every surviving line blames to a commit OTHER than the landing commit",
 and names eight surviving lines in three categories. Measured against the whole
 tree with the nine attribution phrases, that sentence is a quantifier hung on one
-grep — the same defect class this lane exists to catch. The base tree carries 90
-attribution lines in 45 files, and the shipped classifier calls **69 of them** claims
-with no source on the page, in 39 files. (36 is the count the rejected block rule
-printed; it is quoted from that commit below, not reproduced here.) The three categories the
+grep — the same defect class this lane exists to catch. The base this unit
+rebases onto (`bb107e8c1e`, a commit every clone of `origin/main` can fetch)
+carries 92 attribution lines in 46 files, and the shipped guard calls **73 of
+them** claims with no source on the page, in 41 files. (90 lines in 45 files,
+**69** claims in 39 files, was that same reading at the card's own foreign base
+`29b5a8371f`, and 36 is the count the rejected block rule printed there;
+`29b5a8371f` sits on no ref `origin` serves (a side branch and two probe-archive
+refs hold it in this checkout alone) and `4667aed5e3` on no ref at all, so those
+three numbers are quoted as history now, not reproduced.) The three categories the
 document lists are real and they do survive (= DesignTokens' refutation quotes
 and the `SFRegions.md` registry row are both accounted for by the guard's
 negation rule and its one whitelist entry); they are just not the residual.
 
-**Census, re-printable** (run in the repo root, at the base commit
-`29b5a8371f` = the tree these numbers were read in; keyed on `HEAD` they would print
-this commit's numbers instead):
+**Census, re-printable** (run in the repo root, keyed on the two trees this
+landing can hand a reader: `bb107e8c1e` = the base it rebases onto, `HEAD` = the
+tree it ships):
 
 ```
-git grep -nE "Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows" 29b5a8371f -- Sources | wc -l      # 90
-git grep -lE "Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows" 29b5a8371f -- Sources | wc -l       # 45
-git grep -ciE canonical 29b5a8371f -- Sources | awk -F: '{s+=$3} END {print s}'                                                                                      # 581
+N="Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows"
+git grep -nE "$N" bb107e8c1e -- Sources | wc -l   # 92   (base attribution lines)
+git grep -lE "$N" bb107e8c1e -- Sources | wc -l   # 46   (base files)
+git grep -nE "$N" HEAD -- Sources | wc -l         # 42   (landed)
+git grep -lE "$N" HEAD -- Sources | wc -l         # 21   (landed files)
+git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
+git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 515
 ```
 
-90 attribution lines in 45 files. The bare word `canonical` appears on 581 lines,
+The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
+guard's own ruler, not a grep, and it prints under `WENSHU_CITATION_ROOT`:
+
+```
+S=$(mktemp -d); git archive bb107e8c1e Sources | tar -x -C "$S"
+WENSHU_CITATION_ROOT="$S/Sources" swift test --filter CitationHonestyTests   # 92 | 97 | uncited: 73
+S2=$(mktemp -d); git archive HEAD Sources | tar -x -C "$S2"
+WENSHU_CITATION_ROOT="$S2/Sources" swift test --filter CitationHonestyTests  # 42 | 47 | uncited: 0
+```
+
+92 attribution lines in 46 files at the base, 42 in 21 files as this lands. The
+bare word `canonical` appears on 575 lines at the base and 515 as this lands,
 almost all of them non-Apple senses (= "the canonical form of a path", "the
 canonical key"), which is why a probe keyed on that word would have been noise
-and the guard is keyed on the nine attribution phrases instead. Of the 90 lines,
-**69 were claims with no source behind them** (= the count the guard shipped on the
-day printed for that tree; the guard has since been widened — same tree pointed at
-today's guard prints `attribution lines: exact(case-sensitive) 90 | anchored(case-insensitive) 94 | uncited: 72`, via
-`git archive cbf080f310^ Sources` plus `WENSHU_CITATION_ROOT=<that tree>/Sources
-swift test --filter CitationHonestyTests`),
-spread over 39 files. The rejected block rule printed **36** for the same tree (= the
-number quoted from that commit below; = not this guard's reading). After this change:
-**0**, in the 39 edited Sources files, plus the guard. The widened scan finds three
-lines the day-of reading missed (= 72 against 69: the casings the case-sensitive
-matcher was blind to, one of them charged in the widening card below).
+and the guard is keyed on the nine attribution phrases instead. Of the base's 92
+lines, **73 are claims with no source behind them** (= today's guard reading that
+base tree, printed by the first command pair above),
+spread over 41 files. The rejected block rule printed **36** for the card's own
+tree (= the number quoted from that commit below; = not this guard's reading, and
+not a tree a reader can fetch). After this change: **0**, in the 52 changed
+Sources files, plus the guard. The anchored reading charges 5 lines the
+case-sensitive one does not at the base (= 97 against 92) and 5 as this lands
+(= 47 against 42).
 
 **What the matcher reads.** The violation scan charges `enforcementPattern` — the
 nine phrases anchored on word boundaries and matched case-insensitively — and prints
-the exact case-sensitive count beside it. Both counts are reproducible with
-`git grep -nE`/`-niE` over the nine phrases plus the `.swift`/`.md`/`.plist` filter.
+the exact case-sensitive count beside it. The case-sensitive half reproduces as
+`git grep -nE` over the nine phrases (92 at the base, 42 landed); the anchored half
+does NOT reproduce as a bare `git grep -niE`, which fires inside words like
+`highlight` and prints 111 at the base and 61 landed. The pair is the guard's own
+reading, so the command that prints it is the `WENSHU_CITATION_ROOT` block above.
 The widening (= t_71990706) closed the blindspot this section used to disclose: it
 removed every `the high…` prose noise an unanchored reading used to fire on, and made
 a URL credit a claim only when the claim names the page's own path subject. On the
-tree that card ships on: **37** lines case-sensitively, **41** anchored. The four
-lines only the widened reading charges are real claims, and all four pass on their
-evidence: `Sources/WenshuApp/DesignTokens.swift:63` and `:158` deny the figure
-themselves, `Sources/WenshuApp/Features/Editor/View/InspectorStylePageView.swift:69`
-and `Sources/WenshuApp/Shared/UI/IconStyles.swift:212` quote the page they name.
-Before-and-after on the widening card's own base tree (`4667aed5e3`), printed by the
-shipped guard: `39 | 44 | uncited: 3` → `37 | 41 | uncited: 0` on the delivered tree.
-The three were `Sources/WenshuApp/App/WenshuAppMain.swift:246` (a lowercase
-`apple canonical` the case-sensitive reading could not see),
-`Sources/WenshuApp/Features/Agent/Service/ImportService.swift:162` and
-`Sources/WenshuApp/Features/Agent/View/ImportSheetViewPieces.swift:107`; all three had
-their attribution reworded away rather than cited, because no page stands behind them.
+tree this document ships in: **42** lines case-sensitively, **47** anchored (= the
+second command block above). The five
+lines only the anchored reading charges are real claims, and all five pass on their
+evidence: `Sources/WenshuApp/DesignTokens.swift:58`, `:84` and `:191` deny the
+figure themselves, `Sources/WenshuApp/Features/Editor/View/InspectorStylePageView.swift:69`
+and `Sources/WenshuApp/Shared/UI/IconStyles.swift:183` quote the page they name.
+Before-and-after on the two trees a reader can fetch, printed by the
+shipped guard: `92 | 97 | uncited: 73` at `bb107e8c1e` → `42 | 47 | uncited: 0` on
+the landed tree.
+Three base lines were reworded away rather than cited, because no page stands
+behind them: `Sources/WenshuApp/App/WenshuAppMain.swift:246` at `bb107e8c1e` (a
+lowercase `apple canonical` the case-sensitive reading could not see, now
+"declarative scene composition"),
+`Sources/WenshuApp/Features/Agent/Service/ImportService.swift:162` (now "Empty init
+by design"), and
+`Sources/WenshuApp/Features/Agent/View/ImportSheetViewPieces.swift:107` (now the
+needs-attention badge sentence).
 
 **The ledger.** One row per claim the card named, plus the ones the sweep caught
 that the card did not. `RE-VERIFY` is one command from the
