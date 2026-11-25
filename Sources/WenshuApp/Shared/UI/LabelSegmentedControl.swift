@@ -31,9 +31,9 @@
 // Implementation: a SwiftUI `NSViewRepresentable` that hosts a native
 // `NSSegmentedControl` and configures it with the macOS 27 Liquid Glass
 // appearance: - `segmentStyle = .roundRect` (= the canonical segmented
-// control visual; = matches the Pages / Numbers inspector tab
-// style (Apple apps by name); = the macOS 10.10+ rounded-rect style is what Apple renders for
-// the inspector tab strip even in macOS 27).
+// control visual; = the rounded-rect style = what the platform renders
+// for an inspector tab strip, = = in macOS 27 as well).  The control sets
+// it itself at `control.segmentStyle = .roundRect` on the macOS 27 branch.
 //
 // THE MATERIAL: = the native control carries Apple's own Liquid Glass, =
 // because the HIG materials page says a standard component picks the material
@@ -175,7 +175,7 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
     /// control's height, so a caller cannot shrink the drawn pill by
     /// constraining the SwiftUI frame alone.
     let controlSize: NSControl.ControlSize
-    /// Fired when the pointer clicks the Safari-style X inside a segment (=
+    /// Fired when the pointer clicks the X inside a segment (=
     /// the segment's index).
     ///
     /// ⇒ ⇒ ⇒ AND IT IS OPT-IN: = a nil closure means the strip has no close
@@ -496,10 +496,10 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
         // the title budget is the share MINUS that inset
         // (`PaneTabStripTitle.fitted`). The control size (= the segment's
         // own height, hit area and label font) is the per-call-site knob; =
-        // the shared default is `.large` (= the macOS
-        // inspector-body tab pill canonical; = the inspector body and the
+        // the shared default is `.large` (= the inspector body and the
         // editor tab strip both use it). RATIONALE: the size affects
-        // Apple's accessibility math, the standard hit area, and the
+        // the system's accessibility math, the standard hit area,
+        // and the
         // system-supplied Liquid Glass rendering at the OS level; = a
         // control size is preferable to a custom `NSSegmentedControl`
         // height. AppKit draws the capsule to FILL the control's height, so

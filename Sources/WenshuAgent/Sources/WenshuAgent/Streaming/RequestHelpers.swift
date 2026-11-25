@@ -229,9 +229,9 @@ public enum RequestHelpers {
         messages: [LLMMessage],
         maxTokens: Int,
         systemPrompt: String?,
-        // / Tool schemas (= wenshu 1:1 ports the Anthropic Messages API
+        // / Tool schemas (= the Anthropic-compatible wire shape; = = the
         // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8)
-        // / (= matches the prior tool-less behavior).
+        // / (= the same shape when the caller passes no tools).
         tools: [ToolRegistrySchema] = [],
         // The thinking budget (= the Anthropic-compatible shape).
         thinkingBudget: Int? = nil
