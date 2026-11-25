@@ -498,9 +498,9 @@ struct SFIcon: View {
         // row anatomy (= Mail / Notes / Finder sidebars) the icon renders as a
         // plain SF Symbol in `.monochrome` with the system-primary color (=
         // black in light mode, white in dark mode, = NOT the app accent; = the
-        // Settings scene is the only multicolor user of this tier, = = the
-        // multicolor + dark squircle surface was added for the
-        // Settings scene).  No squircle tile (= the tile is reserved for
+        // multicolor surface belongs to the `.sidebar` tier, = = the branch
+        // above it, = = and this tier has no multicolor user at all.  No
+        // squircle tile (= the tile is reserved for
         // `.sidebar` / Settings-scene icons); the symbol sits directly on the
         // row's clear background. The optical slot is still applied via the
         // same `sidebarWidth` / `sidebarInset` extension properties (= the SF
