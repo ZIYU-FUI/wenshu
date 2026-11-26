@@ -13,9 +13,9 @@
 //    - The card's title in the headline style (= a title outranks the
 //      caption-scale provenance strip under it; = the rank is the whole
 //      of what the header says with size).
-//    - 'Approve' / 'Decline' buttons at the bottom (= the product's own
-//      modal-action footer; = the footer row this view builds, whose
-//      Decline is onApprove with the plan dropped).
+//    - One 'Approve & Run' button at the bottom (= the footer row this view
+//      builds at :136-151: a single Button whose action is onApprove(plan) at
+//      :138; no Decline control exists here, retry owner ChatView.swift:161-164).
 //
 //  Hermes equivalent: useChatSendPlanMode (= runtime/chat/plan.ts) =
 //  displays a PlanCard component with steps + approve/decline buttons.
@@ -25,7 +25,7 @@ import SwiftUI
 import WenshuAgent
 
 /// ChatPartView for plan-mode plans. Renders the Plan as a card
-/// with numbered steps + Approve/Decline buttons.
+/// with numbered steps and the one Approve action the footer draws.
 ///
 /// Approval flow (= wired by ChatView via the onApprove closure):
 ///   1. User types `/plan <query>`
@@ -33,8 +33,8 @@ import WenshuAgent
 ///   3. ChatView creates a ChatMessage with .plan part containing
 ///      the Plan (= handled by a new ChatMessagePart.Kind.case)
 ///   4. ChatMessageBodyView routes .plan -> ChatPlanPartView
-///   5. User clicks Approve -> onApprove(plan) re-invokes the
-///      conductor with the plan attached as additional system context
+///   5. User clicks Approve -> onApprove(plan) hands the plan to ChatView,
+///      which re-sends plan.query with no plan attached (ChatView.swift:161-164)
 struct ChatPlanPartView: View {
     let plan: Plan
     let onApprove: (Plan) -> Void
@@ -129,10 +129,10 @@ struct ChatPlanPartView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            // Action footer (= Approve + Decline = standard modal action
-            // pattern). Decline is just onApprove with the plan dropped
-            // (= user dismisses the plan; = the query is still in the
-            // chat zone for them to manually retry).
+            // Action footer (= one button, not a pair: this view ships no
+            // Decline control, so leaving a plan unapproved is the only
+            // refusal it offers). Approve hands the plan to the caller,
+            // which retries by text (= ChatView.swift:161-164).
             HStack(spacing: DesignTokens.spacingTight) {
                 Button {
                     onApprove(plan)

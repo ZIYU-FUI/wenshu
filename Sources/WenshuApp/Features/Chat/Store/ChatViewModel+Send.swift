@@ -208,12 +208,12 @@ extension ChatViewModel {
 
         do {
             try Task.checkCancellation()
-            // Streaming path = render each text chunk as it arrives (=
-            // character by character). The conductor path remains
-            // blocking for now (= its WenshuConductor.handle returns a single
-            // assembled reply = the WenshuConductor owns its own multi-agent
-            // pipeline and isn't yet adapted to streaming). ships streaming for
-            // the direct verifier path = the most common user flow. read the
+            // Streaming path = the chunks arrive into a buffer, not into the
+            // view (= `let buffer = StreamBuffer`, :248); the buffer publishes
+            // once per frame (= StreamBuffer.swift:3, :12), so the rendered
+            // rate is that flush tick and not one step per character.
+            // The conductor is not the blocking path: handle takes a
+            // streamCallback (WenshuConductor.swift:123), passed at :259. read the
             // model id from the canonical owner (= same value `vm.currentModel`
             // returns, via the shared AppState reference). No more raw
             // UserDefaults read here (= single owner maintained).
