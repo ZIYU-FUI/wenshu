@@ -193,7 +193,7 @@ git grep -lE "$N" bb107e8c1e -- Sources | wc -l   # 46   (base files)
 git grep -nE "$N" HEAD -- Sources | wc -l         # 42   (landed)
 git grep -lE "$N" HEAD -- Sources | wc -l         # 21   (landed files)
 git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
-git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 516
+git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 514
 ```
 
 The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
@@ -207,7 +207,7 @@ WENSHU_CITATION_ROOT="$S2/Sources" swift test --filter CitationHonestyTests  # 4
 ```
 
 92 attribution lines in 46 files at the base, 42 in 21 files as this lands. The
-bare word `canonical` appears on 575 lines at the base and 516 as this lands,
+bare word `canonical` appears on 575 lines at the base and 514 as this lands,
 almost all of them non-Apple senses (= "the canonical form of a path", "the
 canonical key"), which is why a probe keyed on that word would have been noise
 and the guard is keyed on the nine attribution phrases instead. Of the base's 92
