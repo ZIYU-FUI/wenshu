@@ -17,13 +17,12 @@
 //  anchor is reported BY NAME instead of trapping.
 //
 
-import Testing
 import Foundation
+import Testing
 @testable import WenshuApp
 
 @Suite("ChatPartView text fade-in (T49)")
 struct ChatPartViewTextFadeInTests {
-
     /// The production file the switch cases are read from.
     private static let switchPath =
         "Sources/WenshuApp/Features/Chat/View/ChatPartView.swift"

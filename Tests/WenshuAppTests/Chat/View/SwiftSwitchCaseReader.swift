@@ -36,7 +36,6 @@ import Foundation
 
 /// Reads a Swift switch case's body out of a source file's text.
 enum SwiftSwitchCaseReader {
-
     /// The text of the `case` whose LABEL is `label` (the `.text` of
     /// `case .text(let s):` / `case let .text(s):`).
     ///
@@ -57,20 +56,25 @@ enum SwiftSwitchCaseReader {
     /// sits, so the reader matches the label's own text and lets the
     /// rest of the line be whatever the tree wrote.
     static func caseSpan(in source: String,
-                          label: String,
-                          after start: String.Index? = nil) -> Range<String.Index>? {
+                         label: String,
+                         after start: String.Index? = nil) -> Range<String.Index>?
+    {
         let wanted = label.hasPrefix(".") ? String(label.dropFirst()) : label
         let utf8 = Array(source.utf8)
 
         /// The offset of the line that contains `offset`.
         func lineStart(at offset: Int) -> Int {
             var i = offset
-            while i > 0, utf8[i - 1] != 0x0A { i -= 1 }
+            while i > 0, utf8[i - 1] != 0x0A {
+                i -= 1
+            }
             return i
         }
         func lineEnd(at offset: Int) -> Int {
             var i = offset
-            while i < utf8.count, utf8[i] != 0x0A { i += 1 }
+            while i < utf8.count, utf8[i] != 0x0A {
+                i += 1
+            }
             return i
         }
         func text(_ range: Range<Int>) -> String {
@@ -89,7 +93,7 @@ enum SwiftSwitchCaseReader {
 
         while cursor < utf8.count {
             let end = lineEnd(at: cursor)
-            let line = text(cursor..<end)
+            let line = text(cursor ..< end)
             let bare = trimmed(line)
             if bare.hasPrefix("case ") {
                 // The label's own name: the first `.name` after `case`.
@@ -114,11 +118,11 @@ enum SwiftSwitchCaseReader {
         var scan = lineEnd(at: start) + 1
         while scan < utf8.count {
             let end = lineEnd(at: scan)
-            let line = text(scan..<end)
+            let line = text(scan ..< end)
             let bare = trimmed(line)
             let isNextCase = bare.hasPrefix("case ")
             let isCloser = bare == "}" || bare == "})"
-            if (isNextCase || isCloser), indentation(line) == caseIndent {
+            if isNextCase || isCloser, indentation(line) == caseIndent {
                 bodyEnd = scan
                 break
             }
@@ -128,13 +132,14 @@ enum SwiftSwitchCaseReader {
         let view = source.utf8
         let lower = view.index(view.startIndex, offsetBy: start)
         let upper = view.index(view.startIndex, offsetBy: bodyEnd)
-        return lower..<upper
+        return lower ..< upper
     }
 
     /// The text of the `case` whose LABEL is `label`, or nil.
     static func caseText(in source: String,
                          label: String,
-                         after start: String.Index? = nil) -> String? {
+                         after start: String.Index? = nil) -> String?
+    {
         guard let span = caseSpan(in: source, label: label, after: start) else { return nil }
         return String(source[span])
     }
