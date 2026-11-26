@@ -66,15 +66,18 @@ unchanged, and `Tests/` was not touched (`git diff --name-only
 c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
-two files under `Tests/`. Its own delta is comment-layer-only too, and after the replay onto
-`97ac0dfde5` the landing's `Sources/` diff against main is empty: every
-comment line the checkpoint added (= all 50 changed `Sources/**/*.swift`
-files there had a non-comment code part byte-equal to `bb107e8c1e`) is
-already present in main's blob for its file, so the landing carries the
-prose and none of the superseded reformatting. The only remaining
-code-looking lines in the whole landing are two trailing-comment
-separators and the `Info.plist` XML comment, both measured before the
-replay collapsed the `Sources/` delta to nothing.
+two files under `Tests/`. Its own delta is comment-layer-only too, and after
+the replay onto `3ad2ccebfac` (= `origin/main`, this branch's merge-base) the
+landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
+files differ and every added line is a comment line (= 0 non-comment lines
+added), so the landing's code is main's code. Every comment line the
+checkpoint added (= all 50 changed `Sources/**/*.swift` files there had a
+non-comment code part byte-equal to `bb107e8c1e`) is already present in
+main's blob for its file, so the landing carries the prose and none of the
+superseded reformatting. The only remaining code-looking lines in the whole
+landing are two trailing-comment separators and the `Info.plist` XML comment,
+both measured before the replay, when the `Sources/` delta against main was
+still empty.
 
 The residual list is structural, not asserted: every surviving line blames
 to a commit OTHER than the landing commit. It is (a) four captioned
@@ -89,12 +92,13 @@ stale when the sweep ran. They now hold the `wc -l` of the landed tree
 Lifecycle count moved 287 → 288 between that old base and main, so its
 row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
-document, so the corroboration commands key on the fixed landed sha
-(= `97ac0dfde5`, the commit whose `Sources/` blob this landing keeps):
+document, so the corroboration commands key on the tree this landing replays
+onto (= `3ad2ccebfac`, `origin/main` and this branch's merge-base, whose
+`Sources/` is not byte-equal to the landing's):
 
 ```
-git show 97ac0dfde5:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
-git show 97ac0dfde5:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
+git show 3ad2ccebfac:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
+git show 3ad2ccebfac:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
 ```
 
 ## Gates, tests, landing
@@ -182,9 +186,11 @@ negation rule and its one whitelist entry); they are just not the residual.
 
 **Census, re-printable** (run in the repo root, keyed on the three trees this
 landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
-`97ac0dfde5` = the main it replays onto (whose `Sources/` is byte-equal to
-`HEAD`'s, so every `Sources/` figure below is main's figure and the landing's
- alike), `HEAD` = the tree it ships):
+`3ad2ccebfac` = the main it replays onto (= `origin/main`, this branch's
+merge-base; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ,
+and the bare word `canonical` reads 516 on main against 514 landed, so every
+`Sources/` figure below is read from the tree its own command names),
+`HEAD` = the tree it ships):
 
 ```
 N="Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows"
@@ -194,6 +200,7 @@ git grep -nE "$N" HEAD -- Sources | wc -l         # 42   (landed)
 git grep -lE "$N" HEAD -- Sources | wc -l         # 21   (landed files)
 git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
 git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 514
+git grep -ciE canonical 3ad2ccebfac -- Sources | awk -F: '{s+=$3} END {print s}'   # 516 (main)
 ```
 
 The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
