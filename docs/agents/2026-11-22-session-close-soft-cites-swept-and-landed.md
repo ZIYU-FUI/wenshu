@@ -299,7 +299,7 @@ walk has to visit every file because a walk that stops at the first extension
 mismatch returns nothing, and a rule over nothing reports clean forever — which
 is what the orphan rule was doing until this version: the collector stopped at
 the first file whose extension differed, so over a `Sources/` that holds
-681 `.swift` files and 10 `.md` files (landed-tree count,
+682 `.swift` files and 10 `.md` files (landed-tree count,
 `find Sources -name '*.swift' | wc -l`) it returned nothing on both sides and
 compared an empty set with an empty set, printing "no orphans".
 
