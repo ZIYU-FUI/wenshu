@@ -30,6 +30,9 @@
 //       state (= the row the reveal opened is built again, = so it
 //       carries the ONE arrow it actually has, = and a leaf carries no
 //       suffix at all).
+//    11. The disclosure control CARRIES that state as its own identity
+//       (= the wiring, = read from the production view, = so deleting
+//       the call that binds them goes red here).
 //
 
 import Foundation
@@ -454,5 +457,87 @@ struct SidebarTreeExpansionTests {
         // (= the rows the user did not touch are not rebuilt).
         #expect(state.rowExpansionSuffix(for: shelf) == "o")
         #expect(state.rowExpansionSuffix(for: folder) == "")
+    }
+
+    // MARK: - The control's wiring
+
+    /// The identity the disclosure control is built with is the state the
+    /// app holds (= the WIRING, = not the rule).
+    ///
+    /// The case above holds the rule: it asks the state what a row's
+    /// suffix is. This case holds the wiring that carries the rule into
+    /// the drawing: the `DisclosureGroup` inside the row builder is the
+    /// view that takes the suffix as its OWN identity, so a row the app
+    /// opened is built again in the state the app holds (= one mark)
+    /// instead of keeping the mark it was first drawn with (= two marks
+    /// in one slot). Delete the call and the rule above still passes,
+    /// because nothing else asks which view the state is bound to.
+    ///
+    /// ⇒ ⇒ ⇒ READ FROM THE PRODUCTION VIEW through the house's
+    /// `SourceLocator`, = never from a copy the test builds beside it: a
+    /// copy is a second rule, and the test then measures the copy.
+    ///
+    /// ⇒ ⇒ ⇒ AND NOT FROM THE DRAWING, = MEASURED: the revealed row was
+    /// read on a real `NSHostingView` over a real `NSTableView`, and with
+    /// the call and without it the reading is the same = = the row's ink
+    /// profile is byte-identical in both arms, and all five AppKit views
+    /// under the row are the same five objects after the reveal. The
+    /// stale mark is a residue of the live incremental display pass,
+    /// while `cacheDisplay(in:to:)` draws the row afresh, so a drawing
+    /// assertion here passes in both states and guards nothing.
+    @Test("The disclosure control's identity is wired to the row's own state")
+    func theDisclosureControlCarriesTheRowExpansionWiring() throws {
+        let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
+
+        // The row builder = the view that builds the control (= not the
+        // tree that holds the row, = which carries the part, = not the
+        // subtree's shape).
+        let builder = try #require(
+            source.range(of: "struct SidebarTreeRow"),
+            "the tree's row builder MUST be the view that builds the disclosure control (= this case is about the control)"
+        )
+        let row = String(source[builder.lowerBound...])
+
+        // The control's own chain = what follows its `label:`, = the
+        // modifiers applied to the control itself and to nothing under it.
+        let label = try #require(
+            row.range(of: "} label: {"),
+            "the row's container MUST be drawn as a `DisclosureGroup` with its own label (= the platform's control is the row's mark)"
+        )
+        let control = String(row[label.upperBound...])
+
+        #expect(
+            control.contains(".id(workspaceUI.rowExpansionSuffix(for: node))"),
+            """
+            the disclosure control MUST carry the row's own open/closed state \
+            as its identity (= the `.id(workspaceUI.rowExpansionSuffix(for: node))` call \
+            on the `DisclosureGroup` in `SidebarTreeRow.body`): without that call a row \
+            the app opened keeps the mark it was built with, and the revealed row draws \
+            two marks in one slot.
+            """
+        )
+
+        // ⇒ ⇒ ⇒ ONE IDENTITY ON THE CONTROL: a second `.id(...)` after
+        // the label answers with whichever state the other one names, and
+        // the control is built in that state instead.
+        let identities = control.components(separatedBy: ".id(").dropFirst()
+        #expect(
+            identities.count == 1,
+            "the disclosure control MUST carry exactly one identity (= it carries \(identities.count), and the state the app holds is the only one it may carry)"
+        )
+
+        // ⇒ ⇒ ⇒ AND THE STATE BELONGS TO THE CONTROL, NOT TO THE ROW: the
+        // row's own identity is its subtree's shape, so a state moved
+        // into the row rebuilds the row under the user, = which is the
+        // smaller claim this wiring exists to avoid.
+        #expect(
+            !source.contains(".id(entry.drawIdentity +"),
+            """
+            the ROW's identity MUST NOT absorb the row's open/closed state \
+            (= the row's identity is its subtree's shape, = and a reveal that \
+            rebuilt the row would destroy the row under the user; the state is \
+            the `DisclosureGroup`'s own identity, = `.id(workspaceUI.rowExpansionSuffix(for: node))`).
+            """
+        )
     }
 }
