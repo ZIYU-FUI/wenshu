@@ -11,7 +11,9 @@
 //    2. A library change does re-read the library.
 //
 //  Method: the real `AppleSidebarView` is hosted in a real
-//  `NSHostingView` over a service whose loaders COUNT the reads. = ⇒
+//  `NSHostingView` over a service whose loaders COUNT the reads, and
+//  the baseline is the count the load SETTLES on (= a drained load, not
+//  one read mid-flight). ⇒
 //  A property assertion would not prove either claim: = the defect was
 //  a behaviour (= the view asked for a rebuild on every selection), =
 //  and a behaviour is measured on the view that has it.
@@ -144,6 +146,40 @@ struct SidebarTreeReloadTests {
         window?.displayIfNeeded()
     }
 
+    /// The counted reads once the view's OWN first load has drained.
+    ///
+    /// ⇒ ⇒ ⇒ A QUIESCE POLL, NOT A FIXED WAIT: a sleep cannot say the
+    /// load is over, and this load reads in two waves (= 3 by 0.1 s, 6
+    /// by 0.6 s), so a 0.5 s baseline is 3 with one wave still to pay.
+    /// ⇒ ⇒ ⇒ Two consecutive reads agree = a whole interval passed with
+    /// nothing counted; the poll only READS, so it counts nothing. The
+    /// deadline bounds it (= a load that never drains reports the count
+    /// at the deadline, a red, instead of a test that hangs).
+    /// ⇒ ⇒ ⇒ The poll stops BEFORE the selection moves: the claim's own
+    /// wait stays fixed, since a polled wait returns the baseline
+    /// itself and no rebuild could ever show.
+    private func quiescedReads(
+        of counter: ReadCounter,
+        host: NSView,
+        window: NSWindow?,
+        interval: Duration = .milliseconds(1000),
+        deadline: Duration = .seconds(20)
+    ) async -> Int {
+        let stop = ContinuousClock.now.advanced(by: deadline)
+        var previous = counter.count
+        while ContinuousClock.now < stop {
+            try? await Task.sleep(for: interval)
+            host.layoutSubtreeIfNeeded()
+            window?.displayIfNeeded()
+            let current = counter.count
+            if current == previous {
+                return current
+            }
+            previous = current
+        }
+        return counter.count
+    }
+
     private func cleanup(_ fixture: Fixture, window: NSWindow) {
         // The window is ordered OUT (= hidden, = and still alive): = the
         // hosting view must outlive the test, = because SwiftUI still
@@ -161,11 +197,10 @@ struct SidebarTreeReloadTests {
         let (window, host) = makeHost(fixture)
         defer { cleanup(fixture, window: window) }
 
-        await settle(host: host, window: window)
-
-        // The view's own task has loaded the tree (= the app's first
-        // read is the baseline the claim is measured against).
-        let afterFirstLoad = fixture.counter.count
+        // The view's own task has loaded the tree AND DRAINED (= the
+        // settled read, not a read taken mid-flight, is the baseline the
+        // claim is measured against).
+        let afterFirstLoad = await quiescedReads(of: fixture.counter, host: host, window: window)
         #expect(afterFirstLoad > 0, "the sidebar MUST read the library when it appears")
 
         fixture.workspaceUI.sidebarSelection = .book(fixture.bookID)
