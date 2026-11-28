@@ -22,12 +22,16 @@ extension NativeTextView {
         targetWidth: CGFloat? = nil,
         debugTag: String = "?"
     ) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.overscroll)
+        defer { probe.end(.overscroll) }
         scrollView.contentInsets.bottom = 0
 
         let lineHeight = layoutBridgeDefaultLineHeight(for: self.baseFont, using: layoutBridge)
         // File switch/resize forces full layout until height settles; typing stays O(edit).
         if debugTag == "?" { pendingFullLayoutMeasure = true }
         let forcedFullLayout = pendingFullLayoutMeasure
+        if forcedFullLayout { probe.bump(.overFull) }
         let measured = measuredBaseContentHeight(
             minimumHeight: lineHeight,
             forceFullLayout: pendingFullLayoutMeasure
@@ -41,6 +45,8 @@ extension NativeTextView {
 
         let baseHeightChanged = abs(measured - baseContentHeight) > 0.5
         let overscrollChanged = abs(resolvedOverscroll - activeBottomOverscroll) > 0.5
+        if baseHeightChanged { probe.bump(.overHeight) }
+        if overscrollChanged { probe.bump(.overScroll) }
         // Height settled → stop forcing full layout (until the next switch/resize).
         if !(baseHeightChanged || overscrollChanged) { pendingFullLayoutMeasure = false }
         // A persistent fullLayout=1 with hChanged/osChanged flipping every
@@ -58,6 +64,9 @@ extension NativeTextView {
     /// Re-run the policy with the CURRENT base content height — no TextKit
     /// re-measure. For header-band changes (runs per animation frame).
     func reapplyOverscrollPolicy(for scrollView: NSScrollView) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.reapply)
+        defer { probe.end(.reapply) }
         let lineHeight = layoutBridgeDefaultLineHeight(for: self.baseFont, using: layoutBridge)
         let resolved = resolvedOverscroll(
             baseContentHeight: baseContentHeight,
@@ -95,12 +104,15 @@ extension NativeTextView {
     }
 
     func measuredBaseContentHeight(minimumHeight: CGFloat, forceFullLayout: Bool = false) -> CGFloat {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.measure)
+        defer { probe.end(.measure) }
         let minimumContentHeight = ceil(max(minimumHeight, 0) + (textContainerInset.height * 2))
         guard let textLayoutManager else { return minimumContentHeight }
 
         // Partial TextKit-2 layout under-measures and oscillates; force full layout only on switch/resize.
         if forceFullLayout {
-            textLayoutManager.ensureLayout(for: textLayoutManager.documentRange)
+            probe.time(.tlmFull) { textLayoutManager.ensureLayout(for: textLayoutManager.documentRange) }
         }
 
         let documentEnd = textLayoutManager.documentRange.endLocation
@@ -131,7 +143,7 @@ extension NativeTextView {
 
         // End-segment maxY = authoritative document height in TextKit 2.
         let segmentRange = NSTextRange(location: documentEnd)
-        textLayoutManager.ensureLayout(for: segmentRange)
+        probe.time(.tlmSeg) { textLayoutManager.ensureLayout(for: segmentRange) }
         var segmentMaxY: CGFloat = 0
         var segmentMinY: CGFloat = 0
         textLayoutManager.enumerateTextSegments(
@@ -193,6 +205,9 @@ extension NativeTextView {
     }
 
     func applyManagedFrameSize(width: CGFloat) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.frameSize)
+        defer { probe.end(.frameSize) }
         let contentHeight = max(ceil(baseContentHeight + activeBottomOverscroll), 0)
         let height: CGFloat
         switch configuration.heightBehavior {
@@ -217,6 +232,7 @@ extension NativeTextView {
             return
         }
         isApplyingManagedFrameSize = true
+        probe.bump(.frameMove)
         // A managed resize that moves the wrap width re-wraps the document, so the
         // settled prefix is no longer known-settled (see `ensureVisibleLayout`'s
         // two callers). Height-only growth does not move anything above the
@@ -258,6 +274,9 @@ extension NativeTextView {
     }
 
     override func setFrameSize(_ newSize: NSSize) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.tvFrameSize)
+        defer { probe.end(.tvFrameSize) }
         if isApplyingManagedFrameSize {
             super.setFrameSize(newSize)
             return
@@ -273,6 +292,7 @@ extension NativeTextView {
         // Dropping sub-point changes leaves both the text container and a
         // width-adaptive table at the previous width.
         let widthChanged = newSize.width != frame.size.width
+        if widthChanged { probe.bump(.tvWidth) }
         if widthChanged {
             pendingFullLayoutMeasure = true   // re-wrap → re-measure height against a full layout
             settledLayoutFrontierY = nil     // re-wrap → the prefix above the viewport moved
@@ -359,6 +379,8 @@ extension NativeTextView {
     }
 
     override func scrollRangeToVisible(_ range: NSRange) {
+        CanvasScrollProbe.shared.begin(.reveal)
+        defer { CanvasScrollProbe.shared.end(.reveal) }
         // Runs from inside AppKit's post-edit processing — outside every
         // sequential span; accumulate so the frame stops hiding it.
         PerfTrace.accumulate("reveal") { revealRangeIfNeeded(range) }
@@ -522,11 +544,15 @@ extension NativeTextView {
     /// cannot name yet. Those fall back to the old behaviour once, and the walk
     /// records the frontier it settled to.
     func ensureVisibleLayout(settlingFromDocumentHead: Bool) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.settle)
+        defer { probe.end(.settle) }
         guard let tlm = textLayoutManager else { return }
         let visible = visibleRect
         if settlingFromDocumentHead { settledLayoutFrontierY = nil }
         if let frontier = settledLayoutFrontierY, frontier >= visible.maxY {
             lastVisibleLayoutSettle = (fromDocumentHead: false, visitedFragments: 0)
+            probe.bump(.settleCovered)
             return
         }
 
@@ -558,6 +584,8 @@ extension NativeTextView {
             return fragment.layoutFragmentFrame.minY <= visible.maxY
         }
         lastVisibleLayoutSettle = (fromDocumentHead: startedFromHead, visitedFragments: visited)
+        if startedFromHead { probe.bump(.settleHead) }
+        probe.bump(.settleFrag, by: visited)
         // Both branches settled everything up to `settledToY`: the scoped one
         // because the prefix above it was settled and the band is now too, the
         // head walk because it started at the head.

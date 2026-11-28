@@ -90,6 +90,9 @@ final class ClampedScrollView: NSScrollView {
     }
 
     override func layout() {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.svLayout)
+        defer { probe.end(.svLayout) }
         super.layout()
         guard let y = pendingRestoreY else { return }
         if let deadline = pendingRestoreDeadline, Date() > deadline {
@@ -106,6 +109,9 @@ final class ClampedScrollView: NSScrollView {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.wheel)
+        defer { probe.end(.wheel) }
         // The reader took over; never yank them back to a remembered offset.
         cancelPendingScrollRestore()
         if fitsContent {
@@ -147,6 +153,9 @@ final class ClampedScrollView: NSScrollView {
     }
 
     func clampToInsets() {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.clamp)
+        defer { probe.end(.clamp) }
         guard !fitsContent else { return }
         guard let doc = documentView else { return }
         let minY = -contentInsets.top
@@ -165,6 +174,7 @@ final class ClampedScrollView: NSScrollView {
         // self-limiting (only at the bottom) and still clamps to the real content height.
         if let textView = container?.textView,
            b.origin.y > realHeight - b.height {
+            probe.bump(.clampArm)
             textView.pendingFullLayoutMeasure = true
             textView.recalcOverscroll(for: self)
             realHeight = container?.scrollableContentHeight ?? doc.bounds.height
@@ -173,6 +183,7 @@ final class ClampedScrollView: NSScrollView {
         let maxY = max(minY, realHeight - contentView.bounds.height)
         let clampedY = min(max(b.origin.y, minY), maxY)
         if clampedY != b.origin.y {
+            probe.bump(.clampMove)
             contentView.scroll(to: NSPoint(x: b.origin.x, y: clampedY))
             reflectScrolledClipView(contentView)
         }

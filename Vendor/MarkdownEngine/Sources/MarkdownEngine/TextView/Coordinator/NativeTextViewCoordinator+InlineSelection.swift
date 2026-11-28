@@ -16,6 +16,9 @@ extension NativeTextViewCoordinator {
 
     /// Recompute the preview anchor for the active inline token (used when scrolling).
     func refreshActiveLinkCaretRect() {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.caretRect)
+        defer { probe.end(.caretRect) }
         guard isWikiLinkActive || isImageEmbedActive, let tv = textView else { return }
         guard let rect = inlinePreviewRect(in: tv) else { return }
         DispatchQueue.main.async { [weak self] in

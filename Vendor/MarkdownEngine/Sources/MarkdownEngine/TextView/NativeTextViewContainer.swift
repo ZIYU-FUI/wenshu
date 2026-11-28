@@ -28,6 +28,9 @@ final class NativeTextViewContainer: NSView {
     var headerHeight: CGFloat = 0 {
         didSet {
             guard abs(headerHeight - oldValue) > 0.01 else { return }
+            let hp = CanvasScrollProbe.shared
+            hp.begin(.headerSet)
+            defer { hp.end(.headerSet) }
             if let textView {
                 // Band height feeds the overscroll activation — re-run the policy
                 // first (no re-measure; skipped when detached, e.g. teardown).
@@ -62,6 +65,9 @@ final class NativeTextViewContainer: NSView {
     /// container to `headerHeight + textViewHeight` (min the viewport). The header clip
     /// is positioned by its own Auto Layout against this container, so it isn't touched.
     func restack(propagateWidth: Bool) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.restack)
+        defer { probe.end(.restack) }
         guard !isRestacking, let textView else { return }
         isRestacking = true
         defer { isRestacking = false }
@@ -82,6 +88,7 @@ final class NativeTextViewContainer: NSView {
         // (0 in full-width mode) — preserve it here.
         let x = textView.configuration.readingWidth != nil ? textView.frame.origin.x : 0
         if abs(textView.frame.origin.y - headerHeight) > 0.01 || abs(textView.frame.origin.x - x) > 0.01 {
+            probe.bump(.restackMove)
             let deltaY = headerHeight - textView.frame.origin.y
             textView.setFrameOrigin(NSPoint(x: x, y: headerHeight))
             // Breakout wide-table overlays are siblings whose frames bake in the
@@ -93,6 +100,7 @@ final class NativeTextViewContainer: NSView {
         let totalH = (textView.configuration.heightBehavior == .fitsContent) ? stacked
                                                                               : max(stacked, viewportH)
         if abs(frame.height - totalH) > 0.5 {
+            probe.bump(.restackResize)
             setFrameSize(NSSize(width: w, height: totalH))
         }
     }

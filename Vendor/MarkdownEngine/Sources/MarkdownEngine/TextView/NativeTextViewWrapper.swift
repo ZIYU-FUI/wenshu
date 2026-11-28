@@ -218,6 +218,8 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
 
     public func makeNSView(context: Context) -> NSScrollView {
         let scrollView = ClampedScrollView()
+        // PROBE ARM: the canvas's own per-scroll-tick writers, flushed to a file.
+        CanvasScrollProbe.shared.start()
         scrollView.fitsContent = configuration.heightBehavior == .fitsContent
         scrollView.borderType = .noBorder
         scrollView.hasVerticalScroller = configuration.heightBehavior.wantsVerticalScroller(for: configuration.scrollers)
@@ -347,6 +349,9 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
         scrollView.contentView.postsBoundsChangedNotifications = true
         var lastObservedViewportWidth = scrollView.contentView.bounds.width
         NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: scrollView.contentView, queue: nil) { _ in
+            let probe = CanvasScrollProbe.shared
+            probe.begin(.vpFrame)
+            defer { probe.end(.vpFrame) }
             // Refresh code-block overlays only on real viewport width changes, not on TextKit height-only echoes during typing.
             let newWidth = scrollView.contentView.bounds.width
             if abs(newWidth - lastObservedViewportWidth) > 0.5 {
@@ -390,6 +395,15 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
             scrollView.clampToInsets()
         }
         NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: scrollView.contentView, queue: nil) { _ in
+            let tick = CanvasScrollProbe.shared
+            tick.begin(.tick)
+            defer {
+                let cv = scrollView.contentView
+                tick.noteGeometry(y: cv.bounds.origin.y,
+                                  docH: (cv.documentView ?? cv).frame.height,
+                                  chars: textView.textStorage?.length ?? 0)
+                tick.end(.tick)
+            }
             // A scroll tick moves the viewport, not the text: settle only what the
             // last settle did not already cover instead of re-walking the whole
             // document every tick.

@@ -14,6 +14,9 @@ import AppKit
 
 extension NativeTextViewCoordinator {
     func updateCodeBlockSelection(textView: NSTextView, parsed: ParsedDocument? = nil) {
+        let probe = CanvasScrollProbe.shared
+        probe.begin(.codeBlocks)
+        defer { probe.end(.codeBlocks) }
         guard let textContainer = textView.textContainer else {
             publishCodeBlockSelections([])
             return
@@ -31,7 +34,7 @@ extension NativeTextViewCoordinator {
             return
         }
 
-        let nsText = textView.string as NSString
+        let nsText = probe.time(.codeString) { textView.string as NSString }
         let scrollOffset = textView.enclosingScrollView?.contentView.bounds.origin ?? .zero
 
         // Identical inputs → identical selections. The delegate path calls
@@ -61,7 +64,8 @@ extension NativeTextViewCoordinator {
         // One-shot full-document layout per document; fixes stale Y from TextKit 2's lazy layout without per-update cost.
         // Not on open: `rebuildTextStorageAndStyle` claims the flag up front, its own ensureLayout is this one.
         if !didEnsureLayoutForCurrentDocument, let tlm = textView.textLayoutManager {
-            tlm.ensureLayout(for: tlm.documentRange)
+            probe.bump(.codeEnsure)
+            probe.time(.tlmFull) { tlm.ensureLayout(for: tlm.documentRange) }
             didEnsureLayoutForCurrentDocument = true
             // That walk covered the whole document, so the scroll ticks may start
             // their layout at the viewport instead of re-walking from the head.
@@ -79,7 +83,8 @@ extension NativeTextViewCoordinator {
             return NSRange(location: start, length: tlm.offset(from: vp.location, to: vp.endLocation))
         }()
 
-        let selections: [CodeBlockSelection] = cachedCodeBlockTokens.compactMap { originalIndex, token in
+        let selections: [CodeBlockSelection] = probe.time(.codeViewRect) {
+            cachedCodeBlockTokens.compactMap { originalIndex, token in
             guard !activeTokenIndices.contains(originalIndex) else { return nil }
             // Cached tokens can be stale for one async hop after a document swap
             // (shorter new text, queued update still holding the old parse). Skip
@@ -98,6 +103,7 @@ extension NativeTextViewCoordinator {
                 language: MarkdownTokenizer.extractLanguage(from: token, in: textView.string),
                 code: nsText.substring(with: token.contentRange)
             )
+            }
         }
 
         publishCodeBlockSelections(selections)
@@ -114,6 +120,7 @@ extension NativeTextViewCoordinator {
     /// contract should not be "shout the same answer at every tick".
     func publishCodeBlockSelections(_ selections: [CodeBlockSelection]) {
         if let last = lastEmittedCodeBlockSelections, last == selections { return }
+        CanvasScrollProbe.shared.bump(.codePublish)
         lastEmittedCodeBlockSelections = selections
         onCodeBlockSelectionChange?(selections)
     }
