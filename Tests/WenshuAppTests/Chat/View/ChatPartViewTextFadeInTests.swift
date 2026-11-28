@@ -64,7 +64,7 @@ struct ChatPartViewTextFadeInTests {
     ///
     /// The count is taken over the FOUR CASES themselves (= each one's own
     /// body), not over the switch's text: the switch's surroundings carry
-    /// prose that names the same transition (= the O3 driver's comment),
+    /// prose that names the same transition (= the animation driver's note),
     /// and a count over the switch's whole text reads that prose as a
     /// fifth application.
     @Test func transition_applied_to_four_cases() throws {
