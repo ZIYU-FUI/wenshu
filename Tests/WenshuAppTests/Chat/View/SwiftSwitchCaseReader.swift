@@ -31,6 +31,17 @@
 //  brace, whichever comes first, so the body a test measures is the
 //  case's body and not the rest of the file.
 //
+//  ⇒ ⇒ AND TWO SHAPES ARE OUT OF CONTRACT: = = this is a text scanner,
+//  not a parser, so a `}` written at the case's OWN indentation ends the
+//  body even when more code follows it, and a `default:` is neither a
+//  `case` nor a closer, so it is read INTO the body before it. = = A
+//  formatted tree carries neither: = = an indentation rule puts a case
+//  body deeper than its `case`, and `default:` belongs last, so the
+//  exhaustive switches the anchors read carry none. = = Both limits are
+//  pinned by name in `SwiftSwitchCaseReaderTests.swift`, = = so a tree
+//  that starts carrying either shape fails a named case instead of
+//  passing an assertion that never read the body.
+//
 
 import Foundation
 
