@@ -71,10 +71,26 @@ the replay onto `3ad2ccebfac` (= this branch's merge-base, and `origin/main` at 
 landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
 files differ and every added line is a comment line (= 0 non-comment lines
 added), so the landing's code is main's code. Every comment line
-the checkpoint added (= the pair `bb107e8c1e..e1f8058e29`, "wip(honesty-landing): checkpoint the verified tree
-fixes", whose 50 changed `Sources/**/*.swift` files each carry a non-comment code part byte-equal to `bb107e8c1e` once whole-line comments, trailing comments, blank lines and trailing whitespace are dropped — 46/50 equal on the whole-line-comment strip alone, the only code-side delta being `Color.clear  //` to `Color.clear //` in `ChatHelpTextOverlay.swift` plus blank-line moves; that pair is reachable only from `wt/citation-guard-widen-landing-2026-11-25` and is NOT an ancestor of `origin/main`, of `3ad2ccebfac` or of this tip) is already present in
-main's blob for its file, so the landing carries the prose and none of the
-superseded reformatting. The only remaining code-looking lines in the whole
+the pair added (= `bb107e8c1e..e1f8058e29`, subject "wip(honesty-landing): checkpoint the verified tree fixes, doc figures still open")
+is present in the blob at
+`3ad2ccebfac`, this branch's merge-base and `origin/main` at replay time. The arm
+is the pair's added comment lines, whitespace-normalised on both sides,
+substring-searched in each file's blob there: 380 lines over 50 files, none
+missing, so the landing carries the prose and none of the superseded
+reformatting.
+The bound carries the claim, not the word `main`: the same walk against
+`origin/main` as it reads at `870cf1f259` (2026-11-28) finds 372 of those 380
+comment lines present and 8 absent, 3 in `ChatInputBarView.swift`, 3 in
+`ChatMessageView.swift` and 2 in `ChatSurfaceShape.swift`, because main moved
+those three files after the replay base. The pair's 50 changed
+`Sources/**/*.swift` files each carry a non-comment code part byte-equal to
+`bb107e8c1e` once whole-line comments, trailing comments, blank lines and
+trailing whitespace are dropped (= 46/50 equal on the whole-line-comment strip
+alone, the only code-side delta being `Color.clear  //` to `Color.clear //` in
+`ChatHelpTextOverlay.swift` plus blank-line moves), and that pair is reachable
+only from `wt/citation-guard-widen-landing-2026-11-25`: it is NOT an ancestor
+of `origin/main`, of `3ad2ccebfac` or of this tip.
+The only remaining code-looking lines in the whole
 landing are two trailing-comment separators and the `Info.plist` XML comment,
 both measured before the replay, when the `Sources/` delta against main was
 still empty.
@@ -319,7 +335,7 @@ attribution lines in Sources/           92  →  42      (git grep -nE "<the 9 p
 anchored attribution lines              97  →  47      (the guard's case-insensitive reading)
 uncited by the shipped guard            73  →   0      (the WENSHU_CITATION_ROOT pair above)
 developer.apple.com URLs in Sources/    22  →  48      (git grep -n 'developer.apple.com' -- Sources | wc -l)
-  in files                              13  →  31      (= both re-taken at this tip; `22`/`13` reprint at `bb107e8c1e`; the 47/30 reading went stale because main added `Sources/WenshuApp/Shared/Foundation/TokenUnitFormat.swift:11` after it, and 47/30 survives only under a `.swift`-only unit: `git grep -n ... | grep -c '\.swift:'` = 47, `git grep -l ... | grep -c '\.swift$'` = 30)
+  in files                              13  →  31      (= both re-taken at this tip; `22`/`13` reprint at `bb107e8c1e`; the `47`/`30` pair this row once carried was never the row's own unit — at `4f1ebca803`, the commit that published it, the row's own commands printed 48/31 and 47/30 was the `.swift`-only reading there; today's `origin/main` at `870cf1f259` independently prints 47/30 under the row's own unit because `4a54bceae4` deleted the HIG-materials URL at `Sources/WenshuApp/Features/Chat/View/ChatMessageView.swift:462`, so main moved down to 47 while the lane moved up to 48)
 ```
 
 v4's table for the same shape read 90 → 38 lines / 45 → 22 files / 69 → 0
