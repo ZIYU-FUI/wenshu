@@ -57,9 +57,9 @@ git grep -nE "Apple HIG|Apple's HIG|Apple Tahoe|per the HIG" HEAD        -- Sour
 ```
 
 The first prints the base census, the second the landed census; the ratio
-is carried on the cards, not here. Both print 8 (the selector was already
-spent at the base this document keys on), so the meaningful pair is
-`c015b8eb5c` 408 → `54c2c3895f` 8. The delta is comment-layer-only at that
+is carried on the cards, not here. As printed the two commands above print 408 (`c015b8eb5c`) and 8 (`HEAD`);
+the pair that prints 8 on BOTH sides is `bb107e8c1e` → `HEAD` (the selector was already spent at that base),
+and the meaningful pair this record keys on is `c015b8eb5c` 408 → `54c2c3895f` 8. The delta is comment-layer-only at that
 landing: the only non-comment added Swift lines are four `case`
 trailing-comment whitespace lines in `IconStyles.swift` whose code part is
 unchanged, and `Tests/` was not touched (`git diff --name-only
@@ -67,12 +67,12 @@ c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
 two files under `Tests/`. Its own delta is comment-layer-only too, and after
-the replay onto `3ad2ccebfac` (= `origin/main`, this branch's merge-base) the
+the replay onto `3ad2ccebfac` (= this branch's merge-base, and `origin/main` at replay time; main has moved since) the
 landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
 files differ and every added line is a comment line (= 0 non-comment lines
-added), so the landing's code is main's code. Every comment line the
-checkpoint added (= all 50 changed `Sources/**/*.swift` files there had a
-non-comment code part byte-equal to `bb107e8c1e`) is already present in
+added), so the landing's code is main's code. Every comment line
+the checkpoint added (= the pair `bb107e8c1e..e1f8058e29`, "wip(honesty-landing): checkpoint the verified tree
+fixes", whose 50 changed `Sources/**/*.swift` files each carry a non-comment code part byte-equal to `bb107e8c1e` once whole-line comments, trailing comments, blank lines and trailing whitespace are dropped — 46/50 equal on the whole-line-comment strip alone, the only code-side delta being `Color.clear  //` to `Color.clear //` in `ChatHelpTextOverlay.swift` plus blank-line moves; that pair is reachable only from `wt/citation-guard-widen-landing-2026-11-25` and is NOT an ancestor of `origin/main`, of `3ad2ccebfac` or of this tip) is already present in
 main's blob for its file, so the landing carries the prose and none of the
 superseded reformatting. The only remaining code-looking lines in the whole
 landing are two trailing-comment separators and the `Info.plist` XML comment,
@@ -93,7 +93,7 @@ Lifecycle count moved 287 → 288 between that old base and main, so its
 row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
 document, so the corroboration commands key on the tree this landing replays
-onto (= `3ad2ccebfac`, `origin/main` and this branch's merge-base, whose
+onto (= `3ad2ccebfac`, this branch's merge-base and `origin/main` when that row was written, whose
 `Sources/` is not byte-equal to the landing's):
 
 ```
@@ -186,7 +186,7 @@ negation rule and its one whitelist entry); they are just not the residual.
 
 **Census, re-printable** (run in the repo root, keyed on the three trees this
 landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
-`3ad2ccebfac` = the main it replays onto (= `origin/main`, this branch's
+`3ad2ccebfac` = the main it replays onto (= `origin/main` at replay time; this branch's
 merge-base; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ,
 and the bare word `canonical` reads 516 on main against 514 landed, so every
 `Sources/` figure below is read from the tree its own command names),
@@ -318,8 +318,8 @@ attribution lines in Sources/           92  →  42      (git grep -nE "<the 9 p
   in files                              46  →  21
 anchored attribution lines              97  →  47      (the guard's case-insensitive reading)
 uncited by the shipped guard            73  →   0      (the WENSHU_CITATION_ROOT pair above)
-developer.apple.com URLs in Sources/    22  →  47      (git grep -n 'developer.apple.com' -- Sources | wc -l)
-  in files                              13  →  30
+developer.apple.com URLs in Sources/    22  →  48      (git grep -n 'developer.apple.com' -- Sources | wc -l)
+  in files                              13  →  31      (= both re-taken at this tip; `22`/`13` reprint at `bb107e8c1e`; the 47/30 reading went stale because main added `Sources/WenshuApp/Shared/Foundation/TokenUnitFormat.swift:11` after it, and 47/30 survives only under a `.swift`-only unit: `git grep -n ... | grep -c '\.swift:'` = 47, `git grep -l ... | grep -c '\.swift$'` = 30)
 ```
 
 v4's table for the same shape read 90 → 38 lines / 45 → 22 files / 69 → 0
