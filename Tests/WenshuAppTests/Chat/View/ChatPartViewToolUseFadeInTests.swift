@@ -13,7 +13,7 @@
 //  the first spelling force-unwrapped a nil range, the test PROCESS died
 //  on the trap (= signal 5), and the run printed no issue line at all (=
 //  the failure was unreadable and every other suite's result died with
-//  it). Every anchor below goes through SwiftSwitchCaseReader, and a
+//  it). All five source reads here go through SwiftSwitchCaseReader, and a
 //  missing anchor is reported BY NAME instead of trapping.
 //
 

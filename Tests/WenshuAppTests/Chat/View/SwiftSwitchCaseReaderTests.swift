@@ -3,8 +3,8 @@
 //
 //  The cases of the reader that every source-text anchor goes through.
 //
-//  WHY IT EXISTS: = = the reader owns the correctness of all ten fade-in
-//  anchors and it is text scanning, not a Swift parser. A scanner whose
+//  WHY IT EXISTS: = = nine of the ten source reads in the two fade-in suites
+//  it converted go through it (= the tenth reads a whole file). A scanner whose
 //  shapes are unpinned answers a later reader nothing: = = which brace
 //  ends a body, = = what a `default:` is, = = which switch a label is read
 //  out of. Each shape below is a case with a name, so the behaviour is a
