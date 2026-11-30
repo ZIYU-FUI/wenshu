@@ -1049,8 +1049,9 @@ two arms' sites are the one assertion at two line numbers, not two assertions.
 
 WHAT MOVED AND WHAT DID NOT. The base arm's count moved across the four complete windows
 (6, 6, 8, 4 red out of the same ten trials on the same tree) while its set never
-did. The load averages each window prints at its own start are 11.70, 4.39, 4.29
-and 3.82 on a 10-core machine, which is the whole reason the card asks for the
+did. The load average each window's own base-arm log prints at its first trial
+is 10.23, 4.97, 4.29 and 3.98 on a 10-core machine (= each window's `main.log`,
+its first line), which is the whole reason the card asks for the
 set: a count is the machine talking, and only the set is the tree talking. The
 repaired arm's 40-of-40 green was read with the arms in both orders, so the
 order effect the earlier pair of logs showed does not survive the warm build.
