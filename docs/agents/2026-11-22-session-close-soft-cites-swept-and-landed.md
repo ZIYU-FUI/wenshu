@@ -67,13 +67,15 @@ c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
 two files under `Tests/`. Its own delta is comment-layer-only too, and after
-the replay onto `3ad2ccebfac` (= this branch's merge-base, and `origin/main` at replay time; main has moved since) the
+the replay onto `870cf1f259` (= this branch's merge-base, and `origin/main` at replay time; main has moved since) the
 landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
 files differ and every added line is a comment line (= 0 non-comment lines
 added), so the landing's code is main's code. Every comment line
 the pair added (= `bb107e8c1e..e1f8058e29`, subject "wip(honesty-landing): checkpoint the verified tree fixes, doc figures still open")
 is present in the blob at
-`3ad2ccebfac`, this branch's merge-base and `origin/main` at replay time. The arm
+`3ad2ccebfac`, the tree this arm measures against (= `origin/main` at the time of the
+first replay; it is an ancestor of this tip's merge-base, and today's `origin/main`
+moved on, so the arm below names both). The arm
 is the pair's added comment lines, whitespace-normalised on both sides,
 substring-searched in each file's blob there: 380 lines over 50 files, none
 missing, so the landing carries the prose and none of the superseded
@@ -104,17 +106,17 @@ one registry row in `SFRegions.md` that resolves to a real OOB entry.
 
 `docs/agents/nfi.md` row corrections of record: two registry cells were
 stale when the sweep ran. They now hold the `wc -l` of the landed tree
-(= 288 and 164). The Layout count was already 164 at `bb107e8c1e`; the
-Lifecycle count moved 287 → 288 between that old base and main, so its
+(= 299 and 164). The Layout count was already 164 at `bb107e8c1e`; the
+Lifecycle count moved 287 → 299 between that old base and main, so its
 row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
 document, so the corroboration commands key on the tree this landing replays
-onto (= `3ad2ccebfac`, this branch's merge-base and `origin/main` when that row was written, whose
+onto (= `870cf1f259`, this branch's merge-base and `origin/main` when that row was written, whose
 `Sources/` is not byte-equal to the landing's):
 
 ```
-git show 3ad2ccebfac:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
-git show 3ad2ccebfac:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
+git show 870cf1f259:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
+git show 870cf1f259:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
 ```
 
 ## Gates, tests, landing
@@ -202,9 +204,9 @@ negation rule and its one whitelist entry); they are just not the residual.
 
 **Census, re-printable** (run in the repo root, keyed on the three trees this
 landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
-`3ad2ccebfac` = the main it replays onto (= `origin/main` at replay time; this branch's
+`870cf1f259` = the main it replays onto (= `origin/main` at replay time; this branch's
 merge-base; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ,
-and the bare word `canonical` reads 516 on main against 514 landed, so every
+and the bare word `canonical` reads 514 on main against 512 landed, so every
 `Sources/` figure below is read from the tree its own command names),
 `HEAD` = the tree it ships):
 
@@ -212,11 +214,11 @@ and the bare word `canonical` reads 516 on main against 514 landed, so every
 N="Apple HIG|Apple's HIG|per the HIG|the HIG|HIG-correct|HIG canonical|Apple canonical|Apple-standard|Apple follows"
 git grep -nE "$N" bb107e8c1e -- Sources | wc -l   # 92   (base attribution lines)
 git grep -lE "$N" bb107e8c1e -- Sources | wc -l   # 46   (base files)
-git grep -nE "$N" HEAD -- Sources | wc -l         # 42   (landed)
-git grep -lE "$N" HEAD -- Sources | wc -l         # 21   (landed files)
+git grep -nE "$N" HEAD -- Sources | wc -l         # 41   (landed)
+git grep -lE "$N" HEAD -- Sources | wc -l         # 20   (landed files)
 git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
-git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 514
-git grep -ciE canonical 3ad2ccebfac -- Sources | awk -F: '{s+=$3} END {print s}'   # 516 (main)
+git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 512
+git grep -ciE canonical 870cf1f259 -- Sources | awk -F: '{s+=$3} END {print s}'   # 514 (main)
 ```
 
 The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
@@ -226,11 +228,11 @@ guard's own ruler, not a grep, and it prints under `WENSHU_CITATION_ROOT`:
 S=$(mktemp -d); git archive bb107e8c1e Sources | tar -x -C "$S"
 WENSHU_CITATION_ROOT="$S/Sources" swift test --filter CitationHonestyTests   # 92 | 97 | uncited: 73
 S2=$(mktemp -d); git archive HEAD Sources | tar -x -C "$S2"
-WENSHU_CITATION_ROOT="$S2/Sources" swift test --filter CitationHonestyTests  # 42 | 47 | uncited: 0
+WENSHU_CITATION_ROOT="$S2/Sources" swift test --filter CitationHonestyTests  # 41 | 46 | uncited: 0
 ```
 
-92 attribution lines in 46 files at the base, 42 in 21 files as this lands. The
-bare word `canonical` appears on 575 lines at the base and 514 as this lands,
+92 attribution lines in 46 files at the base, 41 in 20 files as this lands. The
+bare word `canonical` appears on 575 lines at the base and 512 as this lands,
 almost all of them non-Apple senses (= "the canonical form of a path", "the
 canonical key"), which is why a probe keyed on that word would have been noise
 and the guard is keyed on the nine attribution phrases instead. Of the base's 92
@@ -242,26 +244,26 @@ not a tree a reader can fetch). After this change: **0** across the whole of
 `Sources/` (= the second command pair above; the replay itself changes no
 `Sources/` file at all), plus the guard. The anchored reading charges 5 lines the
 case-sensitive one does not at the base (= 97 against 92) and 5 as this lands
-(= 47 against 42).
+(= 46 against 41).
 
 **What the matcher reads.** The violation scan charges `enforcementPattern` — the
 nine phrases anchored on word boundaries and matched case-insensitively — and prints
 the exact case-sensitive count beside it. The case-sensitive half reproduces as
-`git grep -nE` over the nine phrases (92 at the base, 42 landed); the anchored half
+`git grep -nE` over the nine phrases (92 at the base, 41 landed); the anchored half
 does NOT reproduce as a bare `git grep -niE`, which fires inside words like
-`highlight` and prints 111 at the base and 61 landed. The pair is the guard's own
+`highlight` and prints 111 at the base and 60 landed. The pair is the guard's own
 reading, so the command that prints it is the `WENSHU_CITATION_ROOT` block above.
 The widening (= t_71990706) closed the blindspot this section used to disclose: it
 removed every `the high…` prose noise an unanchored reading used to fire on, and made
 a URL credit a claim only when the claim names the page's own path subject. On the
-tree this document ships in: **42** lines case-sensitively, **47** anchored (= the
+tree this document ships in: **41** lines case-sensitively, **46** anchored (= the
 second command block above). The five
 lines only the anchored reading charges are real claims, and all five pass on their
 evidence: `Sources/WenshuApp/DesignTokens.swift:58`, `:84` and `:191` deny the
 figure themselves, `Sources/WenshuApp/Features/Editor/View/InspectorStylePageView.swift:69`
 and `Sources/WenshuApp/Shared/UI/IconStyles.swift:183` quote the page they name.
 Before-and-after on the two trees a reader can fetch, printed by the
-shipped guard: `92 | 97 | uncited: 73` at `bb107e8c1e` → `42 | 47 | uncited: 0` on
+shipped guard: `92 | 97 | uncited: 73` at `bb107e8c1e` → `41 | 46 | uncited: 0` on
 the landed tree.
 Three base lines were reworded away rather than cited, because no page stands
 behind them: `Sources/WenshuApp/App/WenshuAppMain.swift:246` at `bb107e8c1e` (a
@@ -322,7 +324,7 @@ walk has to visit every file because a walk that stops at the first extension
 mismatch returns nothing, and a rule over nothing reports clean forever — which
 is what the orphan rule was doing until this version: the collector stopped at
 the first file whose extension differed, so over a `Sources/` that holds
-682 `.swift` files and 10 `.md` files (landed-tree count,
+686 `.swift` files and 10 `.md` files (landed-tree count,
 `find Sources -name '*.swift' | wc -l`) it returned nothing on both sides and
 compared an empty set with an empty set, printing "no orphans".
 
@@ -330,12 +332,12 @@ compared an empty set with an empty set, printing "no orphans".
 guard and the grep census above (`bb107e8c1e` → `HEAD`):
 
 ```
-attribution lines in Sources/           92  →  42      (git grep -nE "<the 9 phrases>" -- Sources | wc -l)
-  in files                              46  →  21
-anchored attribution lines              97  →  47      (the guard's case-insensitive reading)
+attribution lines in Sources/           92  →  41      (git grep -nE "<the 9 phrases>" -- Sources | wc -l)
+  in files                              46  →  20
+anchored attribution lines              97  →  46      (the guard's case-insensitive reading)
 uncited by the shipped guard            73  →   0      (the WENSHU_CITATION_ROOT pair above)
-developer.apple.com URLs in Sources/    22  →  48      (git grep -n 'developer.apple.com' -- Sources | wc -l)
-  in files                              13  →  31      (= both re-taken at this tip; `22`/`13` reprint at `bb107e8c1e`; the `47`/`30` pair this row once carried was never the row's own unit — at `4f1ebca803`, the commit that published it, the row's own commands printed 48/31 and 47/30 was the `.swift`-only reading there; today's `origin/main` at `870cf1f259` independently prints 47/30 under the row's own unit because `4a54bceae4` deleted the HIG-materials URL at `Sources/WenshuApp/Features/Chat/View/ChatMessageView.swift:462`, so main moved down to 47 while the lane moved up to 48)
+developer.apple.com URLs in Sources/    22  →  47      (git grep -n 'developer.apple.com' -- Sources | wc -l)
+  in files                              13  →  30      (= both re-taken at this tip; `22`/`13` reprint at `bb107e8c1e`; the `47`/`30` pair this row once carried was never the row's own unit — at `4f1ebca803`, the commit that published it, the row's own commands printed 48/31 and 47/30 was the `.swift`-only reading there; today's `origin/main` at `870cf1f259` independently prints 47/30 under the row's own unit because `4a54bceae4` deleted the HIG-materials URL at `Sources/WenshuApp/Features/Chat/View/ChatMessageView.swift:462`, and the lane is level with it there: both print 47/30, because the replay put the lane on top of the very main that carries that deletion)
 ```
 
 v4's table for the same shape read 90 → 38 lines / 45 → 22 files / 69 → 0
