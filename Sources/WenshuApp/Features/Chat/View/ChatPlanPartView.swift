@@ -15,7 +15,7 @@
 //      of what the header says with size).
 //    - One 'Approve & Run' button at the bottom (= the footer row this view
 //      builds at :136-151: a single Button whose action is onApprove(plan) at
-//      :138; no Decline control exists here, retry owner ChatView.swift:156-159).
+//      :138; no Decline control exists here, retry owner ChatView.swift:171-174).
 //
 //  Hermes equivalent: useChatSendPlanMode (= runtime/chat/plan.ts) =
 //  displays a PlanCard component with steps + approve/decline buttons.
@@ -34,7 +34,7 @@ import WenshuAgent
 ///      the Plan (= handled by a new ChatMessagePart.Kind.case)
 ///   4. ChatMessageBodyView routes .plan -> ChatPlanPartView
 ///   5. User clicks Approve -> onApprove(plan) hands the plan to ChatView,
-///      which re-sends plan.query with no plan attached (ChatView.swift:156-159)
+///      which re-sends plan.query with no plan attached (ChatView.swift:171-174)
 struct ChatPlanPartView: View {
     let plan: Plan
     let onApprove: (Plan) -> Void
@@ -132,7 +132,7 @@ struct ChatPlanPartView: View {
             // Action footer (= one button, not a pair: this view ships no
             // Decline control, so leaving a plan unapproved is the only
             // refusal it offers). Approve hands the plan to the caller,
-            // which retries by text (= ChatView.swift:156-159).
+            // which retries by text (= ChatView.swift:171-174).
             HStack(spacing: DesignTokens.spacingTight) {
                 Button {
                     onApprove(plan)
