@@ -489,55 +489,111 @@ struct SidebarTreeExpansionTests {
     func theDisclosureControlCarriesTheRowExpansionWiring() throws {
         let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
 
+        // ⇒ ⇒ ⇒ THE CODE AND NOT ITS PROSE: = the comments and the string
+        // bodies are blanked, = so a brace in either cannot move a boundary.
+        let code = SourceCodeMask.code(of: source)
+
         // The row builder = the view that builds the control (= not the
-        // tree that holds the row, = which carries the part, = not the
-        // subtree's shape).
+        // tree that holds the row, = which carries the part).
         let builder = try #require(
-            source.range(of: "struct SidebarTreeRow"),
+            code.range(of: "struct SidebarTreeRow"),
             "the tree's row builder MUST be the view that builds the disclosure control (= this case is about the control)"
         )
-        let row = String(source[builder.lowerBound...])
 
-        // The control's own chain = what follows its `label:`, = the
-        // modifiers applied to the control itself and to nothing under it.
+        // The label's own closure = the content beside the control's
+        // triangle, = and the control's own chain = the modifiers the
+        // control itself carries (= not the label's content, = and not
+        // the rows under the control).
         let label = try #require(
-            row.range(of: "} label: {"),
+            code.range(of: "} label: {", range: builder.lowerBound ..< code.endIndex),
             "the row's container MUST be drawn as a `DisclosureGroup` with its own label (= the platform's control is the row's mark)"
         )
-        let control = String(row[label.upperBound...])
-
-        #expect(
-            control.contains(".id(workspaceUI.rowExpansionSuffix(for: node))"),
-            """
-            the disclosure control MUST carry the row's own open/closed state \
-            as its identity (= the `.id(workspaceUI.rowExpansionSuffix(for: node))` call \
-            on the `DisclosureGroup` in `SidebarTreeRow.body`): without that call a row \
-            the app opened keeps the mark it was built with, and the revealed row draws \
-            two marks in one slot.
-            """
+        let labelOpen = code.index(before: label.upperBound)
+        let labelClose = try #require(
+            Self.closingDelimiter(in: code, from: code.index(after: labelOpen), opening: "{", closing: "}"),
+            "the row's label MUST close (= the control's own chain is what follows it)"
+        )
+        let chainEnd = try #require(
+            Self.closingDelimiter(in: code, from: code.index(after: labelClose), opening: "{", closing: "}"),
+            "the row builder's branch MUST close (= the control's own chain ends where the branch does)"
         )
 
-        // ⇒ ⇒ ⇒ ONE IDENTITY ON THE CONTROL: a second `.id(...)` after
-        // the label answers with whichever state the other one names, and
-        // the control is built in that state instead.
-        let identities = control.components(separatedBy: ".id(").dropFirst()
-        #expect(
-            identities.count == 1,
-            "the disclosure control MUST carry exactly one identity (= it carries \(identities.count), and the state the app holds is the only one it may carry)"
-        )
+        // ⇒ ⇒ ⇒ EVERY IDENTITY, WITH THE ARGUMENT IT NAMES: = read to
+        // the parenthesis that closes it, = so an argument that holds a
+        // call of its own is read whole, = and no operand order hides
+        // the state.
+        let identities = Self.identityArguments(in: code)
+        let onControl = identities.filter { $0.site > labelClose && $0.site < chainEnd }
+        let onLabel = identities.filter { $0.site > labelOpen && $0.site < labelClose }
+        let elsewhere = identities.filter { $0.site < labelOpen || $0.site > chainEnd }
 
-        // ⇒ ⇒ ⇒ AND THE STATE BELONGS TO THE CONTROL, NOT TO THE ROW: the
-        // row's own identity is its subtree's shape, so a state moved
-        // into the row rebuilds the row under the user, = which is the
-        // smaller claim this wiring exists to avoid.
         #expect(
-            !source.contains(".id(entry.drawIdentity +"),
+            onControl.count == 1,
+            "the disclosure control MUST carry exactly one identity (= it carries \(onControl.count), and the state the app holds is the only one it may carry)"
+        )
+        #expect(
+            onControl.first?.argument.contains("rowExpansionSuffix(for: node)") == true,
             """
-            the ROW's identity MUST NOT absorb the row's open/closed state \
-            (= the row's identity is its subtree's shape, = and a reveal that \
-            rebuilt the row would destroy the row under the user; the state is \
-            the `DisclosureGroup`'s own identity, = `.id(workspaceUI.rowExpansionSuffix(for: node))`).
+            the disclosure control MUST carry the row's own open/closed state as its \
+            identity (= the `.id(workspaceUI.rowExpansionSuffix(for: node))` call on the \
+            `DisclosureGroup` in `SidebarTreeRow.body`): without that call a row the app \
+            opened keeps the mark it was built with, and the revealed row draws two marks \
+            in one slot.
             """
         )
+        #expect(
+            !onLabel.contains { $0.argument.contains("rowExpansionSuffix") },
+            """
+            the control's LABEL MUST NOT carry the row's open/closed state (= the state \
+            belongs to the control's own identity, = and a label that names it draws the \
+            state beside the control's own).
+            """
+        )
+        #expect(
+            !elsewhere.contains { $0.argument.contains("rowExpansionSuffix") },
+            """
+            no identity OUTSIDE the control's own chain may absorb the row's open/closed \
+            state (= the row's identity is its subtree's shape, = and a reveal that \
+            rebuilt the row would destroy the row under the user).
+            """
+        )
+    }
+
+    /// The index of the delimiter that closes the scope the code at `from`
+    /// sits in, = counting the delimiters in between.
+    private static func closingDelimiter(
+        in code: String,
+        from: String.Index,
+        opening: Swift.Character,
+        closing: Swift.Character
+    ) -> String.Index? {
+        var depth = 0
+        var index = from
+        while index < code.endIndex {
+            let character = code[index]
+            if character == opening {
+                depth += 1
+            } else if character == closing {
+                if depth == 0 {
+                    return index
+                }
+                depth -= 1
+            }
+            index = code.index(after: index)
+        }
+        return nil
+    }
+
+    /// Every `.id(` call in the code, = each with the argument it names.
+    private static func identityArguments(in code: String) -> [(argument: String, site: String.Index)] {
+        var sites: [(argument: String, site: String.Index)] = []
+        var start = code.startIndex
+        while let found = code.range(of: ".id(", range: start ..< code.endIndex) {
+            let open = found.upperBound
+            guard let close = Self.closingDelimiter(in: code, from: open, opening: "(", closing: ")") else { break }
+            sites.append((String(code[open ..< close]), found.lowerBound))
+            start = code.index(after: close)
+        }
+        return sites
     }
 }
