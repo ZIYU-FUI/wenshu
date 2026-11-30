@@ -67,15 +67,17 @@ c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
 two files under `Tests/`. Its own delta is comment-layer-only too, and after
-the replay onto `870cf1f259` (= this branch's merge-base, and `origin/main` at replay time; main has moved since) the
+the replay onto `870cf1f259` (= the tree this lane's `Sources/` diff is measured
+against, and `origin/main` at replay time; main has moved since, and the merge-base
+moves with it, so this document names the tree rather than the relation) the
 landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
 files differ and every added line is a comment line (= 0 non-comment lines
 added), so the landing's code is main's code. Every comment line
 the pair added (= `bb107e8c1e..e1f8058e29`, subject "wip(honesty-landing): checkpoint the verified tree fixes, doc figures still open")
 is present in the blob at
 `3ad2ccebfac`, the tree this arm measures against (= `origin/main` at the time of the
-first replay; it is an ancestor of this tip's merge-base, and today's `origin/main`
-moved on, so the arm below names both). The arm
+first replay; it is an ancestor of the tree this lane's `Sources/` diff is measured
+against, and today's `origin/main` moved on, so the arm below names both). The arm
 is the pair's added comment lines, whitespace-normalised on both sides,
 substring-searched in each file's blob there: 380 lines over 50 files, none
 missing, so the landing carries the prose and none of the superseded
@@ -111,8 +113,9 @@ Lifecycle count moved 287 → 299 between that old base and main, so its
 row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
 document, so the corroboration commands key on the tree this landing replays
-onto (= `870cf1f259`, this branch's merge-base and `origin/main` when that row was written, whose
-`Sources/` is not byte-equal to the landing's):
+onto (= `870cf1f259`, the tree this lane's `Sources/` diff is measured against, and
+`origin/main` when that row was written, whose `Sources/` is not byte-equal to the
+landing's):
 
 ```
 git show 870cf1f259:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
@@ -204,10 +207,10 @@ negation rule and its one whitelist entry); they are just not the residual.
 
 **Census, re-printable** (run in the repo root, keyed on the three trees this
 landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
-`870cf1f259` = the main it replays onto (= `origin/main` at replay time; this branch's
-merge-base; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ,
-and the bare word `canonical` reads 514 on main against 512 landed, so every
-`Sources/` figure below is read from the tree its own command names),
+`870cf1f259` = the tree this lane's `Sources/` diff is measured against (= `origin/main`
+at replay time; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ, and
+the bare word `canonical` reads 514 there against 512 landed, so every `Sources/`
+figure below is read from the tree its own command names),
 `HEAD` = the tree it ships):
 
 ```
