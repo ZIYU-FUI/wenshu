@@ -477,14 +477,14 @@ struct SidebarTreeExpansionTests {
     /// `SourceLocator`, = never from a copy the test builds beside it: a
     /// copy is a second rule, and the test then measures the copy.
     ///
-    /// ⇒ ⇒ ⇒ AND NOT FROM THE DRAWING, = MEASURED: the revealed row was
-    /// read on a real `NSHostingView` over a real `NSTableView`, and with
-    /// the call and without it the reading is the same = = the row's ink
-    /// profile is byte-identical in both arms, and all five AppKit views
-    /// under the row are the same five objects after the reveal. The
-    /// stale mark is a residue of the live incremental display pass,
-    /// while `cacheDisplay(in:to:)` draws the row afresh, so a drawing
-    /// assertion here passes in both states and guards nothing.
+    /// ⇒ ⇒ ⇒ AND FROM THE PRODUCTION SOURCE'S OWN ARGUMENT, = = and
+    /// not from the drawing: what a row is IDENTIFIED by is the argument
+    /// the production view's `.id(...)` call passes (= the suffix the app
+    /// holds), = = and that argument is written in the view's own source,
+    /// = = so this case reads it there, = = where the binding is written,
+    /// and refuses it in ANY operand order (= so a commuted spelling
+    /// reads red too), = = and it holds that the CONTROL is the only
+    /// site that carries it.
     @Test("The disclosure control's identity is wired to the row's own state")
     func theDisclosureControlCarriesTheRowExpansionWiring() throws {
         let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
