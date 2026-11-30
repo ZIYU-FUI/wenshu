@@ -1,7 +1,7 @@
 //
 //  SwiftSwitchCaseReaderTests.swift · WenshuAppTests
 //
-//  The cases of the reader that every source-text anchor goes through.
+//  The cases of the reader that nine of the ten source reads go through.
 //
 //  WHY IT EXISTS: = = nine of the ten source reads in the two fade-in suites
 //  it converted go through it (= the tenth reads a whole file). A scanner whose
@@ -31,7 +31,7 @@ import Testing
 struct SwiftSwitchCaseReaderTests {
     /// The modifier the streaming cases apply, counted in the real file.
     private static let transition = ".transition(.wenshuThinkingAppear())"
-    /// The production switch the ten anchors are read out of.
+    /// The production switch that nine of the ten source reads are read out of.
     private static let switchPath =
         "Sources/WenshuApp/Features/Chat/View/ChatPartView.swift"
 
