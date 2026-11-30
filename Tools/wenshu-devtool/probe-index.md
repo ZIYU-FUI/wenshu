@@ -34,6 +34,7 @@ card's commit does not touch the app source.
 | `seed_sample_rows.py` | How many board rows the dev seed wrote into a library store, = = counted from the sample's own identity (= the title AND body pair) read out of `Sources/WenshuApp/App/PlanSeed.swift` at run time, = = never copied into this probe (= a copied literal reports a number for rows the app no longer writes). = = It also counts the rows that carry no body, = = because those are the rows the pair predicate must never take (= a user's own task that borrows a sample's title). = = READ-ONLY by construction: = = it opens the store in `mode=ro`, = = there is no write mode, = = and removal belongs to the seed path that replaces its own rows. = = Exits 2 when it took no number, = = so a run that read nothing cannot be read as a clean store. | `sample pairs read from the seed`, `rows total`, `rows carrying a sample's title AND body`, `rows with no body (never eligible)`, `rows that are not the seed's`, = = each printed with the run's `tree` commit prefix | `0f9c784db6` |
 | `chat_scroll_leaf_attribution.py` | Where a scroll run's CPU actually went, attributed to the BINARY that owns each sample's LEAF frame (= not summed over the stack, which charges a parent for its child and makes a share a function of stack depth). | `rows in the table`, `Main Thread rows`, one count and share per owner, the same buckets by leaf symbol, the app binary's leaf share against its anywhere share, and the top 15 leaf names | `ba2415ab86` |
 | `chat_scroll_render_cost.py` | What one render cost the app, and how many renders cost more than one frame: the export writes a repeated duration ONCE and points at it with `ref=` thereafter, so a reader that takes only a cell's inline text counts a minority of the table, and the minority is the unusual values. | `rows in the table`, the rows it could NOT read, `median`, `p90`, `over one frame` as a count and a share, the SAME export read inline-only against it, and renders per second | `ba2415ab86` |
+| `sidebar_reload_guard_trials.py` | The sidebar reload guard (`SidebarTreeReloadTests`), run as a trial SET per arm (= N independent `swift test --filter` processes against a warmed build, one arm at a time) so an intermittent red is reported as a rate and a failure SET and not as a single run's verdict. | `trials_per_arm`, `per_trial_wait_s`, `machine`, `disk_free_gb`; per trial the exit code, the status, the seconds, `loadavg1` and `tests`; per arm `red count: k of n trial(s)` with its `failure site set`, `failure issue-line set`, `failure message set`, `reads readings seen (from N to M)` and `failure shape set, digits collapsed`; the `swift_test_compare.py` verdict over the two arms and its `exit code`; then one `count: arm <label> <sha> red n of m trial(s), k site(s) in its set` line per arm, `wall` and `exit` | `fe8eb2fad5` |
 
 ## Recorded measurement
 
@@ -1008,3 +1009,286 @@ barely moves (= 34.00 against 34.10), because the dropped rows cost about what
 the kept ones did, = so the partial reader looks sound on the statistic that
 was wrong least and unsound on nothing at all. Counts are where the trap
 bites, and a count is what a budget verdict is made of.
+
+### `sidebar_reload_guard_trials.py`
+
+
+Taken against two arms, each checked out clean into its own detached worktree
+and built once before its first trial: `870cf1f259` (= `main`, the tree this
+guard is red on with no change in it at all) and `fe8eb2fad5` (= the tree whose
+baseline is taken after the first load drains). Ten trials per arm, a 300 s
+budget per trial, the arms run in sequence on one machine. Four such windows were
+taken on 2026-11-29 between 00:43 and 00:53, and every one of them exited 0,
+which is the probe's own statement that each trial printed a run summary it
+could read (= the two later windows print it as `exit: 0`; the two earlier ones
+predate that line and their codes were read from the runs themselves).
+
+THE HEADLINE OF EACH WINDOW, re-laid-out from the `red count:` line the probe
+prints per arm and from the window's own log directory (= a digest, not the
+probe's output; the two runs below are the probe's output verbatim):
+
+```
+window 20261128T164341Z  main 870cf1f259  red  6 of 10 trial(s), 1 site in its set
+window 20261128T164341Z  tip  fe8eb2fad5  red  0 of 10 trial(s), 0 sites in its set
+window 20261128T164639Z  main 870cf1f259  red  6 of 10 trial(s), 1 site in its set
+window 20261128T164639Z  tip  fe8eb2fad5  red  0 of 10 trial(s), 0 sites in its set
+window 20261128T165008Z  main 870cf1f259  red  8 of 10 trial(s), 1 site in its set
+window 20261128T165008Z  tip  fe8eb2fad5  red  0 of 10 trial(s), 0 sites in its set
+window 20261128T165149Z  main 870cf1f259  red  4 of 10 trial(s), 1 site in its set
+window 20261128T165149Z  tip  fe8eb2fad5  red  0 of 10 trial(s), 0 sites in its set
+```
+
+Totals over the four complete windows: the repaired arm is green on 40 of 40 trials and
+printed NO failure at all in any window, and the base arm is red on 24 of 40 and
+was never green for a whole window. So the two arms do NOT print the same set:
+the base arm's set is one site and one message in every window (=
+`SidebarTreeReloadTests.swift:189:9` at `870cf1f259`, the `#expect` whose text is
+"the reads went from 3 to 6"), and the repaired arm's set is empty. The same
+`#expect` is at `SidebarTreeReloadTests.swift:224` in the repaired tree, so the
+two arms' sites are the one assertion at two line numbers, not two assertions.
+
+WHAT MOVED AND WHAT DID NOT. The base arm's count moved across the four complete windows
+(6, 6, 8, 4 red out of the same ten trials on the same tree) while its set never
+did. The load averages each window prints at its own start are 11.70, 4.39, 4.29
+and 3.82 on a 10-core machine, which is the whole reason the card asks for the
+set: a count is the machine talking, and only the set is the tree talking. The
+repaired arm's 40-of-40 green was read with the arms in both orders, so the
+order effect the earlier pair of logs showed does not survive the warm build.
+
+The empty set on the repaired arm is not a silenced guard, and that half is NOT
+measured by this command: it is the mutation arms printed by the repair's own
+commit, where deleting the selection line leaves the count green but takes the
+guard's witness red, and where making the selection rebuild the tree turns this
+same site red on five of five runs with "the reads went from 6 to 9". A reader
+who wants those arms re-taken has to mutate a tree, which is that commit's work
+and not this row's.
+
+The run below is the primary window (= `20261128T165008Z`), verbatim, with the
+base arm first:
+
+```
+probe: sidebar_reload_guard_trials
+tree: fe8eb2fad5691d03330defaa7ff7749934498031 (the checkout the probe code runs from; the arms are checked out by rev)
+suite: SidebarTreeReloadTests
+trials_per_arm: 10
+per_trial_wait_s: 300
+build: warmed once per arm before trial 1, so no trial pays a cold build
+arms run in: sequence, one trial at a time on this machine
+machine: cores=10 loadavg1/5/15=4.29,6.73,7.05
+disk_free_gb: 1626.9 at /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees
+scratch_root: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees
+logs: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165008Z
+failure grammar: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/Tools/wenshu-devtool/swift_test_compare.py (imported, not copied)
+
+== arm main (870cf1f259) ==
+  arm main: reusing warm checkout /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-870cf1f259
+  commit: 870cf1f25985d5e5a3bcc4c53b67d3e72fe032cd
+  checkout: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-870cf1f259
+  build: ok in 2.5s (budget 2400s)
+  trial  1: rc=1 red after 4.2s loadavg1=4.29 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  2: rc=1 red after 4.1s loadavg1=4.35 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  3: rc=1 red after 4.2s loadavg1=4.40 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  4: rc=1 red after 4.1s loadavg1=4.45 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  5: rc=1 red after 4.0s loadavg1=4.41 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  6: rc=0 green after 3.9s loadavg1=4.30 tests=2
+  trial  7: rc=1 red after 4.0s loadavg1=4.30 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  8: rc=0 green after 4.1s loadavg1=4.19 tests=2
+  trial  9: rc=1 red after 4.0s loadavg1=4.18 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial 10: rc=1 red after 3.9s loadavg1=4.16 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  red count: 8 of 10 trial(s)
+  failure site set (1):
+    SidebarTreeReloadTests.swift:189:9
+  failure issue-line set (1):
+    Test "The selection does not rebuild the tree" recorded an issue at SidebarTreeReloadTests.swift:189:9: Expectation failed: fixture.counter.count == afterFirstLoad
+  failure message set (1):
+    the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+  reads readings seen (from N to M) (1):
+    went from 3 to 6
+  failure shape set, digits collapsed (2):
+    Test "The selection does not rebuild the tree" recorded an issue at SidebarTreeReloadTests.swift:N:N: Expectation failed: fixture.counter.count == afterFirstLoad
+    the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from N to N.
+
+== arm tip (fe8eb2fad5) ==
+  arm tip: reusing warm checkout /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-fe8eb2fad5
+  commit: fe8eb2fad5691d03330defaa7ff7749934498031
+  checkout: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-fe8eb2fad5
+  build: ok in 2.8s (budget 2400s)
+  trial  1: rc=0 green after 5.8s loadavg1=4.07 tests=2
+  trial  2: rc=0 green after 5.7s loadavg1=3.90 tests=2
+  trial  3: rc=0 green after 5.7s loadavg1=3.91 tests=2
+  trial  4: rc=0 green after 5.7s loadavg1=3.76 tests=2
+  trial  5: rc=0 green after 5.6s loadavg1=3.79 tests=2
+  trial  6: rc=0 green after 5.5s loadavg1=4.21 tests=2
+  trial  7: rc=0 green after 5.4s loadavg1=4.11 tests=2
+  trial  8: rc=0 green after 5.5s loadavg1=4.02 tests=2
+  trial  9: rc=0 green after 5.5s loadavg1=3.86 tests=2
+  trial 10: rc=0 green after 5.6s loadavg1=3.71 tests=2
+  red count: 0 of 10 trial(s)
+  failure site set (0):
+    (none)
+  failure issue-line set (0):
+    (none)
+  failure message set (0):
+    (none)
+  reads readings seen (from N to M) (0):
+    (none)
+  failure shape set, digits collapsed (0):
+    (none)
+
+== the two-log reader over main against tip ==
+  base: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165008Z/main.log
+  tip:  /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165008Z/tip.log
+  exit code: 0
+  | === arm main 870cf1f259: 1 failure(s) ===
+  |   SidebarTreeReloadTests.swift:189:9
+  | === arm tip fe8eb2fad5: 0 failure(s) ===
+  | 
+  | VERDICT: the arm tip fe8eb2fad5 introduced NO new failure.
+  |   (1 failure(s) present in the arm main 870cf1f259 and absent in the arm tip fe8eb2fad5:
+  |   - SidebarTreeReloadTests.swift:189:9
+  |    = = the two shapes of that difference are a load-sensitive suite that red under
+  |    = = parallel load and green alone, = or a fix. = The SET is the verdict, = not the count.)
+
+kept: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees (re-runs of the same arms reuse it warm)
+
+wall: 101.8s
+machine at exit: loadavg1/5/15=3.82,5.89,6.68
+count: arm main 870cf1f259 red 8 of 10 trial(s), 1 site(s) in its set
+count: arm tip fe8eb2fad5 red 0 of 10 trial(s), 0 site(s) in its set
+exit: 0
+```
+
+The same two checkouts with the arm ORDER swapped (= `20261128T165149Z`),
+verbatim. The two-log reader's direction follows the arm order, which is why this
+window prints `exit code: 1` for "the second arm introduced 1 NEW failure" while
+the window above prints `exit code: 0` for the same two trees:
+
+```
+probe: sidebar_reload_guard_trials
+tree: fe8eb2fad5691d03330defaa7ff7749934498031 (the checkout the probe code runs from; the arms are checked out by rev)
+suite: SidebarTreeReloadTests
+trials_per_arm: 10
+per_trial_wait_s: 300
+build: warmed once per arm before trial 1, so no trial pays a cold build
+arms run in: sequence, one trial at a time on this machine
+machine: cores=10 loadavg1/5/15=3.82,5.89,6.68
+disk_free_gb: 1626.9 at /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees
+scratch_root: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees
+logs: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165149Z
+failure grammar: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/Tools/wenshu-devtool/swift_test_compare.py (imported, not copied)
+
+== arm tip (fe8eb2fad5) ==
+  arm tip: reusing warm checkout /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-fe8eb2fad5
+  commit: fe8eb2fad5691d03330defaa7ff7749934498031
+  checkout: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-fe8eb2fad5
+  build: ok in 2.4s (budget 2400s)
+  trial  1: rc=0 green after 6.0s loadavg1=3.67 tests=2
+  trial  2: rc=0 green after 5.7s loadavg1=3.70 tests=2
+  trial  3: rc=0 green after 5.5s loadavg1=3.72 tests=2
+  trial  4: rc=0 green after 5.4s loadavg1=3.82 tests=2
+  trial  5: rc=0 green after 5.6s loadavg1=3.68 tests=2
+  trial  6: rc=0 green after 5.6s loadavg1=3.70 tests=2
+  trial  7: rc=0 green after 5.5s loadavg1=3.65 tests=2
+  trial  8: rc=0 green after 5.6s loadavg1=3.94 tests=2
+  trial  9: rc=0 green after 5.8s loadavg1=3.78 tests=2
+  trial 10: rc=0 green after 5.9s loadavg1=3.88 tests=2
+  red count: 0 of 10 trial(s)
+  failure site set (0):
+    (none)
+  failure issue-line set (0):
+    (none)
+  failure message set (0):
+    (none)
+  reads readings seen (from N to M) (0):
+    (none)
+  failure shape set, digits collapsed (0):
+    (none)
+
+== arm main (870cf1f259) ==
+  arm main: reusing warm checkout /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-870cf1f259
+  commit: 870cf1f25985d5e5a3bcc4c53b67d3e72fe032cd
+  checkout: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/arm-870cf1f259
+  build: ok in 3.0s (budget 2400s)
+  trial  1: rc=0 green after 4.3s loadavg1=3.98 tests=2
+  trial  2: rc=0 green after 4.2s loadavg1=3.98 tests=2
+  trial  3: rc=1 red after 4.3s loadavg1=4.06 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  4: rc=0 green after 4.1s loadavg1=4.06 tests=2
+  trial  5: rc=0 green after 4.3s loadavg1=3.89 tests=2
+  trial  6: rc=0 green after 4.1s loadavg1=3.82 tests=2
+  trial  7: rc=1 red after 4.1s loadavg1=3.83 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  8: rc=1 red after 4.2s loadavg1=3.83 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial  9: rc=1 red after 4.2s loadavg1=3.77 tests=2
+      site: SidebarTreeReloadTests.swift:189:9
+      said: the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+      read: went from 3 to 6
+  trial 10: rc=0 green after 4.1s loadavg1=3.86 tests=2
+  red count: 4 of 10 trial(s)
+  failure site set (1):
+    SidebarTreeReloadTests.swift:189:9
+  failure issue-line set (1):
+    Test "The selection does not rebuild the tree" recorded an issue at SidebarTreeReloadTests.swift:189:9: Expectation failed: fixture.counter.count == afterFirstLoad
+  failure message set (1):
+    the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from 3 to 6.
+  reads readings seen (from N to M) (1):
+    went from 3 to 6
+  failure shape set, digits collapsed (2):
+    Test "The selection does not rebuild the tree" recorded an issue at SidebarTreeReloadTests.swift:N:N: Expectation failed: fixture.counter.count == afterFirstLoad
+    the selection MUST NOT re-read the library (= the tree is the library's shape, = and a scope change does not change it); the reads went from N to N.
+
+== the two-log reader over tip against main ==
+  base: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165149Z/tip.log
+  tip:  /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees/logs/20261128T165149Z/main.log
+  exit code: 1
+  | === arm tip fe8eb2fad5: 0 failure(s) ===
+  | === arm main 870cf1f259: 1 failure(s) ===
+  |   SidebarTreeReloadTests.swift:189:9
+  | 
+  | VERDICT: the arm main 870cf1f259 introduced 1 NEW failure(s):
+  |   + SidebarTreeReloadTests.swift:189:9
+
+kept: /Volumes/ANAN/Engineering/wenshu/.worktrees/t_6e076548/.scratch/probe-worktrees (re-runs of the same arms reuse it warm)
+
+wall: 103.8s
+machine at exit: loadavg1/5/15=3.80,5.27,6.34
+count: arm tip fe8eb2fad5 red 0 of 10 trial(s), 0 site(s) in its set
+count: arm main 870cf1f259 red 4 of 10 trial(s), 1 site(s) in its set
+exit: 0
+```
+
+`--selftest` runs the probe's own classification on fixtures with no build and
+no arm (16 cases, exit 0), including the case that a run whose summary says
+`passed` but whose exit code is nonzero is counted RED, never green, and the case
+that a timed-out trial is counted as no reading at all rather than as a green.
