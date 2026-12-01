@@ -29,8 +29,10 @@ WHAT THE READING IS, AND WHAT IT IS NOT. The SET is the reading: the pipe form
 produces 141 on some keys and the herestring form produces 0 on every key.
 The RATE is NOT the reading: a refusal happens when `grep` exits before the
 writer has finished handing over the list, so the rate moves with the
-machine's load (measured across arms on this host: 40/40, 28/40, 25/40, and
-19/40, with the same tree and the same pair). A rate quoted as a fact would
+machine's load (measured across arms on this host: 40 of 40, 28 of 40, 25 of
+40, 19 of 40, 20 of 20 and 13 of 20, = = all six on the same tree and the
+same pair, = = and the trial count differs per arm too, = = so the arms are
+comparable only as COUNT-OF-REFUSALS, never as one rate). A rate quoted as a fact would
 be a number the next reader cannot reproduce, so this probe prints the rate
 it measured AND the per-key status set, and the doc quotes the set.
 

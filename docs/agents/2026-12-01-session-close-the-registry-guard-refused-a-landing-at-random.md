@@ -85,10 +85,12 @@ HERESTRING form: refused 0/20, clean 20/20
 some keys and the herestring form produces 0 on every key.
 
 ⇒ ⇒ ⇒ The refusal COUNT is NOT the reading, and it moves with the machine's
-load: across the arms measured on this host the pipe form refused 40/40,
-28/40, 25/40, 20/20 and 13/20 of the same tree and the same pair, while the
-herestring form refused 0 of N in every arm. That variance IS the defect: a
-gate that refuses at random refuses at random.
+load: across the arms measured on this host the pipe form refused 40 of 40,
+28 of 40, 25 of 40, 19 of 40, 20 of 20 and 13 of 20 (= six arms of the same
+tree and the same pair, = = and the trial count differs per arm too, = = so
+the arms are comparable only as COUNT-OF-REFUSALS, never as one rate),
+while the herestring form refused 0 of N in every arm. ⇒ ⇒ ⇒ That variance
+IS the defect: a gate that refuses at random refuses at random.
 
 ⇒ ⇒ ⇒ The pipe's capacity on this host is 65,536 bytes (measured: a
 non-blocking write's worth). The race fires at 39,515 bytes of key list,
@@ -131,12 +133,18 @@ the tree's own test. Measured on this scope's tree, both arms re-taken:
 
 ```
 RED  (base 4c83f536ebece373d903b0d6f29c1e8c9fba3253 + the test file copied in)
-  FAIL  case 7b: and the answer is that no row is lost  answers=[(1, '--- registry window 94d686cd21: 20 row(s) gone (excused 0, unexplained 20)'), ...]
+  FAIL  case 7b: and the answer is that no row is lost  answers=[(1, '--- registry window <the fixture's own temp-repo commit>: 20 row(s) gone (excused 0, unexplained 20)'), ...]
   FAILURES: 1
 GREEN (the tree's own tree, no copy)
   PASS  case 7b: and the answer is that no row is lost
   all cases passed
 ```
+
+⇒ ⇒ ⇒ And the sha inside that paste is ELIDED on purpose: it is the
+fixture's own synthetic temp-repo commit, and it MOVES on every run (= four
+runs of the same tree read four different shas). ⇒ ⇒ ⇒ The paste's claim is
+the 20 false misses and the FAILURES count, and both reproduce; a sha that
+moves is exactly the kind of number this record refuses to publish.
 
 
 ## What landed, and whose work each commit is
@@ -220,9 +228,10 @@ it through a HERESTRING (= a temp file), where there is no writer to kill.
 (`wenshu-parallel-dev/references/`), because that is the tree both lanes read.
 
 ⇒ ⇒ ⇒ **A gate's verdict is not a fact about the list; it is a fact about
-the TIMING.** The refusal rate moved across arms on the same tree and the
-same pair (40/40, 28/40, 25/40, 20/20, 13/20). ⇒ ⇒ ⇒ So a record publishes
-the SET (the per-key statuses) and the mechanism, never the rate.
+the TIMING.** The refusal count moved across every arm on the same tree and
+the same pair (= 40 of 40, 28 of 40, 25 of 40, 19 of 40, 20 of 20, 13 of 20,
+= = and a re-take read 15 of 20). ⇒ ⇒ ⇒ So a record publishes the SET (the
+per-key statuses) and the mechanism, never the rate.
 
 ⇒ ⇒ ⇒ **A measurement a record rests on must be an instrument the tree
 carries.** ⇒ ⇒ ⇒ The probe that produced this scope's readings is
