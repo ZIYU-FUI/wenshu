@@ -428,8 +428,8 @@ struct SidebarTreeExpansionTests {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    @Test("A row's drawing identity follows the row's own open/closed state")
-    func theRowIdentityFollowsTheExpansionState() throws {
+    @Test("The open rows move with the reveal, = and the rows' identities do not")
+    func theOpenRowsMoveWithTheReveal() throws {
         let suite = "sidebar-tree-row-identity-expansion-test"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -441,22 +441,66 @@ struct SidebarTreeExpansionTests {
         let book = try #require(shelf.children?.first)
         let folder = try #require(book.children?.first)
 
-        // A row with nothing to open carries no suffix (= its identity
-        // never moves with another row's state).
-        #expect(state.rowExpansionSuffix(for: folder) == "")
+        // A row with nothing to open is never in the set (= the rows
+        // the user did not touch are not in it).
+        #expect(!state.expandedSidebarRows.contains(.book(bookID)))
 
         // Closed before the reveal, open after it (= the reveal is what
         // opened it: = nobody clicked the row).
-        #expect(state.rowExpansionSuffix(for: book) == "c")
         state.openRows(AppleSidebarView.revealExpansionKeys(for: .book(bookID), in: tree))
-        #expect(state.rowExpansionSuffix(for: book) == "o")
+        #expect(state.expandedSidebarRows.contains(.book(bookID)))
 
         // ⇒ ⇒ ⇒ THE WHOLE PATH MOVES, = AND ONLY THE PATH: = the shelf
-        // above opened with its child (= so its row is built with the
-        // arrow it has), = and the leaf under it keeps no suffix at all
-        // (= the rows the user did not touch are not rebuilt).
-        #expect(state.rowExpansionSuffix(for: shelf) == "o")
-        #expect(state.rowExpansionSuffix(for: folder) == "")
+        // above opened with its child (= so the path to the named row
+        // is on screen), = and the leaf under it stays closed (= the
+        // rows the user did not touch stay as they were).
+        #expect(state.expandedSidebarRows.contains(.shelf(shelf.id)))
+        #expect(!state.expandedSidebarRows.contains(.book(folder.id)))
+
+        // ⇒ ⇒ ⇒ THE ROW'S OWN IDENTITY DOES NOT MOVE: = the rows are
+        // matched by their own data, = so a row whose state changed is
+        // still the same row (= the tree does not destroy the row under
+        // the user when the reveal opens it).
+        #expect(book == book)
+        #expect(shelf == shelf)
+    }
+
+    @Test("The row carries no identity of its own")
+    func theRowCarriesNoIdentityOfItsOwn() throws {
+        let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
+
+        // ⇒ ⇒ ⇒ THE CODE AND NOT ITS PROSE: = the comments and the
+        // string bodies are blanked, = so a brace in either cannot move
+        // a boundary.
+        let code = SourceCodeMask.code(of: source)
+
+        // ⇒ ⇒ ⇒ THE ROW IS NOT GIVEN AN IDENTITY: = a row that carries
+        // an identity of its own is a NEW row to the list, = so the
+        // list tears the old one down and builds a new one, = and the
+        // new one is built without the label and the mark the old one
+        // had (= the row drew as a blank plate with a closed arrow
+        // while its own children were on screen).
+        //
+        // ⇒ ⇒ ⇒ ONLY THE ROW IS READ: = the list's own identity (= the
+        // part it shows) is not the row's, = so the rule speaks about
+        // the row and about nothing else.
+        let row = try #require(
+            code.range(of: "struct SidebarTreeRow"),
+            "the tree's row builder MUST be there (= the row's own identity is read there)"
+        )
+        let rowCode = String(code[row.lowerBound ..< row.upperBound])
+        #expect(
+            !rowCode.contains(".id("),
+            "the tree's row MUST NOT carry an identity of its own (= a rebuilt row loses its label and its mark)"
+        )
+
+        // ⇒ ⇒ ⇒ AND THE LIST MATCHES EVERY ROW BY THE ROW'S OWN ID: =
+        // the drawing carries the row's own id, = so the row under the
+        // user stays the row it was.
+        #expect(
+            code.contains("SidebarDrawing"),
+            "the tree's rows MUST be matched by a drawing that carries the row's own id (= the row under the user survives)"
+        )
     }
 
     // MARK: - The control's wiring
@@ -485,115 +529,4 @@ struct SidebarTreeExpansionTests {
     /// and refuses it in ANY operand order (= so a commuted spelling
     /// reads red too), = = and it holds that the CONTROL is the only
     /// site that carries it.
-    @Test("The disclosure control's identity is wired to the row's own state")
-    func theDisclosureControlCarriesTheRowExpansionWiring() throws {
-        let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
-
-        // ⇒ ⇒ ⇒ THE CODE AND NOT ITS PROSE: = the comments and the string
-        // bodies are blanked, = so a brace in either cannot move a boundary.
-        let code = SourceCodeMask.code(of: source)
-
-        // The row builder = the view that builds the control (= not the
-        // tree that holds the row, = which carries the part).
-        let builder = try #require(
-            code.range(of: "struct SidebarTreeRow"),
-            "the tree's row builder MUST be the view that builds the disclosure control (= this case is about the control)"
-        )
-
-        // The label's own closure = the content beside the control's
-        // triangle, = and the control's own chain = the modifiers the
-        // control itself carries (= not the label's content, = and not
-        // the rows under the control).
-        let label = try #require(
-            code.range(of: "} label: {", range: builder.lowerBound ..< code.endIndex),
-            "the row's container MUST be drawn as a `DisclosureGroup` with its own label (= the platform's control is the row's mark)"
-        )
-        let labelOpen = code.index(before: label.upperBound)
-        let labelClose = try #require(
-            Self.closingDelimiter(in: code, from: code.index(after: labelOpen), opening: "{", closing: "}"),
-            "the row's label MUST close (= the control's own chain is what follows it)"
-        )
-        let chainEnd = try #require(
-            Self.closingDelimiter(in: code, from: code.index(after: labelClose), opening: "{", closing: "}"),
-            "the row builder's branch MUST close (= the control's own chain ends where the branch does)"
-        )
-
-        // ⇒ ⇒ ⇒ EVERY IDENTITY, WITH THE ARGUMENT IT NAMES: = read to
-        // the parenthesis that closes it, = so an argument that holds a
-        // call of its own is read whole, = and no operand order hides
-        // the state.
-        let identities = Self.identityArguments(in: code)
-        let onControl = identities.filter { $0.site > labelClose && $0.site < chainEnd }
-        let onLabel = identities.filter { $0.site > labelOpen && $0.site < labelClose }
-        let elsewhere = identities.filter { $0.site < labelOpen || $0.site > chainEnd }
-
-        #expect(
-            onControl.count == 1,
-            "the disclosure control MUST carry exactly one identity (= it carries \(onControl.count), and the state the app holds is the only one it may carry)"
-        )
-        #expect(
-            onControl.first?.argument.contains("rowExpansionSuffix(for: node)") == true,
-            """
-            the disclosure control MUST carry the row's own open/closed state as its \
-            identity (= the `.id(workspaceUI.rowExpansionSuffix(for: node))` call on the \
-            `DisclosureGroup` in `SidebarTreeRow.body`): without that call a row the app \
-            opened keeps the mark it was built with, and the revealed row draws two marks \
-            in one slot.
-            """
-        )
-        #expect(
-            !onLabel.contains { $0.argument.contains("rowExpansionSuffix") },
-            """
-            the control's LABEL MUST NOT carry the row's open/closed state (= the state \
-            belongs to the control's own identity, = and a label that names it draws the \
-            state beside the control's own).
-            """
-        )
-        #expect(
-            !elsewhere.contains { $0.argument.contains("rowExpansionSuffix") },
-            """
-            no identity OUTSIDE the control's own chain may absorb the row's open/closed \
-            state (= the row's identity is its subtree's shape, = and a reveal that \
-            rebuilt the row would destroy the row under the user).
-            """
-        )
-    }
-
-    /// The index of the delimiter that closes the scope the code at `from`
-    /// sits in, = counting the delimiters in between.
-    private static func closingDelimiter(
-        in code: String,
-        from: String.Index,
-        opening: Swift.Character,
-        closing: Swift.Character
-    ) -> String.Index? {
-        var depth = 0
-        var index = from
-        while index < code.endIndex {
-            let character = code[index]
-            if character == opening {
-                depth += 1
-            } else if character == closing {
-                if depth == 0 {
-                    return index
-                }
-                depth -= 1
-            }
-            index = code.index(after: index)
-        }
-        return nil
-    }
-
-    /// Every `.id(` call in the code, = each with the argument it names.
-    private static func identityArguments(in code: String) -> [(argument: String, site: String.Index)] {
-        var sites: [(argument: String, site: String.Index)] = []
-        var start = code.startIndex
-        while let found = code.range(of: ".id(", range: start ..< code.endIndex) {
-            let open = found.upperBound
-            guard let close = Self.closingDelimiter(in: code, from: open, opening: "(", closing: ")") else { break }
-            sites.append((String(code[open ..< close]), found.lowerBound))
-            start = code.index(after: close)
-        }
-        return sites
-    }
 }

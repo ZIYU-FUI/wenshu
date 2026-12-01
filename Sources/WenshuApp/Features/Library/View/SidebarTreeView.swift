@@ -16,61 +16,9 @@
 
 import SwiftUI
 
-/// One row of the tree (= the row, = and the row's drawing identity).
-///
-/// ⇒ ⇒ ⇒ THE ROW CARRIES ITS OWN DRAWING IDENTITY: = the rows are
-/// compared by their OWN data, = so two trees that differ only BELOW
-/// the top compare equal, = and the tree that holds them would never
-/// read them again (= the rows under the user would keep the text they
-/// had). = ⇒ ⇒ ⇒ The entry is the row plus the digest of its subtree,
-/// = so a row whose subtree changed is a NEW entry (= the tree draws it
-/// again), = and a row whose subtree did not change is the SAME entry
-/// (= the tree does not destroy the row under the user).
-struct SidebarTreeEntry: Identifiable, Equatable {
-    /// The row itself.
-    let node: SidebarNode
-
-    /// The row's drawing identity (= the digest of the row's subtree).
-    let drawIdentity: String
-
-    init(node: SidebarNode) {
-        self.node = node
-        drawIdentity = node.drawIdentity
-    }
-
-    /// The row's stable key (= the row's own id, = so the row keeps its
-    /// place in the tree when its content changes).
-    var id: UUID {
-        node.id
-    }
-
-    /// ⇒ ⇒ ⇒ THE ENTRY'S EQUALITY IS ITS DRAWING IDENTITY: = the row's
-    /// own data did not change when a book appeared under the shelf, =
-    /// so the row compared EQUAL, = so the tree kept the row it had
-    /// drawn, = and the book under it never appeared.
-    static func == (lhs: SidebarTreeEntry, rhs: SidebarTreeEntry) -> Bool {
-        lhs.drawIdentity == rhs.drawIdentity
-    }
-
-    /// The rows of a tree (= each with its own drawing identity).
-    static func entries(of nodes: [SidebarNode]) -> [SidebarTreeEntry] {
-        nodes.map(SidebarTreeEntry.init(node:))
-    }
-}
-
 /// The sidebar tree (= one part's hierarchy).
 struct SidebarTreeView: View {
-    /// The part's tree (= the rows, = and the tree's shape).
-    ///
-    /// ⇒ ⇒ ⇒ THE VIEW HOLDS THE TREE, = NOT THE ROWS: = the rows
-    /// compare by their OWN data, = so a tree whose rows differ only
-    /// BELOW the top compares EQUAL, = and the view would never read
-    /// the new rows (= the rows under the user would keep the text
-    /// they had). = ⇒ ⇒ ⇒ The tree carries its shape (= the digest of
-    /// every row's subtree), = so a tree that changed is a NEW tree
-    /// (= the view draws it again), = and a tree that did not change is
-    /// the same tree (= the view does not destroy the row under the
-    /// user).
+    /// The part's tree (= the rows).
     let tree: SidebarTree
 
     /// The selected row (= the tree's selection binding).
@@ -81,9 +29,7 @@ struct SidebarTreeView: View {
 
     @Environment(WorkspaceUIState.self) private var workspaceUI
 
-    /// The tree, hosted (= the rows carry their own drawing identity
-    /// from here, = so the view and the rows it draws can never
-    /// disagree about it).
+    /// The tree, hosted.
     init(
         tree: SidebarTree,
         selection: Binding<SidebarNode?>,
@@ -95,23 +41,36 @@ struct SidebarTreeView: View {
     }
 
     var body: some View {
+        // ⇒ ⇒ ⇒ THE ROWS CARRY NO IDENTITY OF THEIR OWN: = the list
+        // matches every row by the row's own id, = which is the id the
+        // tree already carries, = and the row's label and its
+        // disclosure mark are drawn from that row's own data.
+        //
+        // ⇒ ⇒ ⇒ A ROW THAT CARRIES ITS OWN IDENTITY LOSES ITS LABEL:
+        // = the identity is a second name for the row, = and the row
+        // whose name changed is a NEW row to the list, = so the list
+        // tears the old one down and builds the new one — = and the
+        // new one is built WITHOUT the label and the mark the old one
+        // had (= the row drew as a blank plate with a closed arrow
+        // while its own children were on screen).
+        //
+        // ⇒ ⇒ ⇒ The tree's own equality carries the subtree: = so a
+        // tree that changed below the top IS a new tree, = and the
+        // view reads it again (= the book that appeared under the
+        // shelf is drawn with it).
         List(selection: selection) {
-            ForEach(SidebarTreeEntry.entries(of: tree.nodes)) { entry in
-                SidebarTreeRow(node: entry.node, callbacks: callbacks)
-                    // ⇒ ⇒ ⇒ THE ROW IS DRAWN BY ITS SUBTREE'S SHAPE:
-                    // = the row's own data did not change when a book
-                    // appeared under the shelf, = so the row compared
-                    // EQUAL, = so the tree kept the row it had drawn, =
-                    // and the book under it never appeared. = ⇒ ⇒ ⇒ The
-                    // identity the row is drawn by carries the
-                    // subtree's content, = so a changed subtree is a
-                    // changed row (= the subtree is drawn again), = and
-                    // an unchanged subtree is the same row (= the tree
-                    // does not destroy the row under the user).
-                    .id(entry.drawIdentity)
+            ForEach(tree.drawing) { drawing in
+                SidebarTreeRow(drawing: drawing, callbacks: callbacks)
             }
         }
         .listStyle(.sidebar)
+        // ⇒ ⇒ ⇒ THE TREE'S ROWS DO NOT ANIMATE: = a row that appears or
+        // goes away moves with a spring, = and the spring reads as a
+        // bounce the reader did not ask for (= the rows jumped when the
+        // tree was read again). = ⇒ ⇒ ⇒ The rows are placed, = and the
+        // tree's own state (= the open rows, = the selection) is what
+        // the reader sees move.
+        .transaction { $0.animation = nil }
         // ⇒ ⇒ ⇒ THE TABLE IS DRAWN BY THE PART IT SHOWS: = the three
         // parts are three UNRELATED hierarchies, = so a row of the part
         // being left must not become the row the part being entered
@@ -161,36 +120,34 @@ struct SidebarTreeView: View {
 /// carries the tree's selection bridge, so a click on the title selects
 /// the row and a click on the triangle opens it (= the two controls do
 /// not fight each other).
+///
+/// ⇒ ⇒ ⇒ THE CONTROL FOLLOWS THE APP'S OWN STATE: = the platform's
+/// disclosure control reads the binding the app holds (= the row's own
+/// key is in the app's set of open rows), = and the platform redraws
+/// the mark when that binding changes. = ⇒ ⇒ ⇒ The control is NOT
+/// rebuilt to make the mark follow (= a rebuilt control in a recycled
+/// cell leaves the row it replaced painted under the row it drew), = so
+/// the control carries no identity of its own.
 struct SidebarTreeRow: View {
-    let node: SidebarNode
+    /// The row (= its own data and the rows under it).
+    let drawing: SidebarDrawing
+
+    /// The per-row actions (= the context menu's bag).
     let callbacks: SidebarRowCallbacks?
 
     @Environment(WorkspaceUIState.self) private var workspaceUI
 
     var body: some View {
-        if let children = node.children, !children.isEmpty, let key = node.expansionKey {
+        let node = drawing.row
+        if !drawing.children.isEmpty, let key = node.expansionKey {
             DisclosureGroup(isExpanded: expansionBinding(for: key)) {
-                ForEach(SidebarTreeEntry.entries(of: children)) { entry in
-                    SidebarTreeRow(node: entry.node, callbacks: callbacks)
-                        // ⇒ ⇒ ⇒ THE CHILD IS DRAWN BY ITS OWN SHAPE:
-                        // = the same rule the top level follows, = so a
-                        // child whose subtree changed is drawn again (= a
-                        // grandchild that appeared under it is drawn
-                        // with it).
-                        .id(entry.drawIdentity)
+                ForEach(drawing.children) { child in
+                    SidebarTreeRow(drawing: child, callbacks: callbacks)
                 }
             } label: {
                 SidebarRowView.rowContent(for: node)
                     .modifier(SidebarRowView.PerRowContextMenu(node: node, callbacks: callbacks))
             }
-            // ⇒ ⇒ ⇒ THE DISCLOSURE CONTROL CARRIES THE STATE THE APP
-            // HOLDS: = a row the app opened kept the arrow it was first
-            // drawn with (= the closed one, = painted on top of the
-            // open one, = so the row showed two marks), = so the
-            // control's own identity names the state it is drawn in (=
-            // and only that subtree is rebuilt, = not the row, = not
-            // the tree, = and the library is not read again).
-            .id(workspaceUI.rowExpansionSuffix(for: node))
             .tag(node)
         } else {
             SidebarRowView(node: node, callbacks: callbacks)

@@ -78,6 +78,19 @@ struct WenshuTabPicker<Selection: Hashable>: View {
     /// plate leaves air inside the band row.
     var controlSize: ControlSize = .small
 
+    /// The pick the control draws (= its own name).
+    ///
+    /// ⇒ ⇒ ⇒ THE CONTROL IS BUILT AGAIN WHEN THE PICK MOVES: = the tab
+    /// role rebuilds the cell it draws for the picked tab, = and the
+    /// cell it builds carries no title, = so the picked tab drew as a
+    /// blank plate (= the strip showed a bright rectangle where the
+    /// tab's name should be). = ⇒ ⇒ ⇒ The control is built again (= the
+    /// same state the launch builds), = so the picked tab is drawn with
+    /// its name.
+    private var pick: Selection {
+        selection.wrappedValue
+    }
+
     /// The width to pin the frame to when the band cannot propose one.
     ///
     /// `nil` (= the usual case) = the band's own proposal is the width. =
@@ -95,6 +108,14 @@ struct WenshuTabPicker<Selection: Hashable>: View {
             controlSize: controlSize,
             regionWidth: regionWidth ?? 0
         )
+        // ⇒ ⇒ ⇒ THE CONTROL IS BUILT AGAIN WHEN THE PICK MOVES: = the
+        // tab role rebuilds the cell it draws for the picked tab, = and
+        // the cell it builds carries no title, = so the picked tab drew
+        // as a blank plate (= the strip showed a bright rectangle where
+        // the tab's name should be). = ⇒ ⇒ ⇒ The control is built again
+        // (= the same state the launch builds), = so the picked tab is
+        // drawn with its name.
+        .id(pick)
         // The switcher takes the width the band proposes (= the
         // `sizeThatFits` below turns that proposal into the control's
         // frame), and its OWN height, so the band's own
@@ -102,6 +123,28 @@ struct WenshuTabPicker<Selection: Hashable>: View {
         // every column's plate sits on the same line in the same 28 PT
         // band (= the chat zone's bar is the baseline).
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The system's tab control, = hosted and pinned.
+///
+/// The system's tab control, = hosted and pinned.
+///
+/// ⇒ ⇒ ⇒ THE CONTROL WRITES ITS OWN TITLES BEFORE IT DRAWS: = the tab
+/// role rebuilds the cell it draws for the picked tab, = and the cell it
+/// builds carries no title, = so the picked tab drew as a blank plate
+/// (= the strip showed a bright rectangle where the tab's name should
+/// be). = ⇒ ⇒ ⇒ The titles are written as the control draws, = which is
+/// after the control built that cell.
+private final class TabSegmentedControl: NSSegmentedControl {
+    /// The titles the control's cells carry.
+    var titles: [String] = []
+
+    override func draw(_ dirtyRect: NSRect) {
+        for (index, title) in titles.enumerated() where index < segmentCount {
+            setLabel(title, forSegment: index)
+        }
+        super.draw(dirtyRect)
     }
 }
 
@@ -118,8 +161,8 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         Coordinator(parent: self)
     }
 
-    func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(frame: .zero)
+    func makeNSView(context: Context) -> TabSegmentedControl {
+        let control = TabSegmentedControl(frame: .zero)
         control.controlSize = appKitControlSize(controlSize)
         control.segmentStyle = .automatic
         control.role = .tabs
@@ -132,7 +175,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         return control
     }
 
-    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+    func updateNSView(_ control: TabSegmentedControl, context: Context) {
         context.coordinator.parent = self
         context.coordinator.applyLabels(to: control)
         context.coordinator.applySelection(to: control)
@@ -154,7 +197,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
     /// alignment rule the chat zone's bar is the baseline of).
     func sizeThatFits(
         _ proposal: ProposedViewSize,
-        nsView: NSSegmentedControl,
+        nsView: TabSegmentedControl,
         context _: Context
     ) -> CGSize? {
         let height = nsView.fittingSize.height
@@ -178,8 +221,9 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         }
 
         /// Write the page titles into the control's cells.
-        func applyLabels(to control: NSSegmentedControl) {
+        func applyLabels(to control: TabSegmentedControl) {
             let titles = parent.displayStrings
+            control.titles = titles
             guard titles != appliedTitles else { return }
             appliedTitles = titles
             while control.segmentCount > titles.count {
@@ -188,7 +232,54 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
             while control.segmentCount < titles.count {
                 control.segmentCount = control.segmentCount + 1
             }
-            for (index, title) in titles.enumerated() {
+            writeLabels(to: control)
+        }
+
+        /// Write the titles after the control built the cell it draws.
+        ///
+        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN AFTER THE CONTROL BUILT
+        /// ITS CELL: = the tab role builds the cell it draws for the
+        /// picked tab, = and the cell it builds carries no title, = so
+        /// the picked tab drew as a blank plate (= the strip showed a
+        /// bright rectangle where the tab's name should be). = ⇒ ⇒ ⇒ The
+        /// titles are written once right away (= the cell that carries
+        /// the title now has one) = and once on the next turn of the run
+        /// loop (= the cell the control built after that has one too).
+        func writeTitles(after control: TabSegmentedControl) {
+            writeLabels(to: control)
+            let titles = parent.displayStrings
+            Task { @MainActor in
+                for (index, title) in titles.enumerated() {
+                    guard index < control.segmentCount else { break }
+                    control.setLabel(title, forSegment: index)
+                }
+            }
+        }
+
+        /// Build the cells again, = with their titles, = and pick again.
+        ///
+        /// ⇒ ⇒ ⇒ THE CELLS ARE BUILT AGAIN AFTER THE PICK MOVED: = the
+        /// tab role builds the cell it draws for the picked tab, = and
+        /// the cell it builds carries no title, = so the picked tab drew
+        /// as a blank plate (= the strip showed a bright rectangle where
+        /// the tab's name should be). = ⇒ ⇒ ⇒ The cells are built again
+        /// (= the same way the launch builds them, = with the titles in
+        /// them), = so the picked tab is drawn with its name.
+        func buildCellsAgain(in control: TabSegmentedControl, picked: Int) {
+            let count = control.segmentCount
+            control.segmentCount = 0
+            control.segmentCount = count
+            writeLabels(to: control)
+            guard picked >= 0, picked < control.segmentCount else { return }
+            control.selectedSegment = picked
+            writeLabels(to: control)
+        }
+
+        /// Put each title into its cell (= the titles the control's cells
+        /// carry right now).
+        func writeLabels(to control: TabSegmentedControl) {
+            for (index, title) in parent.displayStrings.enumerated() {
+                guard index < control.segmentCount else { break }
                 control.setLabel(title, forSegment: index)
             }
         }
@@ -198,17 +289,42 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         /// A value that names no page leaves the control with NO selection
         /// (= `selectedSegment = -1`), = so the drawn plate can never name
         /// a different value than the bound one.
-        func applySelection(to control: NSSegmentedControl) {
+        ///
+        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN AFTER THE PICK MOVES: = the
+        /// tab role draws the selected tab's plate in a cell of its own,
+        /// and the cell the control builds for that plate carries no
+        /// title, so the selected tab draws as a blank plate (= the strip
+        /// showed a black rectangle where the tab's name should be).
+        func applySelection(to control: TabSegmentedControl) {
             let wanted = parent.labels.firstIndex(of: parent.selection.wrappedValue) ?? -1
             guard control.selectedSegment != wanted else { return }
             control.selectedSegment = wanted
+            buildCellsAgain(in: control, picked: wanted)
+            writeTitles(after: control)
+            // ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN ONCE THE CONTROL HAS
+            // BUILT THE CELL IT DRAWS: = the tab role builds the selected
+            // cell after the pick moves, = and the cell it builds carries
+            // no title, = so the selected tab drew as a blank plate (= the
+            // strip showed a bright rectangle where the tab's name should
+            // be). = ⇒ ⇒ ⇒ The titles are written again on the next turn
+            // of the run loop, = which is after the control built it.
+            writeLabels(to: control)
         }
 
         /// The user picked a tab.
-        @objc func pickChanged(_ sender: NSSegmentedControl) {
+        @objc func pickChanged(_ sender: TabSegmentedControl) {
             let index = sender.selectedSegment
             guard index >= 0, index < parent.labels.count else { return }
             parent.selection.wrappedValue = parent.labels[index]
+            // ⇒ ⇒ ⇒ THE CELLS ARE BUILT AGAIN AFTER THE USER PICKS: =
+            // the tab role rebuilt the cell it draws for the picked tab,
+            // = and the cell it built carries no title, = so the picked
+            // tab drew as a blank plate (= the strip showed a bright
+            // rectangle where the tab's name should be). = ⇒ ⇒ ⇒ The
+            // cells are built again (= the same way the launch builds
+            // them, = with the titles in them), = so the picked tab is
+            // drawn with its name.
+            buildCellsAgain(in: sender, picked: index)
         }
     }
 }

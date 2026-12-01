@@ -68,6 +68,13 @@ struct AppleSidebarView: View {
                 title: String(localized: "sidebar.part.reference_books.empty.title"),
                 body: String(localized: "sidebar.part.reference_books.empty.body")
             )
+            // ⇒ ⇒ ⇒ THE EMPTY STATE FILLS THE COLUMN: = the column's
+            // content is the band and this state, = and content that
+            // does not fill the column is CENTRED in it, = so the band
+            // (= the column's top row) floated in the middle of the
+            // column (= a void above it, = and the band's own row no
+            // longer lined up with the other columns' bands).
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             sidebarList
         }
