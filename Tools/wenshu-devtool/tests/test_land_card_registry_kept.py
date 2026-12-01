@@ -388,9 +388,9 @@ def case_the_row_test_is_not_a_race(tmp: Path) -> None:
 
     THE FIXTURE'S SHAPE, and why each part is there:
       - the WINDOW holds 20 keys and the TIP holds 6022, so the key list that
-        goes into the pipe is 84,308 bytes = bigger than the pipe buffer. Under
-        that size `printf` never blocks, the pipe never breaks, and the race
-        does not fire = so a small registry cannot reproduce this at all.
+        goes into the pipe is 84,308 bytes = past the pipe's 65,536-byte
+        capacity, so `printf` is still writing when `grep` exits at its match
+        = the condition is that timing, not a size threshold.
       - the window's keys sort FIRST (`A0000.swift`), so `grep` finds its match
         at line 1 and exits at once = the earlier it exits, the more of the
         list `printf` still has to write into the broken pipe.
