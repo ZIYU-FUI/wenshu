@@ -67,10 +67,10 @@ c015b8eb5c 54c2c3895f -- Tests/` prints nothing; the selector's `Tests/`
 census is identical at base and there). Both statements key on that
 landing, not on `HEAD`: the citation-honesty unit below adds the guard's
 two files under `Tests/`. Its own delta is comment-layer-only too, and after
-the replay onto `870cf1f259` (= the tree this lane's `Sources/` diff is measured
-against, and `origin/main` at replay time; main has moved since, and the merge-base
-moves with it, so this document names the tree rather than the relation) the
-landing's `Sources/` diff against main is comment-layer-only: 6 `Sources/`
+the replay onto the tree this lane's `Sources/` diff is measured against (= this
+lane's merge-base with main, `4c83f536eb` at this tip; the merge-base moves with
+main, so this document names the tree rather than the relation) the landing's
+`Sources/` diff against main is comment-layer-only: 6 `Sources/`
 files differ and every added line is a comment line (= 0 non-comment lines
 added), so the landing's code is main's code. Every comment line
 the pair added (= `bb107e8c1e..e1f8058e29`, subject "wip(honesty-landing): checkpoint the verified tree fixes, doc figures still open")
@@ -113,7 +113,7 @@ Lifecycle count moved 287 → 299 between that old base and main, so its
 row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
 document, so the corroboration commands key on the tree this landing replays
-onto (= `870cf1f259`, the tree this lane's `Sources/` diff is measured against, and
+onto (= this lane's merge-base with main, `4c83f536eb` at this tip, and
 `origin/main` when that row was written, whose `Sources/` is not byte-equal to the
 landing's):
 
@@ -207,10 +207,10 @@ negation rule and its one whitelist entry); they are just not the residual.
 
 **Census, re-printable** (run in the repo root, keyed on the three trees this
 landing can hand a reader: `bb107e8c1e` = the base the unit was cut from,
-`870cf1f259` = the tree this lane's `Sources/` diff is measured against (= `origin/main`
-at replay time; its `Sources/` is NOT byte-equal to `HEAD`'s, = 6 files differ, and
-the bare word `canonical` reads 514 there against 512 landed, so every `Sources/`
-figure below is read from the tree its own command names),
+`4c83f536eb` = the tree this lane's `Sources/` diff is measured against (= this
+lane's merge-base with main, and `origin/main` at this tip; its `Sources/` is NOT
+byte-equal to `HEAD`'s, = 6 files differ, and the bare word `canonical` reads 514
+there against 512 landed, so every `Sources/` figure is read from its own tree),
 `HEAD` = the tree it ships):
 
 ```
