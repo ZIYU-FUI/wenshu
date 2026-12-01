@@ -129,6 +129,13 @@ swift Tools/wenshu-devtool/probes/segmented_control_selected_fill.swift
 #     from the seed's own source, never from a copied literal; READ-ONLY,
 #     and it exits 2 when it took no number)
 python3 Tools/wenshu-devtool/probes/seed_sample_rows.py --dry-run <library-dir>
+
+# 16. Whether the registry guard's row test races (= the pipe form's status
+#     vs the herestring form's, over a real pair of shas, plus the match
+#     position sweep and the writer-pattern isolation; the per-key STATUS
+#     SET is the reading and the refusal COUNT is not, and it exits 2 when
+#     it read no keys)
+python3 Tools/wenshu-devtool/probes/pipe_race_probe.py <window-sha> <tip-sha> 20
 ```
 
 The index's own test proves the index and the probes directory agree in
