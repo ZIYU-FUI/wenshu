@@ -1018,10 +1018,18 @@ and built once before its first trial: `870cf1f259` (= `main`, the tree this
 guard is red on with no change in it at all) and `fe8eb2fad5` (= the tree whose
 baseline is taken after the first load drains). Ten trials per arm, a 300 s
 budget per trial, the arms run in sequence on one machine. Four such windows were
-taken on 2026-11-29 between 00:43 and 00:53, and every one of them exited 0,
-which is the probe's own statement that each trial printed a run summary it
-could read (= the two later windows print it as `exit: 0`; the two earlier ones
-predate that line and their codes were read from the runs themselves).
+taken on 2026-11-29 between 00:43 and 00:53. Every trial in every arm of
+those four windows printed a run summary the probe could read (= each of the
+eight kept logs carries ten `===== trial N: rc=X =====` blocks and ten
+`Test run with N tests in M suites` summaries), which is what the probe's own
+`exit: 0` means (= = no arm's checkout or build failed and no trial was
+unreadable = a red trial does not move it). The two later windows print that
+`exit: 0` verbatim in their quoted stdout blocks (:1191 and :1297). The two earlier windows are quoted
+only as digest lines, and the probe writes its summary to stdout only (= = a
+kept log carries the raw `swift test` output and no `exit:` line at all:
+`grep -c 'exit:'` = 0 in all ten kept logs), so their exit codes are DERIVED
+from those ten trial blocks and ten run summaries per log, not read from a
+printed `exit:` line.
 
 THE HEADLINE OF EACH WINDOW, re-laid-out from the `red count:` line the probe
 prints per arm and from the window's own log directory (= a digest, not the
