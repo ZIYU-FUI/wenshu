@@ -362,6 +362,113 @@ def case_rehearsal_refuses_the_same_thing(tmp: Path) -> None:
           f"rehearsal=({rep.returncode},{r_line}) run=({rc},{l_line})")
 
 
+def case_the_row_test_is_not_a_race(tmp: Path) -> None:
+    """A row that IS PRESENT must never read as LOST: the SIGPIPE race.
+
+    WHY THIS CASE EXISTS. The guard's per-key test was
+    `printf '%s\\n' "$keys_tip" | grep -qxF -- "$key"`. `grep -qxF` EXITS AT THE
+    FIRST MATCH, so it closes the pipe early; the writer on the other end (the
+    shell's own `printf`) dies of SIGPIPE (141); and under the script's
+    `set -uo pipefail` the PIPELINE's status is that 141, so the `if` takes the
+    ELSE branch and a row that IS PRESENT is reported as LOST.
+
+    MEASURED 2026-12-01 on this repo's own pair (`main` against
+    `wt/t_6e076548-2026-11-28` = = 610 window keys, a 39,515-byte tip key list):
+    the shipped form REFUSED 10 of 12 calls, naming 1 to 7 rows lost that the
+    tip CARRIES, and a per-key probe read the pipeline's status at 141 on exactly
+    those keys while grep's own answer (the herestring form) was 0 on the very
+    same key. So the refusal names rows that are present.
+
+    A GATE THAT FIRES AT RANDOM CANNOT BE TRUSTED EITHER WAY: it refused
+    landings that lost nothing, and it would have let a real loss through on the
+    runs that happened to answer 0.
+
+    THE FIX: grep reads a herestring (= a temp file). No writer, no SIGPIPE,
+    and the status is grep's OWN.
+
+    THE FIXTURE'S SHAPE, and why each part is there:
+      - the WINDOW holds 20 keys and the TIP holds 6022, so the key list that
+        goes into the pipe is 84,308 bytes = bigger than the pipe buffer. Under
+        that size `printf` never blocks, the pipe never breaks, and the race
+        does not fire = so a small registry cannot reproduce this at all.
+      - the window's keys sort FIRST (`A0000.swift`), so `grep` finds its match
+        at line 1 and exits at once = the earlier it exits, the more of the
+        list `printf` still has to write into the broken pipe.
+      - the window's 20 keys are all PRESENT in the tip, so the correct answer
+        is 0 lost and the pipe form's 20 is 20 FALSE misses.
+
+    WHY THE GUARD IS CALLED DIRECTLY HERE: the landing is a ONE-SHOT (a lane
+    that has been landed is empty, and the second landing of the same lane
+    answers 22 = EMPTY_LANE, not a second opinion). So the question "does the
+    same pair of shas always get the same answer?" is asked of the guard
+    itself, over and over, on the SHIPPED function.
+
+    The function is extracted from the shipped `Scripts/land_card.sh` by
+    reading the file and taking the two functions verbatim, so what runs here
+    is the shipped code, not a copy of it.
+    """
+    _remote, shared = make_repo(tmp)
+
+    # THE BASE carries the 20 EARLY keys
+    p = shared / "docs" / "agents" / "nfi.md"
+    lines = p.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    at = [i for i, ln in enumerate(lines) if ln.startswith("<!-- Append new rows at the END")][0]
+    early = [f"| `Seed.swift` | `A{i:04d}.swift` | {i + 1} | early row {i} |"
+             for i in range(20)]
+    lines = lines[:at] + early + lines[at:]
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(shared, "add", "docs/agents/nfi.md")
+    git(shared, "commit", "-qm", "the base carries the early keys")
+    base = git(shared, "rev-parse", "main")
+
+    # THE LANE IS CUT FROM THE BASE, so the merge-base window IS the base
+    # and carries the early keys.
+    wt = lane(shared, tmp, "racer")
+
+    # THE LANE carries the 6000 LATER keys, so the tip's key list is 84 KB =
+    # bigger than the 64 KB pipe buffer.
+    later = [f"| `Seed.swift` | `B{i:04d}.swift` | {i + 1} | later row {i} |"
+             for i in range(6000)]
+    p = wt / "docs" / "agents" / "nfi.md"
+    lines = p.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    at = [i for i, ln in enumerate(lines) if ln.startswith("<!-- Append new rows at the END")][0]
+    lines = lines[:at] + later + lines[at:]
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(wt, "add", "docs/agents/nfi.md")
+    git(wt, "commit", "-qm", "the lane carries the later keys")
+    tip = git(wt, "rev-parse", "HEAD")
+
+    # THE SHIPPED GUARD, EXTRACTED VERBATIM AND CALLED DIRECTLY.
+    src = (shared / "Scripts" / "land_card.sh").read_text(encoding="utf-8")
+    start = src.index("registry_row_keys() {")
+    end = src.index("\nworktree_for_branch() {")
+    extracted = src[start:end]
+    driver = shared / "guard_only.sh"
+    driver.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -uo pipefail\n"
+        f'REPO="{shared}"\n'
+        'NFI="docs/agents/nfi.md"\n'
+        + extracted
+        + '\nregistry_rows_kept "$1" "$2" "$3"\n',
+        encoding="utf-8")
+    os.chmod(driver, 0o755)
+
+    # THE SAME PAIR OF SHAS, OVER AND OVER.
+    answers = []
+    for _ in range(3):
+        r = subprocess.run(["bash", str(driver), base, tip, "t_racer"],
+                           capture_output=True, text=True, cwd=str(shared))
+        out = r.stdout + r.stderr
+        unexplained = next((ln for ln in out.splitlines() if "row(s) gone" in ln), out[-200:])
+        answers.append((r.returncode, unexplained))
+
+    check("case 7: three readings of the same pair of shas all answer the same",
+          len(set(answers)) == 1, f"answers={answers}")
+    check("case 7b: and the answer is that no row is lost",
+          all(rc == 0 and "unexplained 0" in line for rc, line in answers),
+          f"answers={answers}")
+
 def main() -> int:
     cases = (
         ("case 1 two lanes, both rows", case_two_lanes_both_rows_survive),
@@ -370,6 +477,7 @@ def main() -> int:
         ("case 6 the excuse is a deleted file", case_the_excuse_is_a_deleted_file),
         ("case 3 its own row may be rewritten", case_rewriting_its_own_row_is_allowed),
         ("case 4 the rehearsal owes the same answer", case_rehearsal_refuses_the_same_thing),
+        ("case 7 the row test is not a race", case_the_row_test_is_not_a_race),
     )
     for title, fn in cases:
         with tempfile.TemporaryDirectory() as td:

@@ -73,11 +73,23 @@ registry_rows_kept() {
   deleted="$(git -C "$REPO" diff --diff-filter=D --name-only "$window..$tip" 2>/dev/null | sort -u)"
   while IFS= read -r key; do
     [ -z "$key" ] && continue
-    if printf '%s\n' "$keys_tip" | grep -qxF -- "$key"; then
+    # THE MATCH TEST MUST NOT PIPE. `grep -qxF` EXITS AT THE FIRST MATCH, so it
+    # closes the pipe early; the writer on the other end (the shell's own `printf`)
+    # dies of SIGPIPE (141); and under `set -uo pipefail` the PIPELINE's status is
+    # that 141, so the `if` takes the ELSE branch and a row that IS PRESENT is
+    # reported as LOST. MEASURED 2026-12-01 on this repo's own pair (= `main`
+    # against `wt/t_6e076548-2026-11-28` = = 610 window keys, a 39,515-byte tip
+    # key list): the shipped form REFUSED 10 of 12 calls, naming 1 to 7 rows lost
+    # that the tip CARRIES (= every one of them re-read on the tip's own key
+    # list), and a per-key probe read the pipeline's status at 141 on exactly
+    # those keys while grep's own answer (= the herestring form) was 0 on the very
+    # same key. The herestring makes grep read a temp file: no writer, no
+    # SIGPIPE, and the status is grep's OWN (= 0 on 20 of 20 calls).
+    if grep -qxF -- "$key" <<< "$keys_tip"; then
       continue                      # the row is still there (= read, or rewritten)
     fi
     bare=$(printf '%s' "$key" | tr -d '`')
-    if printf '%s\n' "$deleted" | grep -qxF -- "$bare"; then
+    if grep -qxF -- "$bare" <<< "$deleted"; then
       excused=$((excused + 1))
       echo "  excused, its registered file is deleted by this change: $key"
       continue
