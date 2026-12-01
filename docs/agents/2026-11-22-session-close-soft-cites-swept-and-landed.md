@@ -114,12 +114,12 @@ row is true at the landing and was false at the old base. They are
 registry corrections, not code deletions. `origin/main` moves under this
 document, so the corroboration commands key on the tree this landing replays
 onto (= this lane's merge-base with main, `4c83f536eb` at this tip, and
-`origin/main` when that row was written, whose `Sources/` is not byte-equal to the
-landing's):
+`origin/main` now, whose `Sources/` is not byte-equal to the landing's, and
+whose two files carry the same line counts the landing's do):
 
 ```
-git show 870cf1f259:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
-git show 870cf1f259:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
+git show 4c83f536eb:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Lifecycle.swift | wc -l
+git show 4c83f536eb:Sources/WenshuApp/Features/Editor/View/EditorChatNSController+Layout.swift | wc -l
 ```
 
 ## Gates, tests, landing
@@ -221,7 +221,7 @@ git grep -nE "$N" HEAD -- Sources | wc -l         # 41   (landed)
 git grep -lE "$N" HEAD -- Sources | wc -l         # 20   (landed files)
 git grep -ciE canonical bb107e8c1e -- Sources | awk -F: '{s+=$3} END {print s}'   # 575
 git grep -ciE canonical HEAD       -- Sources | awk -F: '{s+=$3} END {print s}'   # 512
-git grep -ciE canonical 870cf1f259 -- Sources | awk -F: '{s+=$3} END {print s}'   # 514 (main)
+git grep -ciE canonical 4c83f536eb -- Sources | awk -F: '{s+=$3} END {print s}'   # 514 (main)
 ```
 
 The guarded pair itself (case-sensitive vs word-anchored case-insensitive) is the
