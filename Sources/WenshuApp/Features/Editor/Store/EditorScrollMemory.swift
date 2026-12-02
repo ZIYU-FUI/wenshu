@@ -16,23 +16,24 @@
 // top-of-document scroll position).
 //
 // ⇒ ⇒ ⇒ AND THE MAP IS THE APP'S OWN STATE, = = AND THE FILE IS
-// WRITTEN OFF THE MAIN THREAD: = = the engine posts the offset on
-// every scroll event, = = and a whole-file read + decode + encode +
-// write on that path cost the reader a frame per scroll. = = ⇒
+// WRITTEN OFF THE MAIN THREAD: = = the engine posts the offset at a
+// document switch and at the editor's teardown (= = two moments, = =
+// and not on a scroll event), = = and the whole-file read + decode +
+// encode + write on that path ran on the main thread. = = ⇒
 // MEASURED on the app's own live file (= 673 entries, = = 27.5 KB),
 // over 13 runs of the probe on a machine that was also running the
 // editor's whole suite and two reviews:
 // = = 0.38-0.62 ms to read and decode it, = = and 0.82-2.06 ms to
-// encode and write it, = = = = 1.2-2.7 ms per scroll event, = = and
+// encode and write it, = = = = 1.2-2.7 ms per post, = = and
 // the map's own write is 0.13-0.58 us. ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So the map is
-// loaded once, = = a scroll event touches it in memory only, = = and
+// loaded once, = = a post touches it in memory only, = = and
 // the file is written once the offsets have settled.
 import Foundation
 
 /// Scroll-memory persistence layer (= JSON-backed = keyed by document
-/// id). `onAppear` registers the persistence callbacks
-/// against the engine (= the engine calls `onPersistScrollOffset`
-/// on every scroll; = the host writes the JSON file via
+/// id). The wrapper hands the engine the persistence callbacks
+/// (= the engine calls `onPersistScrollOffset` at a document switch
+/// and at the editor's teardown; = the host writes the JSON file via
 /// `EditorScrollMemory.persist(_:for:)`). `restoreScrollOffset`
 /// reads the map (= if a document id was never seen,
 /// return nil so the engine falls back to top-of-document).
@@ -78,10 +79,10 @@ struct EditorScrollMemory: Sendable {
         return dir.appendingPathComponent("scroll-memory.json")
     }
 
-    /// Persist the offset (= engine calls this on every scroll
-    /// event). = = The map is the app's own state, = = so this touches
-    /// memory only; = = and the file is written once the offsets have
-    /// settled (= = off the main thread).
+    /// Persist the offset (= the engine posts it at a document switch
+    /// and at the editor's teardown). = = The map is the app's own
+    /// state, = = so this touches memory only; = = and the file is
+    /// written once the offsets have settled (= = off the main thread).
     static func persist(_ offset: CGFloat, for documentId: String) {
         state.set(offset, for: documentId)
     }
@@ -113,19 +114,19 @@ private final class State: @unchecked Sendable {
     private var loaded = false
     /// Whether the map holds an offset the file does not.
     private var dirty = false
-    /// Whether a write is already scheduled (= so a burst of scroll
-    /// events produces one write and not one per event).
+    /// Whether a write is already scheduled (= so a burst of posts
+    /// produces one write and not one per post).
     private var writeScheduled = false
-    /// The map's own lock (= the scroll path takes it for a dict
-    /// write).
+    /// The map's own lock (= the map's reads and writes all take
+    /// it).
     private let mapLock = NSLock()
     /// The write's own lock (= so two writers cannot interleave on
     /// the file).
     private let writeLock = NSLock()
     private let writer = DispatchQueue(label: "com.wenshu.editor.scroll-memory", qos: .utility)
     /// The quiet period before the file is written (= the offsets have
-    /// settled). = = A scroll that lasts a second posts hundreds of
-    /// offsets, = = and the reader cannot tell the first from the last.
+    /// settled). = = The reader can leave a document and come back to
+    /// it, = = so the write waits for the position they ended at.
     private let settleDelay = DispatchTimeInterval.seconds(1)
 
     func value(for documentId: String) -> Double? {

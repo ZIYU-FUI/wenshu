@@ -9,7 +9,7 @@
 //
 // Coverage (= 4 tests):
 //   1.  a persisted offset is restored
-//   2.  the scroll path does not write the file
+//   2.  the persist path does not write the file
 //   3.  the flush writes the file
 //   4.  the file's shape is unchanged (= a JSON map of id to offset)
 //      = = and it holds that test's document only
@@ -50,16 +50,16 @@ struct EditorScrollMemoryTests {
         }
     }
 
-    /// ⇒ THE SCROLL PATH DOES NO FILE I/O: = = the file is written
+    /// ⇒ THE PERSIST PATH DOES NO FILE I/O: = = the file is written
     /// once the offsets have settled, = = and not on the path the
     /// engine posts on.
-    @Test("the scroll path does not write the file")
-    func theScrollPathDoesNotWriteTheFile() throws {
+    @Test("the persist path does not write the file")
+    func thePersistPathDoesNotWriteTheFile() throws {
         try withTemporaryStorage { url in
             EditorScrollMemory.persist(12, for: "doc-deferred")
             #expect(
                 !FileManager.default.fileExists(atPath: url.path),
-                "the scroll path must not write the file (= the write is coalesced and off the main thread)"
+                "the persist path must not write the file (= the write is coalesced and off the main thread)"
             )
         }
     }

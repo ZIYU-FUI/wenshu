@@ -131,9 +131,10 @@ struct WenshuMarkdownEditor: View {
             onLinkClick: surface.onLinkClick,
             placeholder: surface.placeholder,
             // T-13: scroll-memory persistence (= the engine posts
-            // (docId, offsetY) on every scroll via
-            // `onPersistScrollOffset`; = the host writes the JSON
-            // file via `EditorScrollMemory.persist`; =
+            // (docId, offsetY) at a document switch and at the
+            // editor's teardown via `onPersistScrollOffset`; = the
+            // host writes the JSON file via `EditorScrollMemory.persist`;
+            // =
             // `restoreScrollOffset` reads the JSON file so the host
             // app reopens at the last scroll position = the
             // Apple "remember what you were reading"
