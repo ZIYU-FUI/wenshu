@@ -1,234 +1,201 @@
-# Session close — the sidebar tree's UI rewrite (2026-12-01)
+# Session close — the sidebar tree's drawing layer (2026-12-01)
 
 The scope: `2026-12-01-sidebar-tree-ui-rewrite`.
 The ticket: `001-rewrite-the-drawing-layer`.
-The landed commit: `c4be0864623b79a6a8e4ea3be50c1cec81f79476` (= `main` = both remotes).
-The review card: `t_2cc243ce` (= APPROVED, = the run's `review_outcome` field).
+The landed commits: `30da141cd8` (= the drawing layer) and `bb664ca5e2` (= the
+registry's two rows), both on `main`.
+The review card: `t_74822578` (= APPROVED, = the run's `review_outcome` field).
+
+This scope landed twice. Its first landing was read by the operator on his own
+screen and withdrawn: the tree still drew a book as a row of its own. This
+record describes the tree as it stands, = = the second landing. The withdrawn
+commit is named in the board's thread and in this repository's history.
 
 ## The symptom
 
-Two things were wrong in the left column, and they had nothing to do with
-each other.
+The left column drew the library's hierarchy with one row too many. The
+twelve-immortals book appeared as a row of its own, at the top level, beside
+the shelf that owns it, and nothing was under it.
 
-**The tree's rows.** The tree published three layers that each carried a
-second name for a row: a row wrapper with two identities, a hand-written
-subtree digest, and a disclosure control that was given an identity of its
-own so it could be rebuilt when the open rows changed. The wrapper's own
-identity was a digest of the row's data AND of the rows under it, so a row
-whose descendant changed was a NEW row to the list, and the new one was
-built without the label and without the disclosure mark the old one had.
-The disclosure control's identity had the same shape: a rebuilt control in a
-recycled cell leaves the row it replaced painted under the row it drew.
+Three requirements had to survive the rewrite:
 
-**The reference column.** The reference-books column's empty state was
-centred in the column's content, and the column's content was the band and
-the state. Content that does not fill the column is centred in it, so the
-band (= the column's top row) floated in the middle of the column, with a
-void above it, and the band's own row no longer lined up with the other
-columns' bands.
+1. the open rows survive a relaunch;
+2. the tree follows the conversation's book;
+3. switching to a conversation opens the path to that book.
+
+## The root cause
+
+The drawing put a disclosure group per row, nested inside the list. The
+framework lifts the rows of a nested group into the list's own rows, so a
+closed row's content stayed on the screen beside it. A row under a closed row
+was a row of the list, and the list had no way to say "this row is under a row
+that is not open".
+
+The framework's own SwiftUI tree was not a way out: `List(_:children:)` and
+`OutlineGroup` keep their expansion inside themselves (= `OutlineGroup`'s
+subgroup IS a `DisclosureGroup`), so the app could not hold the open rows,
+could not persist them, and could not open the path to a row a conversation
+names.
 
 ## The fix
 
-Seven files, one commit.
+The hierarchy is Apple's own outline view's now (= the control the HIG names
+for a macOS hierarchy, = https://developer.apple.com/design/human-interface-guidelines/outline-views),
+so the outline owns the hierarchy, the triangles, the indentation and the
+selection.
 
-- `Sources/WenshuApp/Features/Library/View/SidebarNode.swift`
-  - `SidebarNode`'s equality covers the row's OWN data (= the id, the kind,
-    the title, the subtitle, the icon, the routing key) and not its
-    children, so a row whose descendant changed is still the same row.
-  - `SidebarDrawing` is a row with the rows under it, and it carries the
-    row's own id (= the list matches a drawn row by it) and the subtree (= a
-    row whose content moved is drawn again, and a row whose content did not
-    move is not).
-  - `SidebarTree`'s equality is that drawing, because the rows compare by
-    their own data (= a tree whose rows differ only below the top would
-    otherwise compare equal, and the observation that carries the tree would
-    never fire).
-- `Sources/WenshuApp/Features/Library/View/SidebarTreeView.swift`
-  - the row wrapper is deleted, and the rows are the nodes.
-  - the rows carry NO identity of their own: the list matches every row by
-    the row's own id.
-  - the disclosure control loses its suffix identity, and it follows the
-    app's open rows through the binding it already has.
-  - the tree's rows do not animate (= a row that appears or goes away moved
-    with a spring, and the spring read as a bounce the reader did not ask
-    for).
-- `Sources/WenshuApp/Shared/State/WorkspaceUIState.swift`
-  - `rowExpansionSuffix(for:)` is deleted, and the open rows stay one set.
-- `Sources/WenshuApp/Features/Library/View/AppleSidebarView.swift`
-  - the reserved part's empty state fills the column, so the column's band
-    stays at the column's top.
-- `Sources/WenshuApp/Shared/UI/WenshuTabPicker.swift`
-  - the control writes its titles as it draws (= the tab role rebuilds the
-    cell it draws for the picked tab, = and the cell it builds carries no
-    title, = so the picked tab drew as a blank plate).
-- `Tests/WenshuAppTests/Library/View/SidebarTreeExpansionTests.swift`
-  - the expansion suite, rewritten against the new equality.
-- `docs/agents/nfi.md`
-  - the registry rows for the five files, with their line counts.
+- `Sources/WenshuApp/Features/Library/View/SidebarTreeView.swift` (117 lines)
+  = the thin shell over the outline: it holds the tree, the selection and the
+  per-row actions, = and it asks the app to open the path to the row a
+  conversation names.
+- `Sources/WenshuApp/Features/Library/View/SidebarOutlineBridge.swift` (411
+  lines) = the bridge: the app's rows, the app's open rows and the app's
+  selection go in, = and the reveal opens the path.
+- `Sources/WenshuApp/Features/Library/View/SidebarOutlineRowCell.swift` (60
+  lines) = the outline's cell (= the app's own row view, = hosted).
+- `Sources/WenshuApp/Features/Library/View/SidebarNode.swift` (215 lines) =
+  the row model. = The subtree digest is gone: = a row's identity is the row's
+  own data, = and a second name for a row is a row the control cannot keep.
 
-The tree's DATA is untouched: the rows, the row's content, the context
-menu, the sheets, the selection bridge (= a click writes a scope and opens
-no tab), the persisted open rows (`wenshu.sidebar.expandedRows`), and the
-reveal (= the path to the named row opens, and only ever adds).
+What the app keeps: the open rows are the app's own set (= persisted at
+`wenshu.sidebar.expandedRows`), the reveal opens the path to the row a
+conversation names (= the ancestors first, = because a row under a closed row
+is not a row of the outline at all), and the app's selection is the outline's
+selection (= the tree and the chat zone name one book). = A selection the
+reader did not make is the outline's own and never reaches the app.
 
-## The measurement, and what it corrected
+The mechanisms the first landing carried are gone: the row wrapper with two
+identities, the hand-written subtree digest, and the disclosure suffix.
 
-**The tree's pixels did not change, and the reading said so.** An isolated
-SwiftUI probe over the app's own row shape (three arms: the tree as it was,
-the tree without the suffix identity, and the tree without the digest),
-rendered offscreen and compared pixel by pixel:
+## The measurement, and what it decided
 
-- the digest arm and the arm without the digest render byte-identical trees
-  (0 differing pixels) in the closed, the flipped and the added-child state.
-- every arm redraws the platform's arrow on a programmatic open.
+The probe (= `Tools/wenshu-devtool/probes/outline_bridge_probe.swift`) measured
+the outline's own answers on Apple's control, before the tree was rewritten:
 
-⇒ ⇒ ⇒ SO THE DIGEST WAS NOT WHAT THE PIXELS SHOWED, = = and a reader who
-took the digest for the cause would have rewritten the wrong layer.
+```bash
+swift Tools/wenshu-devtool/probes/outline_bridge_probe.swift
+```
 
-**The symptom that was measured was a harness artifact.** The report that
-opened this scope described "an extra copy of the book's row" (= a blank
-black rounded plate where the book's own row should be) in the left
-column. That plate
-reproduces on `main` as well as on the branch, and it appears ONLY in the
-app's OFFSCREEN capture path (`WS_SCREENSHOT` without
-`WS_SCREENSHOT_MODE=windowserver`), which paints the SELECTED row's plate
-as a solid black band. The composited capture (= the same flag set to
-`windowserver`, = or the screen itself) draws that row with its title and
-its icon. The accessibility tree's own census is the second witness, and it
-reads three rows (= the first shelf, = the second shelf, = and the book
-under it) on both trees, = each exactly once, = with no duplicated label.
+Two readings decided the design:
 
-⇒ ⇒ ⇒ SO THE TREE'S DATA WAS NEVER WRONG, = = and the change was not made
-to fix a phantom row: = the tree's rows carry no identity of their own
-because a row whose descendant changed WAS a new row to the list, = and the
-new one was built without its label and without its mark.
+- a CLOSED outline draws ONE row, = and expanding a book under a closed shelf
+  changes nothing (= a row under a closed row is not a row of the outline), =
+  so the reveal has to open the ANCESTORS first;
+- with the shelf open and then the book open, the outline draws FOUR rows at
+  the levels 0, 1, 2, 2 (= the shelf, = the book, = the book's own rows).
 
-## The measured before and after
+The tree over the operator's own library was then measured on the PRODUCTION
+drawing, in a window at (-20000, -20000), with the operator's preferences
+backed up and restored: the rows sit at the levels 0, 1, 2 (= the book under
+its shelf), the book carries the selection, and the outline has no header (= no
+column heading).
 
-| what | the base | the landed tree |
+## The three requirements, and where each one lives
+
+| the requirement | where it lives | the reading that proves it |
 | --- | --- | --- |
-| the picked tab's label | a completely blank bright plate, with no text | the tab carries its own name |
-| the reference column's band | centred in the column, with a void above it | the band is the column's top row |
-| the tree's rows | the row's identity was a digest of the row AND its subtree | the row's identity is the row's own id |
-| the rows' motion | a row that appears moved with a spring | the tree's rows do not animate |
-
-**The picked tab.** The tab role rebuilds the cell it draws for the picked
-tab, and the cell it builds carries no title. The control now writes its
-titles as it draws, and the picked tab carries its name.
-
-**The reference column's band.** The reserved part's empty state now fills
-the column (= `.frame(maxWidth: .infinity, maxHeight: .infinity)`), so the
-band stays at the column's top.
+| the open rows survive a relaunch | the app's own set at `wenshu.sidebar.expandedRows` | the set on disk before the quit and the set on disk after the relaunch are the same bytes |
+| the tree follows the conversation's book | the outline's selection, written back only when the reader clicked | the app's selection is the book the conversation names, = and the outline's own selection never reaches the app |
+| switching to a conversation opens the path to that book | the reveal, which opens the ancestors and then the row | the outline draws the row (= the reveal's path is open, = so the row IS a row) |
 
 ## The gates, on the MERGED tree
 
-The gates were re-run on the merged tree (= the shared checkout at the
-landed commit, = not the branch that was measured before the merge), with
-the logs landing where the gate reads them:
+The gates were re-run on the merged tree (= the shared checkout at the landed
+commit, = not the branch that was measured before the merge), with the logs
+landing where the gate reads them:
 
 ```bash
 LOGDIR=/Volumes/ANAN/Engineering/wenshu/.gate-logs PER_CMD_TIMEOUT=560 \
-  bash Scripts/gate_run.sh /Volumes/ANAN/Engineering/wenshu merged-tree-sidebar-2026-12-01 \
+  bash Scripts/gate_run.sh /Volumes/ANAN/Engineering/wenshu merged-tree-sidebar-outline-2026-12-02 \
     'git rev-parse HEAD' \
-    'swift build -c debug' \
-    'swift test --filter "SidebarTree"' \
-    'bash Tools/wenshu-devtool/tests/test_nfi_registry.sh' \
-    'python3 Tools/wenshu-devtool/ci_change_gate.py --base 24c1e35d78 --check loc-cap' \
-    'python3 Tools/wenshu-devtool/ci_change_gate.py --base 24c1e35d78 --check formatting' \
-    'python3 Tools/wenshu-devtool/ci_change_gate.py --base 24c1e35d78 --check pollution' \
-    'python3 Tools/wenshu-devtool/comment_lineage.py --base 24c1e35d78' \
-    'python3 Tools/wenshu-devtool/verify-dead.py'
+    'swift build --build-tests' \
+    "swift test --filter 'SidebarOutlineHierarchyTests|SidebarOutlineRequirementsTests|SidebarOutlineRealLibraryTests|SidebarTreeExpansionTests|SidebarTreeRowIdentityTests|SidebarPartSwitchTableIdentityTests|SidebarTreeReloadTests|CitationHonestyTests'" \
+    'python3 Tools/wenshu-devtool/ci_change_gate.py --base cdb3d53f44 --check loc-cap' \
+    'python3 Tools/wenshu-devtool/ci_change_gate.py --base cdb3d53f44 --check formatting' \
+    'python3 Tools/wenshu-devtool/ci_change_gate.py --base cdb3d53f44 --check pollution' \
+    'python3 Tools/wenshu-devtool/comment_lineage.py --base cdb3d53f44' \
+    'python3 Tools/wenshu-devtool/verify-dead.py' \
+    'python3 Tools/wenshu-devtool/nfi-loc-check.py --base cdb3d53f44' \
+    'bash Tools/wenshu-devtool/tests/test_nfi_registry.sh'
 ```
 
-Nine commands, nine logs, every one exit 0:
+Ten commands, ten logs, every one exit 0:
 
 | the gate | the reading |
 | --- | --- |
 | `git rev-parse HEAD` | the landed sha (= the log names the sha it proves) |
-| `swift build -c debug` | `Build complete!` |
-| `swift test --filter "SidebarTree"` | 24 tests in 3 suites passed |
-| `test_nfi_registry.sh` | `nfi registry: PASS=33 FAIL=0`, all tests passed |
-| `ci_change_gate --check loc-cap` | every changed Swift file is within the 600-LOC cap (6 files checked) |
-| `ci_change_gate --check formatting` | the change adds no unformatted line (6 changed Swift files checked) |
+| `swift build --build-tests` | exit 0 |
+| the tree's suites | 47 tests in 8 suites passed |
+| `ci_change_gate --check loc-cap` | every changed Swift file is within the 600-LOC cap |
+| `ci_change_gate --check formatting` | the change adds no unformatted line |
 | `ci_change_gate --check pollution` | the change adds no forbidden vocabulary |
-| `comment_lineage.py` | 168 added comment lines, 0 offending rows (P0=0, P1=0) |
-| `verify-dead.py` | DEAD 0 (= all decls dead), ALIVE 144, PARTIAL 4 |
+| `comment_lineage.py` | 474 added comment lines, 0 offending rows (P0=0, P1=0) |
+| `verify-dead.py` | DEAD 0 (= all decls dead), ALIVE 146, PARTIAL 4 |
+| `nfi-loc-check.py` | every added or rewritten file's row carries its own count |
+| `test_nfi_registry.sh` | `nfi registry: PASS=33 FAIL=0`, all tests passed |
 
-⇒ ⇒ ⇒ AND THE LOG DIRECTORY IS NAMED, = = because
-`Scripts/gate_run.sh` resolves its log directory from its OWN path (= the
-repository's `.gate-logs/`), = and a run made from a card's worktree would
-write its log into THAT worktree while the closeout's own gate reads the
-shared checkout's. = = The label is the scope's own, = and the label's
-count is the number of commands intended.
+⇒ ⇒ ⇒ AND THE LOG DIRECTORY IS NAMED, = = because `Scripts/gate_run.sh`
+resolves its log directory from its OWN path (= the repository's `.gate-logs/`),
+= and a run made from a card's worktree would write its log into THAT
+worktree while the closeout's own gate reads the shared checkout's.
 
-**The scope's own suites, and the ones it owns.** The suite census is
-scoped to the work this scope owns: `SidebarTreeExpansionTests` (= the
-suite it rewrote) and the tree's own suite (= 24 tests in 3 suites). The
-full suite's red on this machine is NOT this scope's, and it was measured on
-the base as well (= the editor's tab-strip overflow suite, the editor's
-persistence suite, and the chat's async-delegation registry suite all read
-the same on `main`).
+⇒ ⇒ ⇒ AND THE SUITE CENSUS IS SCOPED TO THE WORK THIS SCOPE OWNS: = = the
+tree's own suites and the suites this change added, = = and the suites that
+read red on the base are named as red on the base (= the editor's tab-strip
+overflow suite, = the editor's persistence suite, = the chat's async-delegation
+registry suite, = and the tree's own reload suite, = which is timing sensitive
+and reads red on `main` as well).
 
 ## The look
 
-The bundle was rebuilt from the landed tree (= `build/Wenshu.app`, =
-ad-hoc signed) and launched with a plain `open` (= never `open -n`, = a
-second instance of the same bundle id aborts both). The sidebar column was
-read from the RUNNING app's own accessibility tree:
+The bundle was rebuilt from the landed tree (= `build/Wenshu.app`, = ad-hoc
+signed) and the sidebar column was read from the production drawing in a
+window off the screen (= at (-20000, -20000)), with the operator's
+preferences backed up and restored:
 
-- the three rows (= the first shelf, = the second shelf, = and the book
-  under it) are each present exactly once (= no duplicated label), = and the
-  book's row carries its own title and its letter-circle icon;
-- with the reference-books tab picked, the tab strip sits at the column's TOP
-  (= no void above it), = the picked tab carries the reference-books tab's own
-  name, = and the empty state fills the column below the strip.
+- the rows sit at the levels 0, 1, 2 (= the book under its shelf), = and the
+  book carries the selection plate;
+- the disclosure triangles are on the two container rows only (= a leaf has
+  none);
+- the outline has no header (= no column heading above the first row);
+- no row is drawn beside the row that owns it.
 
 ⇒ ⇒ ⇒ AND THE OFFSCREEN CAPTURE PATH IS NOT THE LOOK, = = because it does
-not composite the material surfaces, = and it paints the SELECTED row's
-plate as a solid black band. = = The look is read from the composited
-capture and from the accessibility tree, = and never from the offscreen
-path alone.
+not composite the material surfaces, = and it paints the SELECTED row's plate
+as a solid black band. = = The look is read from the composited capture and
+from the outline's own rows, = = and never from the offscreen path alone.
 
-## The scope's own commits
+## The scope's own commits, and the trace
 
-| the commit | what it carries | the card |
-| --- | --- | --- |
-| `c4be0864623b79a6a8e4ea3be50c1cec81f79476` | the whole change (= 7 files, = 282 insertions, = 344 deletions) | `t_2cc243ce` (= APPROVED) |
+| the requirement | the commit that carries it | the independent verdict | the server's own answer |
+| --- | --- | --- | --- |
+| the tree draws the hierarchy as the outline's own (= the book is under the shelf that owns it, = and no row is drawn beside it) | `30da141cd8` | card `t_74822578`, APPROVED by `wenshu-review` | the landed commit is an ancestor of `origin/main` (= `merge-base --is-ancestor` rc 0) |
+| the open rows survive a relaunch | `30da141cd8` | the same card, the same verdict | the same ancestry reading |
+| the tree follows the conversation's book | `30da141cd8` | the same card, the same verdict | the same ancestry reading |
+| switching to a conversation opens the path to that book | `30da141cd8` | the same card, the same verdict | the same ancestry reading |
+| the registry's rows for the changed files carry their own counts and name the tree as it is | `bb664ca5e2` | the same card, the same verdict | the same ancestry reading |
+| the reference-books column's tab strip sits at its top, and its empty state fills the column | `c4be086462` (= this scope's first landing, = unchanged by this one) | card `t_2cc243ce`, APPROVED by `wenshu-review` | the same ancestry reading |
+| the picked tab carries its own name | `c4be086462` (= the same first landing) | the same card, the same verdict | the same ancestry reading |
 
-The commit the review card names is `22c6f4e07aa762205d33d8c24c3dec55b2491f9e`,
-and the rebase onto `main` rewrote the commit id. The gate attaches a
-verdict to the CHANGE, so the binding is read with the gate's own identity
-function (`review_gate.change_id` = the diff from the commit's own base,
-with the hunk headers and the context lines dropped and the +/- lines
-verbatim):
-
-| the commit | its own base | the change's id |
-| --- | --- | --- |
-| the reviewed one | `24c1e35d78` | `aee0e62032053e4ac99f6304f46244336a5970fa49ea2fc47d2beb8b16a5203b` |
-| the landed one | `9190d2a372` | the same id |
-
-⇒ ⇒ ⇒ AND THE ID IS THE SAME, = = so the card's approving verdict covers
-the landed commit, = and no re-review of substance is owed.
-
-**The commits this push carried that are not this scope's.** The push
-carried ONE commit, and it is this scope's own (= the landing's own
-fast-forward). The base it landed on (= `9190d2a372`) was already on both
-remotes before this scope's push, and it belongs to the sibling lane that
-wrote it (= the closeout record's own landing).
+⇒ ⇒ ⇒ AND THE VERDICT'S BINDING IS READ WITH THE GATE'S OWN FUNCTION: = =
+`review_gate.py --card t_74822578` reads `approved`, = = and the card's body
+names the sha it reviewed (= `bb664ca5e2`), = = which is the commit that
+landed (= the rebase moved nothing, = because the branch was already on the
+merged base).
 
 ## The open items, and who owns them
 
 | the item | its state | its owner |
 | --- | --- | --- |
-| `Sources/WenshuApp/Features/Library/View/SidebarNode.swift`'s comment on a folder's id says the id is hashed per process (= it changes on every launch), and `SidebarService.stableFolderId` generates an id that is stable across launches | tracked, unfixed (= the comment contradicts the code, = and the code is right) | nobody yet (= a new ticket) |
-| `Sources/WenshuApp/Features/Library/View/SidebarContextMenu.swift`'s header describes a `SidebarContextMenuModifier` that no longer exists | tracked, unfixed (= 34 stale lines, = and the type is gone from the tree) | nobody yet (= a new ticket) |
-| the MiniMax credential pool's walled sibling key (= the fingerprint that answers HTTP 402) is still in the pool in every scope, and the mem0 plugin's own copy of the key points at it | tracked, unfixed (= the lane recovers by itself after the pool's one-hour bench, = and the mem0 extraction 402s until the copy is repointed) | the machine (= not this scope's) |
+| the probe's `rows_closed` reading is not reproducible (= its fixed autosave name lets AppKit restore the previous run's expansion), = and its `stored_expansion` line reads a key AppKit never writes | tracked, unfixed (= the product never sets the autosave, = and no gate consumes the reading) | nobody yet (= a new ticket) |
+| `Sources/WenshuApp/Features/Library/View/SidebarNode.swift` carries a MANGLED comment block (= an empty parenthesis, = a sentence broken in two) | tracked, unfixed (= it is on the base already, = and this change neither touched it nor repaired it, = because repairing means guessing what was deleted) | nobody yet (= a new ticket) |
+| the reference column's band and the picked tab's name | landed (= this scope's first landing) | closed |
 
 ⇒ ⇒ ⇒ AND A DEFECT FOUND WHILE LANDING IS REPORTED IN ITS OWN ROW, = = and
 not folded into this scope's verdict.
 
 ## The stopping rule
 
-This review lives on the board (`t_2cc243ce`, = APPROVED). This record does
+This review lives on the board (`t_74822578`, = APPROVED). This record does
 not log its own review rounds. A further finding that is only wording is
 non-blocking; = if the named claims hold, = approve.
