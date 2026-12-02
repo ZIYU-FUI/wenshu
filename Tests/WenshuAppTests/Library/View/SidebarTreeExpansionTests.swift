@@ -465,41 +465,34 @@ struct SidebarTreeExpansionTests {
         #expect(shelf == shelf)
     }
 
-    @Test("The row carries no identity of its own")
-    func theRowCarriesNoIdentityOfItsOwn() throws {
-        let source = try SourceLocator.readGroup(prefixed: "SidebarTreeView")
+    @Test("The rows are matched by their own identity (= the outline's own matching)")
+    func theRowsAreMatchedByTheirOwnIdentity() throws {
+        let source = try SourceLocator.readGroup(prefixed: "SidebarOutlineBridge")
 
         // ⇒ ⇒ ⇒ THE CODE AND NOT ITS PROSE: = the comments and the
         // string bodies are blanked, = so a brace in either cannot move
         // a boundary.
         let code = SourceCodeMask.code(of: source)
 
-        // ⇒ ⇒ ⇒ THE ROW IS NOT GIVEN AN IDENTITY: = a row that carries
-        // an identity of its own is a NEW row to the list, = so the
-        // list tears the old one down and builds a new one, = and the
-        // new one is built without the label and the mark the old one
-        // had (= the row drew as a blank plate with a closed arrow
-        // while its own children were on screen).
-        //
-        // ⇒ ⇒ ⇒ ONLY THE ROW IS READ: = the list's own identity (= the
-        // part it shows) is not the row's, = so the rule speaks about
-        // the row and about nothing else.
-        let row = try #require(
-            code.range(of: "struct SidebarTreeRow"),
-            "the tree's row builder MUST be there (= the row's own identity is read there)"
-        )
-        let rowCode = String(code[row.lowerBound ..< row.upperBound])
+        // ⇒ ⇒ ⇒ THE OUTLINE MATCHES THE ROWS BY THE ROWS THEMSELVES: =
+        // the outline's own matching (= the rows are the rows' own
+        // data), = so the row under the user stays the row it was.
+        // = ⇒ ⇒ ⇒ A row that carried an identity of its own would be a
+        // NEW row to the outline (= the outline tears the old one down
+        // and builds a new one, = and the new one is built without the
+        // label and the mark the old one had).
         #expect(
-            !rowCode.contains(".id("),
-            "the tree's row MUST NOT carry an identity of its own (= a rebuilt row loses its label and its mark)"
+            code.contains("SidebarOutlineItem"),
+            "the outline's rows MUST be the rows themselves (= the outline matches a row by the row it holds)"
         )
 
-        // ⇒ ⇒ ⇒ AND THE LIST MATCHES EVERY ROW BY THE ROW'S OWN ID: =
-        // the drawing carries the row's own id, = so the row under the
-        // user stays the row it was.
+        // ⇒ ⇒ ⇒ AND THE OUTLINE IS THE ONE THAT OWNS THE HIERARCHY: =
+        // the rows' levels come from the outline, = so a row under a
+        // closed row is not a row of the outline at all (= the tree
+        // draws no row beside the row that owns it).
         #expect(
-            code.contains("SidebarDrawing"),
-            "the tree's rows MUST be matched by a drawing that carries the row's own id (= the row under the user survives)"
+            code.contains("isItemExpandable"),
+            "the outline MUST own the hierarchy (= it says which rows can be opened)"
         )
     }
 

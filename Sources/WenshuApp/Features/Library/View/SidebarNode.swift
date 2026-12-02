@@ -1,12 +1,12 @@
 // SidebarNode.swift · Wenshu
 //
 // Tree data model for the macOS 27 product sidebar
-// (= List(data, children: \.children) + .listStyle(.sidebar)).
+// (= the rows Apple's outline view is handed).
 //
 // The wenshu domain models are flat (= no `var children: [Self]?`),
-// so Apple's List(_, children: \.children) initializer (= which
-// requires each row's children to be a `[Self]?` on the row's
-// own type) cannot be wired up directly.
+// so the outline's own child accessors (= `numberOfChildrenOfItem:`,
+// `child:ofItem:`, which ask a row for its children one at a time)
+// cannot be pointed at a domain model directly.
 //
 // Solution: project the flat shelves + books into a SidebarNode tree
 // at view-layer (= inside the sidebar view's state object). Domain
@@ -23,11 +23,11 @@ import Foundation
 
 /// One row in the macOS 27 sidebar (= shelf root, book, folder leaf,
 /// tag leaf, section divider, or the synthetic Reference-Library root).
-/// The children property is what Apple's `List(_, children:)` initializer
-/// needs to render disclosure indicators automatically (= non-nil = parent,
-/// nil = leaf).
+/// The children property is what the outline's child accessors read
+/// to decide whether a row gets a disclosure triangle (= non-nil = a row
+/// with children, nil = a leaf).
 ///
-/// ', 
+/// ',
 /// . ': the user-facing `title` MUST carry
 /// the Chinese display label (= the user reads the sidebar in
 /// ), NOT the routing key. The routing key (= the string that
@@ -170,64 +170,46 @@ struct SidebarNode: Identifiable, Hashable, Sendable {
     }
 }
 
-/// A row's drawing (= the row's own data and its subtree).
-///
-/// ⇒ ⇒ ⇒ THE DRAWING FOLLOWS THE SUBTREE: = a row whose descendant
-/// changed must be drawn again, = so the book that appeared under the
-/// shelf is drawn with it, = and a row whose own data changed is drawn
-/// with its new text.
-///
-/// ⇒ ⇒ ⇒ THE ROW'S OWN DATA IS ITS OWN: = the row's identity (= what
-/// the tree matches a row by, = and what the selection is held in) =
-/// carries no children, = so the tree does not destroy the row under
-/// the user when a descendant changes. = ⇒ ⇒ ⇒ This value is the
-/// drawing and not the identity: = the view matches a DRAWN row by it,
-/// = so the tree draws a row whose content moved.
-struct SidebarDrawing: Identifiable, Hashable {
-    /// The row's own data (= its identity).
-    let row: SidebarNode
-
-    /// The rows under it (= each with its own subtree).
-    let children: [SidebarDrawing]
-
-    /// The row's own id (= the row's identity).
-    ///
-    /// ⇒ ⇒ ⇒ THE ROW IS MATCHED BY ITS OWN ID: = so the row under the
-    /// user stays the same row, = and a row whose title changed is still
-    /// the row that carries the title.
-    var id: SidebarNode.ID {
-        row.id
-    }
-
-    init(_ row: SidebarNode) {
-        self.row = row
-        children = (row.children ?? []).map(SidebarDrawing.init)
-    }
-}
-
 /// The tree the sidebar publishes (= the rows).
 ///
-/// ⇒ ⇒ ⇒ THE TREE'S EQUALITY IS ITS DRAWING: = the rows are compared
-/// by their OWN data, = so a tree whose rows differ only BELOW the top
-/// compares EQUAL, = and the observation that carries the tree never
-/// fires (= the rows under the user keep the text they had). = ⇒ ⇒ ⇒
-/// The tree compares by the drawing of its rows, = so a tree that
-/// changed IS a new tree (= the sidebar reads it again), = and a tree
-/// that did not change is the same tree (= the sidebar does not destroy
-/// the rows under the user).
+/// ⇒ ⇒ ⇒ THE TREE IS ITS ROWS: = the tree carries the rows it draws, =
+/// and nothing else (= no second copy of the rows, = and no digest of
+/// them). = ⇒ ⇒ ⇒ The outline asks the tree for the rows, = and the
+/// outline compares them itself (= so a row whose text changed is a
+/// new row to the outline, = and a row whose text did not change is
+/// the same row).
 struct SidebarTree: Equatable {
     /// The tree's rows.
     let nodes: [SidebarNode]
 
-    /// The tree's drawing (= every row with its own subtree).
-    let drawing: [SidebarDrawing]
-
-    init(nodes: [SidebarNode]) {
-        self.nodes = nodes
-        drawing = nodes.map(SidebarDrawing.init)
+    /// ⇒ ⇒ ⇒ THE TREE'S EQUALITY IS ITS SHAPE: = a row's own identity
+    /// does not carry its children (= so a row under the user survives
+    /// a change below it), = so the tree's own equality is what says
+    /// the rows BELOW changed. = ⇒ ⇒ ⇒ Without this, = a tree whose
+    /// rows differ only below the top compares EQUAL, = and the drawing
+    /// is not asked again (= the book that appeared under the shelf is
+    /// never drawn, = and the book that went is still drawn).
+    static func == (lhs: SidebarTree, rhs: SidebarTree) -> Bool {
+        lhs.shape == rhs.shape
     }
 
-    static func == (lhs: SidebarTree, rhs: SidebarTree) -> Bool {
-        lhs.drawing == rhs.drawing
+    /// The tree's shape (= every row, = with the rows under it).
+    var shape: [Shape] {
+        nodes.map(SidebarTree.Shape.init)
+    }
+
+    /// One row's shape (= the row's own data, = and the shapes under
+    /// it).
+    struct Shape: Equatable {
+        /// The row's own data (= its identity, = its title, = its icon).
+        let row: SidebarNode
+
+        /// The shapes under it.
+        let children: [Shape]
+
+        init(row: SidebarNode) {
+            self.row = row
+            children = (row.children ?? []).map(Shape.init)
+        }
     }
 }

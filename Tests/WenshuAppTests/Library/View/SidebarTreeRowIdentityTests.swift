@@ -261,16 +261,31 @@ struct SidebarTreeRowIdentityTests {
 
     /// The row views the tree DREW (= the view count, = which cannot
     /// see a row drawn twice).
+    ///
+    /// ⇒ ⇒ ⇒ THE ROWS ARE THE OUTLINE'S OWN CELLS: = the tree is drawn
+    /// by Apple's outline view, = so a drawn row is one of the
+    /// outline's cells (= and the outline's cells are what the reader
+    /// sees).
     private func drawnRowViews(in view: NSView) -> Int {
         var count = 0
         func walk(_ view: NSView) {
-            if String(describing: type(of: view)).contains("ListTableRowView") {
+            if view is SidebarOutlineRowCell {
                 count += 1
             }
             view.subviews.forEach(walk)
         }
         walk(view)
         return count
+    }
+
+    /// The level each drawn row sits at (= the outline's own answer, =
+    /// = how deep the row is in the hierarchy).
+    ///
+    /// ⇒ ⇒ ⇒ THE LEVEL IS THE OUTLINE'S OWN: = the outline owns the
+    /// hierarchy, = so it owns the level (= and a row under a closed
+    /// row is not a row of the outline at all).
+    private func drawnLevels(in outline: NSOutlineView) -> [(row: Int, level: Int)] {
+        (0 ..< outline.numberOfRows).map { ($0, outline.level(forRow: $0)) }
     }
 
     /// The row a node is drawn at (= the tree's own selection bridge

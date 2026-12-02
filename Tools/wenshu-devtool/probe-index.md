@@ -1338,3 +1338,27 @@ exit: 0
 no arm (16 cases, exit 0), including the case that a run whose summary says
 `passed` but whose exit code is nonzero is counted RED, never green, and the case
 that a timed-out trial is counted as no reading at all rather than as a green.
+
+## `outline_bridge_probe.swift` — the outline view's own answers, measured before the tree was rewritten
+
+```bash
+swift Tools/wenshu-devtool/probes/outline_bridge_probe.swift
+```
+
+What it measures, on Apple's own control (= the control the HIG names for a macOS
+hierarchy), in a window at `(-20000, -20000)` (= offscreen, = the operator's screen is
+never taken):
+
+- the rows the outline draws and **the level each row sits at** (= a child under its
+  parent, = and not a row of its own);
+- `expandItem` opening **the path** to a row (= the ancestors first, = because a row
+  under a closed row is not a row of the outline at all);
+- the expansion state persisted through the SDK's own pair (`persistentObjectForItem:`
+  and `itemForPersistentObject:`);
+- a clicked row carrying **its own identity** (= the selection).
+
+Why it exists: the decision was Apple's to make. The HIG names `NSOutlineView` and
+`OutlineGroup` for a macOS hierarchy, and SwiftUI's `OutlineGroup` carries **no**
+expansion state (= its subgroup IS a `DisclosureGroup`), = so the app's own open rows
+(= the persisted ones, = the ones a reveal opens) could live nowhere else. The probe
+answers the four questions the rewrite rested on, before the rewrite was written.
