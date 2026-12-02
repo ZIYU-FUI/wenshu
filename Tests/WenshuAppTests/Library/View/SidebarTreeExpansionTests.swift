@@ -26,11 +26,10 @@
 //    9. The reveal request counts (= so the same selection can be
 //       asked for twice) and is not persisted (= it is a request, = not
 //       a state).
-//    10. A row's drawing identity follows the row's own open/closed
-//       state (= the row the reveal opened is built again, = so it
-//       carries the ONE arrow it actually has, = and a leaf carries no
-//       suffix at all).
-//    11. The disclosure control CARRIES that state as its own identity
+//    10. The rows the open rows name are the rows the outline holds
+//       (= the open row set and the outline agree, = and a leaf is a
+//       leaf whichever way it is read).
+//    11. The outline MATCHES the tree's rows by their own identity
 //       (= the wiring, = read from the production view, = so deleting
 //       the call that binds them goes red here).
 //
@@ -496,30 +495,4 @@ struct SidebarTreeExpansionTests {
         )
     }
 
-    // MARK: - The control's wiring
-
-    /// The identity the disclosure control is built with is the state the
-    /// app holds (= the WIRING, = not the rule).
-    ///
-    /// The case above holds the rule: it asks the state what a row's
-    /// suffix is. This case holds the wiring that carries the rule into
-    /// the drawing: the `DisclosureGroup` inside the row builder is the
-    /// view that takes the suffix as its OWN identity, so a row the app
-    /// opened is built again in the state the app holds (= one mark)
-    /// instead of keeping the mark it was first drawn with (= two marks
-    /// in one slot). Delete the call and the rule above still passes,
-    /// because nothing else asks which view the state is bound to.
-    ///
-    /// ⇒ ⇒ ⇒ READ FROM THE PRODUCTION VIEW through the house's
-    /// `SourceLocator`, = never from a copy the test builds beside it: a
-    /// copy is a second rule, and the test then measures the copy.
-    ///
-    /// ⇒ ⇒ ⇒ AND FROM THE PRODUCTION SOURCE'S OWN ARGUMENT, = = and
-    /// not from the drawing: what a row is IDENTIFIED by is the argument
-    /// the production view's `.id(...)` call passes (= the suffix the app
-    /// holds), = = and that argument is written in the view's own source,
-    /// = = so this case reads it there, = = where the binding is written,
-    /// and refuses it in ANY operand order (= so a commuted spelling
-    /// reads red too), = = and it holds that the CONTROL is the only
-    /// site that carries it.
 }

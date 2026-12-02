@@ -1,8 +1,8 @@
 //
 //  SidebarTreeRowIdentityTests.swift · wenshu
 //
-//  The tree's rows: a row's identity is its own data, and a row's
-//  DRAWING follows its subtree.
+//  The tree's rows: a row's identity is its own data, = and the rows
+//  the tree draws are the outline's own rows.
 //
 //  Coverage:
 //    1. A row's identity does not change when its children change.
@@ -10,27 +10,29 @@
 //       the kind, the title, the subtitle, the icon and the routing
 //       key, = one case each).
 //    3. The tree draws one row per row it holds (= the distinct drawn
-//       identities against the rows the table holds).
+//       identities against the rows the outline holds).
 //    4. A tree rebuilt IN PLACE draws the added row, drops the removed
 //       row, and shows the renamed row's new title.
 //
 //  Method: the tree is hosted in a real `NSHostingView`, = and the rows
-//  are measured in the table the tree drew into. = ⇒ ⇒ ⇒ The rebuild
-//  case re-renders the SAME host (= the box holds the tree), = so a
-//  tree that keeps drawing its old subtree is visible here (= a second
-//  host would hide it).
+//  are measured in the outline the tree drew into (= the outline is a
+//  table, = so the row it holds for each of the tree's rows is what
+//  the test reads). = ⇒ ⇒ ⇒ The rebuild case re-renders the SAME host
+//  (= the box holds the tree), = so a tree that keeps its old rows is
+//  visible here (= a second host would hide it).
 //
-//  ⇒ ⇒ ⇒ THE PIXELS ARE THE INSTRUMENT: = the text SwiftUI draws is
-//  not a view the test can read (= it is painted, = and the drawn row
-//  view carries no accessibility label), = so the row's own rectangle
-//  is what the test reads. = ⇒ ⇒ ⇒ The pixels are a SOUND reading
-//  here: = two trees that differ only in a row's text draw different
-//  pixels (= the reading sees the text), = and a tree that did not
-//  change draws the same pixels (= the reading is not noise).
+//  ⇒ ⇒ ⇒ THE OUTLINE'S OWN ROWS ARE THE INSTRUMENT: = the drawing
+//  under the test is Apple's outline view, = so a row's place is the
+//  row the outline holds for it (= `row(forItem:)`, = and the level it
+//  sits at), = and a row the tree no longer holds has no place.
+//  ⇒ ⇒ ⇒ The pixels are NOT the instrument any more: = the text the
+//  row draws is painted, = so the renamed row's new title is read from
+//  the pixels of that one row, = while the row's IDENTITY is read from
+//  the outline's own row.
 //
 //  ⇒ ⇒ ⇒ THE HOST SPINS THE RUN LOOP: = the view's own queued work
 //  runs there (= the app's run loop), = and a sleep alone would leave
-//  the tree's redraw pending (= the reading would see the OLD pixels
+//  the tree's redraw pending (= the reading would see the OLD rows
 //  and call it a freeze).
 //
 
