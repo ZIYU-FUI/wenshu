@@ -289,6 +289,10 @@ final class PaneTabStripCloseControl: NSSegmentedControl {
     /// `setWidth(_:forSegment:)` (= MEASURED: = the control honours the
     /// width exactly, = 24 PT comes back as 24 PT, = and the sum of the
     /// widths is the control's own frame).
+    ///
+    /// ⇒ ⇒ ⇒ AND THE WIDTHS COME FROM THE OWNER: = the same answer the
+    /// strip's scroll walks, = so the cells that are drawn and the offset
+    /// that scrolls to one cannot disagree.
     func applyCollapse(columnWidth: CGFloat, selectedSegment: Int) {
         // ⇒ ⇒ ⇒ AND THE TITLES ARE FITTED AGAIN: = the collapse changed
         // every segment's width, = so the title each one draws changed with
@@ -298,21 +302,15 @@ final class PaneTabStripCloseControl: NSSegmentedControl {
             segmentWidths = []
             return
         }
-        // ⇒ ⇒ ⇒ AND THE STRIP COLLAPSES ONLY WHEN IT MUST: = the boss's
-        // ruling (= the strip folds only when it must: the equal share is
-        // kept as long as every title fits in it), = so the equal share is
-        // kept as long as every title FITS in it.
-        let equal = columnWidth / CGFloat(segmentCount)
-        let selectedTitle = displayStrings.indices.contains(selectedSegment)
-            ? displayStrings[selectedSegment]
-            : ""
-        let selectedFits = PaneTabStripClose.selectedTitleFits(
-            title: selectedTitle,
-            share: equal,
-            font: labelFont
+        let drawn = PaneTabStripClose.drawnWidths(
+            columnWidth: columnWidth,
+            segmentCount: segmentCount,
+            titles: displayStrings,
+            font: labelFont,
+            selectedSegment: selectedSegment
         )
-        var widths: [CGFloat] = []
-        if selectedFits {
+        switch drawn {
+        case let .equalShares(widths):
             // ⇒ ⇒ ⇒ AND THE EQUAL SHARE IS APPLE'S OWN RULE: = the region
             // is divided into as many equal shares as there are tabs (= the
             // strip's own 2026-11-12 rule).
@@ -321,52 +319,20 @@ final class PaneTabStripCloseControl: NSSegmentedControl {
             // divides the control's frame and TRUNCATES a label that does
             // not fit (= and that is the ONLY way the track stays exactly
             // the column's width (= MEASURED: =
-            for _ in 0 ..< segmentCount {
-                widths.append(equal)
-            }
-            // ⇒ ⇒ ⇒ AND THE PREVIOUS WIDTHS ARE CLEARED: = a width set
-            // earlier (= the collapsed one) STAYS on the control, = and the
-            // strip would keep the old widths (=
             for segment in 0 ..< segmentCount {
                 setWidth(0, forSegment: segment)
             }
-        } else {
+            segmentWidths = widths
+        case let .collapsed(widths):
             // ⇒ ⇒ ⇒ AND THE OTHERS SHARE WHAT IS LEFT BY THEIR OWN TITLES'
-            // LENGTH: = the boss's formula (= the remaining width over the
-            // remaining tabs, weighted by their own titles' length), = and
-            // no tab is crushed to a fixed width.
-            let formula = PaneTabStripClose.collapsedWidths(
-                columnWidth: columnWidth,
-                titles: displayStrings,
-                font: labelFont,
-                selectedSegment: selectedSegment
-            )
-            guard let formula else {
-                // ⇒ ⇒ ⇒ AND THE COLUMN CANNOT HOLD THE COLLAPSED TABS: the
-                // cells would blow up (=
-                for _ in 0 ..< segmentCount {
-                    widths.append(equal)
-                }
-                // ⇒ ⇒ ⇒ AND THE PREVIOUS WIDTHS ARE CLEARED HERE TOO: = a
-                // width set by an EARLIER collapse STAYS on the control, = so
-                // the strip would keep the old widths, = draw past the
-                // column, = and the X would be PAINTED in one place and HIT
-                // in another (= MEASURED: = the review's own probe, =
-                // 2026-11-18).
-                for segment in 0 ..< segmentCount {
-                    setWidth(0, forSegment: segment)
-                }
-                segmentWidths = widths
-                applyTitles()
-                return
-            }
-            for segment in 0 ..< segmentCount {
-                let width = segment < formula.count ? formula[segment] : equal
-                widths.append(width)
+            // LENGTH: = the remaining width over the remaining tabs,
+            // weighted by their own titles' length), = and no tab is
+            // crushed to a fixed width.
+            for (segment, width) in widths.enumerated() {
                 setWidth(width, forSegment: segment)
             }
+            segmentWidths = widths
         }
-        segmentWidths = widths
         // ⇒ ⇒ ⇒ AND THE WIDTHS MOVED THE X: = so the pointer's rectangle
         // follows it (= and it is the X's own tap target that moved).
         updateTrackingAreas()

@@ -23,15 +23,6 @@ struct EditorTabStrip: View {
     /// confirmation alert in one place).
     let onClose: (UUID) -> Void
 
-    /// / Tab ids in display order (= tracked separately from `tabs`
-    /// parameter for … (= 2 rationale lines collapsed; = A112 docblock
-    /// collapse per §1.8) / across re-renders). Initialized from `tabs` on
-    /// each render.
-    @State private var displayOrder: [UUID] = []
-
-    /// Last seen `tabs` array (= detects when the caller added / removed
-    /// tabs externally so we can prune displayOrder).
-    @State private var lastSeenTabIds: [UUID] = []
     /// / live column width (= the editor column's current width; = updated
     /// by … (= 7 rationale lines collapsed; = A112 docblock collapse per
     /// §1.8) / behavior).
@@ -40,61 +31,6 @@ struct EditorTabStrip: View {
     /// Horizontal scroll offset of the strip, in points (= the left edge of
     /// the first visible segment).
     @State private var scrollPosition = ScrollPosition(idType: CGFloat.self, x: 0)
-
-    /// The tabs the strip DRAWS, in display order.
-    ///
-    /// The control's cells are this array's count (= one cell per tab), and
-    /// the scroll math below divides by the same count, = so the scroll
-    /// offset and the drawn cells cannot drift apart.
-    private var orderedTabs: [EditorTab] {
-        displayOrder.compactMap { tabId in
-            tabs.first(where: { $0.id == tabId })
-        }
-    }
-
-    /// The width one tab takes (= the region's share).
-    ///
-    /// The tab strip divides the column it was given: every tab takes one
-    /// equal share, and the share is NOT floored. The mechanism is the
-    /// browser's own: the region is divided into
-    /// as many equal shares as there are tabs, the strip never exceeds the
-    /// region, and a tab label has no minimum width (= a tab may end up
-    /// showing not one character, = and that is fine).
-    ///
-    /// The value belongs to `PaneTabStripWidth`, because the chat zone's
-    /// session bar asks the same question of the same control, = and
-    /// because the control itself asks that owner for the width it draws.
-    private var segmentWidth: CGFloat {
-        PaneTabStripWidth.segmentWidth(
-            columnWidth: columnWidth,
-            segmentCount: orderedTabs.count
-        )
-    }
-
-    /// Every tab's own width (= the collapse model's answer).
-    ///
-    /// ⇒ ⇒ ⇒ AND THE SELECTED TAB TAKES THE ROOM: = the selected tab takes
-    /// the room and the others fold, and the scroll
-    /// has to know where each tab really is (= so the scroll lands ON the
-    /// tab, = and not near it).
-    private var tabWidths: [CGFloat] {
-        guard let selectedTabId,
-              let index = orderedTabs.firstIndex(where: { $0.id == selectedTabId })
-        else {
-            return Array(repeating: segmentWidth, count: orderedTabs.count)
-        }
-        // ⇒ ⇒ ⇒ AND THE SCROLL WALKS THE SAME WIDTHS THE CONTROL DRAWS: the
-        // boss's formula (= the selected tab's natural width, = and the
-        // others sharing what is left by their titles' length), = and a
-        // scroll built on another set would land near the tab instead of on
-        // it. AND THE STRIP'S OWN ANSWER: =
-        return PaneTabStripClose.collapsedWidths(
-            columnWidth: columnWidth,
-            titles: orderedTabs.map { EditorTab.displayTitle($0) },
-            font: PaneTabStripClose.titleFont(),
-            selectedSegment: index
-        ) ?? Array(repeating: segmentWidth, count: orderedTabs.count)
-    }
 
     /// Stable value standing for "no tab is active". It never matches a tab
     /// id, and it does not change between reads.
@@ -111,20 +47,26 @@ struct EditorTabStrip: View {
         // RATIONALE: per product convention SwiftUI macOS 27 + the Safari … (= 20
         // rationale lines collapsed; = A112 docblock collapse per §1.8)
         // shift; = the caller's responsibility, not this view's.
-        stripContent
+        //
+        // ⇒ ⇒ ⇒ AND THE TITLES ARE COMPUTED ONCE PER BODY PASS: = the
+        // cells' labels, = the width model, = and the scroll all read this
+        // one list, = and the list is the CALLER'S order (= the strip keeps
+        // no second copy of it).
+        stripContent(titles: tabs.map { EditorTab.displayTitle($0) })
     }
 
     /// / The actual tab strip (= ScrollView of tabs + empty-state +
     /// button). … (= 5 rationale lines collapsed; = A112 docblock collapse
     /// per §1.8) / tabs would).
-    private var stripContent: some View {
+    ///
+    /// - Parameter titles: the tabs' titles (= the cells' own labels, = and
+    ///   the width model's own input), = computed once by the caller of
+    ///   this function.
+    private func stripContent(titles: [String]) -> some View {
         // RATIONALE: the strip body is a VStack (= tab-pill … (= 7
         // rationale lines collapsed; = A112 docblock collapse per §1.8)
         // strip's bottom 1 PT).
         VStack(spacing: 0) {
-            // Sync displayOrder with the caller's `tabs` parameter. … (=
-            // 208 rationale lines collapsed; = A112 docblock collapse per
-            // §1.8) VStack).
             let control = LabelSegmentedControl(
                 selection: Binding(
                     // A stable sentinel for "no tab is active" (= a tab was
@@ -135,17 +77,20 @@ struct EditorTabStrip: View {
                     get: { selectedTabId ?? Self.noSelectionSentinel },
                     set: { newId in onSelect(newId) }
                 ),
-                labels: orderedTabs.map(\.id),
-                displayStrings: orderedTabs.map { EditorTab.displayTitle($0) },
+                // ⇒ ⇒ ⇒ AND THE CELLS ARE THE CALLER'S ARRAY: = the
+                // caller's order IS the drawn order, = so the strip keeps
+                // no copy of it to keep in step.
+                labels: tabs.map(\.id),
+                displayStrings: titles,
                 iconStyle: .paneTab,
                 // ⇒ ⇒ ⇒ The Safari-style X: = the one that closes the tab
                 // it sits in. = The strip owns the mapping (= the segment
-                // index is an index into the DISPLAY ORDER, = and the
-                // display order is the strip's own), = so the caller still
+                // index is an index into the DRAWN CELLS, = and the drawn
+                // cells are the caller's array), = so the caller still
                 // closes a TAB ID and never a segment index.
                 onCloseSegment: { segmentIndex in
-                    guard segmentIndex >= 0, segmentIndex < displayOrder.count else { return }
-                    onClose(displayOrder[segmentIndex])
+                    guard tabs.indices.contains(segmentIndex) else { return }
+                    onClose(tabs[segmentIndex].id)
                 },
                 // ⇒ ⇒ ⇒ The right-click menu closes every editor tab, = so a writer
                 // never has to switch to a tab first to close it, = and
@@ -205,7 +150,7 @@ struct EditorTabStrip: View {
             // scrolled past the column's edge can still be selected but
             // never seen.
             .onChange(of: selectedTabId) { _, _ in
-                revealSelectedTab()
+                revealSelectedTab(titles: titles)
             }
         }
         // RATIONALE: the tab pills … (= 25 rationale lines collapsed; =
@@ -218,7 +163,7 @@ struct EditorTabStrip: View {
         } action: { newWidth in
             columnWidth = newWidth
         }
-        // RATIONALE: the strip background is `Color.clear` (= a … (= 10
+        // RATIONALE: the strip's background is `Color.clear` (= a … (= 10
         // rationale lines collapsed; = A112 docblock collapse per §1.8)
         // anchor, not the Liquid Glass material).
         .background(Color.clear)
@@ -244,45 +189,36 @@ struct EditorTabStrip: View {
         // it costs the band no height and the capsule's own line does not
         // move.
         .bandBottomHairline()
-        .onChange(of: tabs.map(\.id), initial: true) { _, incomingIds in
-            // Sync is a no-op if the id list already matches the … (= 12
-            // rationale lines collapsed; = A112 docblock collapse per §1.8)
-            // without the initial empty-array glitch).
-            if incomingIds != lastSeenTabIds {
-                var newOrder: [UUID] = []
-                for id in incomingIds {
-                    if let existing = displayOrder.first(where: { $0 == id }) {
-                        newOrder.append(existing)
-                    } else {
-                        newOrder.append(id)
-                    }
-                }
-                displayOrder = newOrder
-                lastSeenTabIds = incomingIds
-            }
-        }
     }
 
     /// Scroll the strip so the selected tab is inside the column.
     ///
-    /// The offset is derived from the same segment width the control is
-    /// configured with, so the scroll lands on the tab rather than near it.
-    /// Scrolling by the smallest amount that brings the tab into view keeps
-    /// the neighbouring tabs where the writer left them.
-    private func revealSelectedTab() {
-        // The index and the count come from the SAME array the cells are
-        // drawn from (= `orderedTabs`), = so the scroll's basis and the
-        // drawn cells cannot disagree when an id in the display order is
-        // not in the caller's tabs.
+    /// The offset is derived from the widths the control DRAWS, = so the
+    /// scroll lands ON the tab rather than near it. Scrolling by the
+    /// smallest amount that brings the tab into view keeps the neighbouring
+    /// tabs where the writer left them.
+    ///
+    /// - Parameter titles: the tabs' titles (= the width model's own
+    ///   input), = the same list the cells were drawn with.
+    private func revealSelectedTab(titles: [String]) {
+        // ⇒ ⇒ ⇒ AND THE INDEX AND THE COUNT COME FROM THE SAME ARRAY THE
+        // CELLS ARE DRAWN FROM: = the caller's, = so the scroll's basis
+        // and the drawn cells cannot disagree.
         guard let selectedTabId,
-              let index = orderedTabs.firstIndex(where: { $0.id == selectedTabId }),
-              segmentWidth > 0
+              let index = tabs.firstIndex(where: { $0.id == selectedTabId }),
+              columnWidth > 0
         else { return }
 
-        // ⇒ ⇒ ⇒ AND THE SCROLL WALKS THE REAL WIDTHS: = the tabs are NOT
-        // equal any more (= the selected one takes the room), = so an equal
-        // share would scroll to the WRONG place.
-        let widths = tabWidths
+        // ⇒ ⇒ ⇒ AND THE SCROLL WALKS THE DRAWN WIDTHS: = the owner names
+        // the widths a strip draws, = so the control's cells and this
+        // scroll's arithmetic are the same numbers.
+        let widths = PaneTabStripClose.drawnWidths(
+            columnWidth: columnWidth,
+            segmentCount: tabs.count,
+            titles: titles,
+            font: PaneTabStripClose.titleFont(),
+            selectedSegment: index
+        ).widths
         guard index < widths.count else { return }
         let tabLeft = widths[0 ..< index].reduce(0, +)
         let tabRight = tabLeft + widths[index]

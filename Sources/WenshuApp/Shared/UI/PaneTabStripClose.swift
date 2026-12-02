@@ -45,8 +45,8 @@ enum PaneTabStripClose {
 
     /// The size the X is drawn at (= POINTS).
     ///
-    /// ⇒ ⇒ ⇒ AND IT IS ONE POINT LARGER THAN THE TITLE: = the boss's own
-    /// ruling (= one point larger than the title), and the reason is
+    /// ⇒ ⇒ ⇒ AND IT IS ONE POINT LARGER THAN THE TITLE: = the size the
+    /// product chose (= one point larger than the title), and the reason is
     /// MEASURED: = Apple's own filled badge carries its X as a HOLE (=
     /// MEASURED: = 46.7% of its pixels are transparent at 13 PT), = and at
     /// that size the hole is too small to read (= the badge reads as a
@@ -119,16 +119,17 @@ enum PaneTabStripClose {
         selected ? share - room : share
     }
 
-    /// The font the strip's titles are measured with (= the ONE font, so
-    /// the width the scroll walks is the width the control draws).
+    /// The font the strip's titles are measured AND drawn with (= the ONE
+    /// font, so the width measured for a title is the width its cell
+    /// draws it at).
     ///
-    /// ⇒ ⇒ ⇒ AND IT IS THE CONTROL'S OWN LABEL FONT: = the strip takes
-    /// the AppKit preferred body font, the same scale the segmented
-    /// controls resolve to at the default text size (= 13 PT measured),
-    /// = and it follows the user's text size from there. Measurement and
-    /// drawing keep the ONE font because both call this function.
+    /// ⇒ ⇒ ⇒ AND IT IS THE CONTROL'S OWN LABEL FONT: = the segmented
+    /// control resolves its own label font to the system font at the
+    /// system size (= MEASURED: = the control's own font IS that font
+    /// object, = at every control size), = and the control is handed this
+    /// font, = so the measurement and the drawing are one font.
     static func titleFont() -> NSFont {
-        NSFont.preferredFont(forTextStyle: .body)
+        NSFont.systemFont(ofSize: NSFont.systemFontSize)
     }
 
     /// The narrowest a collapsed tab may be (= POINTS).
@@ -159,10 +160,10 @@ enum PaneTabStripClose {
     }
 
     /// ⇒ ⇒ ⇒ AND THE SELECTED TAB'S OWN WIDTH IS ITS NATURAL WIDTH: = the
-    /// boss's formula (= the total width minus the selected tab's natural
-    /// width (= its own title's length plus the X's room) is what the
-    /// others share), and the natural width is the title's own width plus
-    /// the X's room plus the cell's own inset.
+    /// total width minus the selected tab's natural width (= its own
+    /// title's length plus the X's room) is what the others share, and
+    /// the natural width is the title's own width plus the X's room plus
+    /// the cell's own inset.
     static func naturalWidth(
         of title: String,
         font: NSFont,
@@ -173,10 +174,85 @@ enum PaneTabStripClose {
         return titleWidth + xRoom + PaneTabStripWidth.segmentLabelInset
     }
 
+    /// The widths the strip's cells are DRAWN with.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE TWO CASES ARE NAMED HERE: = the equal share when
+    /// the selected title fits in it (= and the control sets NO cell
+    /// width, = so AppKit's own `.fillEqually` divides its frame), = and
+    /// the collapse model's widths when it does not (= and the control
+    /// sets those on its cells).
+    enum DrawnWidths: Equatable {
+        /// Every cell takes an equal share of the column.
+        case equalShares([CGFloat])
+
+        /// The cells take these widths (= the selected one its natural
+        /// width, = and the others their share of what is left).
+        case collapsed([CGFloat])
+
+        /// The width of every cell (= in the drawn order).
+        var widths: [CGFloat] {
+            switch self {
+            case let .equalShares(widths): return widths
+            case let .collapsed(widths): return widths
+            }
+        }
+    }
+
+    /// The widths the strip's cells are drawn with (= the ONE answer, =
+    /// so the control that draws them and the scroll that walks them
+    /// cannot disagree).
+    ///
+    /// ⇒ ⇒ ⇒ AND THE SELECTED TITLE DECIDES WHICH CASE: = it is the one
+    /// that carries the X, = so it is the one that needs the room, = and
+    /// the equal share is kept as long as that title fits in it.
+    ///
+    /// - Parameters:
+    ///   - columnWidth: the width the column was given (= the width the
+    ///     cells divide).
+    ///   - segmentCount: the number of cells (= the number of titles).
+    ///   - titles: the titles the cells carry (= the whole titles).
+    ///   - font: the font the cells draw their titles with (= the font
+    ///     the titles are measured with).
+    ///   - selectedSegment: the selected cell's index (= -1 = none).
+    static func drawnWidths(
+        columnWidth: CGFloat,
+        segmentCount: Int,
+        titles: [String],
+        font: NSFont,
+        selectedSegment: Int
+    ) -> DrawnWidths {
+        guard segmentCount > 0, columnWidth > 0 else { return .equalShares([]) }
+        let equal = PaneTabStripWidth.segmentWidth(
+            columnWidth: columnWidth,
+            segmentCount: segmentCount
+        )
+        let selectedTitle = titles.indices.contains(selectedSegment)
+            ? titles[selectedSegment]
+            : ""
+        if selectedTitleFits(title: selectedTitle, share: equal, font: font) {
+            return .equalShares(Array(repeating: equal, count: segmentCount))
+        }
+        guard let collapsed = collapsedWidths(
+            columnWidth: columnWidth,
+            titles: titles,
+            font: font,
+            selectedSegment: selectedSegment
+        ) else {
+            return .equalShares(Array(repeating: equal, count: segmentCount))
+        }
+        // ⇒ ⇒ ⇒ AND THE CELL COUNT IS THE WIDTHS' COUNT: = a cell the
+        // collapse model did not reach takes the equal share, = and a
+        // cell beyond the count is not drawn at all.
+        var widths = collapsed
+        if widths.count < segmentCount {
+            widths.append(contentsOf: Array(repeating: equal, count: segmentCount - widths.count))
+        }
+        return .collapsed(Array(widths.prefix(segmentCount)))
+    }
+
     /// ⇒ ⇒ ⇒ AND THE OTHERS SHARE WHAT IS LEFT, = AND THEY SHARE IT BY
-    /// THEIR OWN TITLES' LENGTH (= the boss's gradient: = a long title
-    /// keeps more room than a short one, = and no tab is crushed to a fixed
-    /// width).
+    /// THEIR OWN TITLES' LENGTH (= a long title keeps more room than a
+    /// short one, = and no tab is crushed to a fixed width).
     ///
     /// ⇒ ⇒ ⇒ AND THE ANSWER IS NIL WHEN THE STRIP MUST NOT COLLAPSE: =
     ///
@@ -296,9 +372,9 @@ enum PaneTabStripClose {
 
     /// The frame the X's HOVER paints behind the mark (= POINTS).
     ///
-    /// ⇒ ⇒ ⇒ AND IT IS ONE RING BIGGER THAN THE MARK: = the boss's own
-    /// ruling, = and the ring is the wash's OWN ring around the mark (= and
-    /// not a bigger mark, = and the mark keeps the size the boss chose).
+    /// ⇒ ⇒ ⇒ AND IT IS ONE RING BIGGER THAN THE MARK: = the size the
+    /// product chose, = and the ring is the wash's OWN ring around the mark
+    /// (= and not a bigger mark, = and the mark keeps the size it had).
     ///
     /// ⇒ ⇒ ⇒ AND THE WASH IS THE TAP TARGET: = Apple's 28 x 28 PT macOS hit-area minimum
     /// (= and the very rectangle the pointer's business covers), = and the

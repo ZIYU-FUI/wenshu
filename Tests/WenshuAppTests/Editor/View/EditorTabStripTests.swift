@@ -283,4 +283,142 @@ struct EditorTabStripTests {
             "Expected removed tab to disappear from the slice"
         )
     }
+
+    // MARK: - The drawn widths (= one owner)
+
+    /// The widths the strip's cells are drawn with come from ONE owner,
+    /// and the control and the scroll ask that same owner.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE OWNER'S ANSWER IS THE ONE THE CONTROL DRAWS: = the
+    /// control sets those widths on its cells, = and the scroll walks
+    /// them, = so the cells that are drawn and the offset that scrolls
+    /// to one cannot disagree.
+    @Test("theDrawnWidths_comeFromOneOwner")
+    func theDrawnWidthsComeFromOneOwner() {
+        let titles = ["十二", "三十四", "五六"]
+        let columnWidth: CGFloat = 240
+        let selectedSegment = 1
+
+        let drawn = PaneTabStripClose.drawnWidths(
+            columnWidth: columnWidth,
+            segmentCount: titles.count,
+            titles: titles,
+            font: PaneTabStripClose.titleFont(),
+            selectedSegment: selectedSegment
+        )
+
+        // The equal share when the selected title fits in it (= and the
+        // control sets NO cell width, = so AppKit's own `.fillEqually`
+        // divides its frame).
+        let equalShare = columnWidth / CGFloat(titles.count)
+        #expect(
+            drawn == .equalShares(Array(repeating: equalShare, count: titles.count)),
+            """
+            The selected title fits in its \(equalShare) PT share, = so the \
+            cells take the equal share. = The owner's answer was \
+            \(drawn.widths).
+            """
+        )
+
+        // ⇒ ⇒ ⇒ AND THE OWNER'S ANSWER IS WHAT THE CONTROL SETS: = the
+        // control asks the owner, = so its own cells carry those widths.
+        //
+        // ⇒ ⇒ ⇒ AND IN THE EQUAL SHARE THE CONTROL SETS NO WIDTH: = its
+        // own `.fillEqually` divides the frame, = so the cell's own
+        // reported width is zero (= the division happens at layout), = and
+        // the OWNER's answer is what the drawn cells add up to.
+        let control = PaneTabStripCloseControl(frame: .zero)
+        control.segmentCount = titles.count
+        control.segmentDistribution = .fillEqually
+        control.setDisplayStrings(
+            titles,
+            share: equalShare,
+            font: PaneTabStripClose.titleFont(),
+            closeGlyph: nil
+        )
+        control.applyCollapse(columnWidth: columnWidth, selectedSegment: selectedSegment)
+        let drawnWidth = drawn.widths.reduce(0, +)
+        #expect(
+            abs(drawnWidth - columnWidth) < 0.5,
+            """
+            The owner's widths add up to \(drawnWidth) PT, = and the \
+            column is \(columnWidth) PT. = The cells divide the column \
+            exactly, = so the scroll walks a track that ends where the \
+            drawing ends.
+            """
+        )
+    }
+
+    /// The collapse model's widths are the owner's answer when the
+    /// selected title does not fit in its share.
+    @Test("theCollapseModel_isTheOwnersAnswer")
+    func theCollapseModelIsTheOwnersAnswer() {
+        let titles = ["十二三四五六七八九十", "二", "三"]
+        let columnWidth: CGFloat = 240
+        let selectedSegment = 0
+
+        let drawn = PaneTabStripClose.drawnWidths(
+            columnWidth: columnWidth,
+            segmentCount: titles.count,
+            titles: titles,
+            font: PaneTabStripClose.titleFont(),
+            selectedSegment: selectedSegment
+        )
+
+        #expect(
+            drawn == .collapsed(drawn.widths),
+            """
+            The selected title does not fit in its share, = so the owner \
+            answers with the collapse model. = The owner's answer was \
+            \(drawn.widths).
+            """
+        )
+        // ⇒ ⇒ ⇒ AND THE SELECTED CELL TAKES ITS OWN NATURAL WIDTH: = and
+        // the others share what is left.
+        let collapsed = PaneTabStripClose.collapsedWidths(
+            columnWidth: columnWidth,
+            titles: titles,
+            font: PaneTabStripClose.titleFont(),
+            selectedSegment: selectedSegment
+        )
+        #expect(
+            collapsed != nil,
+            "The collapse model must answer for a selected title that does not fit"
+        )
+        #expect(
+            abs(drawn.widths[selectedSegment] - (collapsed?[selectedSegment] ?? 0)) < 0.001,
+            """
+            The owner answered \(drawn.widths[selectedSegment]) PT for the \
+            selected cell, = and the collapse model answered \
+            \(collapsed?[selectedSegment] ?? 0) PT. = They are one answer.
+            """
+        )
+
+        // ⇒ ⇒ ⇒ AND THE CONTROL'S OWN CELLS CARRY THE OWNER'S NUMBERS: =
+        // the collapse case sets the widths on the cells (= so the cells
+        // can be read back), = and what they read back is the owner's
+        // answer. = This is the binding the scroll depends on: = the
+        // scroll walks these numbers, = and these numbers are the cells.
+        let control = PaneTabStripCloseControl(frame: .zero)
+        control.segmentCount = titles.count
+        control.segmentDistribution = .fillEqually
+        control.setDisplayStrings(
+            titles,
+            share: columnWidth / CGFloat(titles.count),
+            font: PaneTabStripClose.titleFont(),
+            closeGlyph: nil
+        )
+        control.applyCollapse(columnWidth: columnWidth, selectedSegment: selectedSegment)
+        for segment in 0 ..< titles.count {
+            #expect(
+                abs(control.width(forSegment: segment) - drawn.widths[segment]) < 0.5,
+                """
+                Cell \(segment) of the control is \
+                \(control.width(forSegment: segment)) PT wide, = and the \
+                owner says \(drawn.widths[segment]) PT. = The control draws \
+                the owner's widths, = and the scroll walks them.
+                """
+            )
+        }
+    }
 }

@@ -22,12 +22,6 @@
 // Keynote / Numbers inspector tab visual uses `.role = .tabs` + the
 // canonical `segmentStyle = .roundRect`, which SwiftUI does not expose.
 //
-// Renamed from `InspectorPageSegmentedControl` to `LabelSegmentedControl`
-// (= generic over any selection type; the toolbar uses a Label-typed
-// picker; = the editor tab strip uses a String-typed picker; = both
-// delegate to the same underlying macOS 27 native NSSegmentedControl
-// wrapper).
-//
 // Implementation: a SwiftUI `NSViewRepresentable` that hosts a native
 // `NSSegmentedControl` and configures it with the macOS 27 Liquid Glass
 // appearance: - `segmentStyle = .roundRect` (= the canonical segmented
@@ -57,18 +51,11 @@
 // `trackingMode = .selectOne` (= one segment selected at a time; = standard
 // tab strip behavior).
 //
-// Per-segment content: NSSegmentedControl's per-segment APIs in macOS 27
-// are: - `setImage(_:forSegment:)` (NSImage) = the segment icon -
-// `setLabel(_:forSegment:)` (NSString) = the segment text There is NO
-// `setView` API on NSSegmentedControl (= the closest equivalent is the
-// macOS 10.13+ `setToolTip(_:forSegment:)` which we use for accessibility /
-// hover hint).
-//
 // Why macOS-only: `API_AVAILABLE(macos(27.0))` on Role (= only macOS 27
 // supports the new role enum; = older OS would fall back to `.automatic`
 // which the AppKit SDK gates behind API_AVAILABLE; = wrap with `if
 // #available(macOS 27.0, *)` so older macOS (= the wenshu minimum target is
-// 27.0 per AGENTS.md, so this guard is defensive; = SwiftUI
+// 27.0 per AGENTS.md, = so this guard is defensive; = SwiftUI
 // `Picker(.segmented)` remains the fallback for any future macOS < 27
 // target).
 
@@ -238,6 +225,13 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
         } else {
             control = NSSegmentedControl(frame: .zero)
         }
+        // ⇒ ⇒ ⇒ AND THE FONT IS THE OWNER'S: = the control draws its
+        // labels with this font, = and the widths below are measured with
+        // it, = so the width measured for a title is the width its cell
+        // draws it at. = It is set HERE (= where the control is born), =
+        // so a SwiftUI update does not write a font the control already
+        // has.
+        control.font = PaneTabStripClose.titleFont()
         configure(control, coordinator: context.coordinator)
         return control
     }
@@ -319,12 +313,13 @@ struct LabelSegmentedControl<Selection: Hashable>: NSViewRepresentable {
         )
         // The font the control draws its label with.
         //
-        // The font is the AppKit preferred body scale via
-        // PaneTabStripClose.titleFont() (= 13 PT at the default text size,
-        // following the user's text size from there; control size changes
-        // the cell height and drawn capsule, not the label's type). ONE
-        // font for measuring and drawing = what AppKit draws is measured.
-        let labelFont = control.font ?? PaneTabStripClose.titleFont()
+        // ⇒ ⇒ ⇒ AND IT IS THE ONE FONT: = the shared owner names it (= the
+        // system font at the system size, = the font a segmented control
+        // resolves for its own labels), = and the control was handed it when
+        // it was born, = so the width measured for a title is the width its
+        // cell draws it at. = The control size changes the cell height and
+        // drawn capsule, = not the label's type.
+        let labelFont = PaneTabStripClose.titleFont()
         // The titles every segment carries (= the whole titles, = and the
         // ladder decides what is drawn).
         //
