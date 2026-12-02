@@ -532,6 +532,10 @@ final class WenshuAppDelegate: NSObject, NSApplicationDelegate {
         // torn down here so the port does not outlive the process (= the phone's next
         // request gets a refused connection instead of a service nobody answers).
         CompanionService.shared.stop()
+        // The editor's scroll memory (= the file carries the last position the reader
+        // reached; = = and the write is coalesced, = = so the app's own shutdown path
+        // flushes it).
+        EditorScrollMemory.flush()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
