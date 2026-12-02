@@ -12,7 +12,8 @@
 // (= sidebarSelection + previewSortOrder + editMode +
 // chatVisible). Sheet-request triggers
 // (= newBook / newShelf / choice) moved to SheetRequestState.
-// Editor counters (= wordCount / etc) moved to EditorCounters.
+// The editor's own counters live with the editor (= = the count the
+// status bar renders is the editor's own state).
 //
 // Per-window ownership: each WindowGroup instance creates its own
 // AppState via `@State private var appState = AppState()`.
@@ -468,12 +469,6 @@ final class EditorTab: Identifiable {
     // worked for one tab but doesn't survive a tab switch; = the
     // 3-second timer must follow the active tab).
     var autoSaveTask: Task<Void, Never>?
-
-    // T-03: cached caret rect (= the engine posts this via
-    // `onCaretRectChange`; = the tab caches it; = the status bar
-    // reads it via `EditorView.cursorRect`). nil = no caret yet
-    // (= the user hasn't focused the editor).
-    var cursorRect: CGRect?
 
     // (per-tab): file-system watcher (= DispatchSource).
     // Survives only while the tab is mounted (= cancelled on tab

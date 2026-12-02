@@ -20,8 +20,11 @@ struct EditorView: View {
     /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / render the short placeholder name).
     @Environment(AppState.self) private var appState
-    /// EditorCounters (= the editor-zone live counter).
-    @Environment(EditorCounters.self) private var editorCounters
+    /// The editor zone's live character count (= the one owner of the
+    /// number the status bar shows; = the editor's own counter
+    /// produces it, = so the status bar renders it instead of scanning
+    /// the document on every body pass).
+    @State private var wordCount: Int = 0
     /// WenshuEditorServicesFactory.make needs referenceLibraryRoot + active book
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// the WindowGroup root in App.swift + LibraryRootView, per fix pattern).
@@ -114,12 +117,8 @@ struct EditorView: View {
                 appState.openTabs[idx].mode = .edit
             }
         }
-        // Initialize word count from active tab (= 0 when no tab).
-        if let tab = activeTab {
-            editorCounters.wordCount = WordCounter.charactersNoSpaces(tab.originalBody)
-        } else {
-            editorCounters.wordCount = 0
-        }
+        // The count starts at the active document's own measure.
+        recountActiveDocument()
         // start the file-system watcher for the current documentPath (nil =
         // … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // state-write paths in lockstep at the call site (= easy to audit).
@@ -139,6 +138,13 @@ struct EditorView: View {
         if let tab = activeTab {
             EditorFileWatcher.stop(tab: tab)
         }
+    }
+
+    /// Recount the active document (= the count's one write; = it runs
+    /// on a tab switch and on the editor's first appearance, = while a
+    /// keystroke's measure arrives through `EditorEditContent`).
+    private func recountActiveDocument() {
+        wordCount = WordCounter.charactersNoSpaces(draft)
     }
 
     var body: some View {
@@ -206,78 +212,77 @@ struct EditorView: View {
                     // give the middle column a sheet of paper like Pages, with
                     // … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                     // with what Pages would show.
-                    EditorPaperCanvas {
-                        Group {
-                            // chapter-dialog 2026-09-28 T3: small inline banner
-                            // … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                            // editor reloads with the LLM's changes).
-                            if appState.focusedChapterPath != nil
-                                && appState.focusedChapterPath == currentTabDocumentPath
-                                && !workspaceUI.chatVisible
-                            {
-                                ChapterFocusLockBadge()
-                            }
-                            if mode == .preview {
-                                //  — 'editor, yes,
-                                // … (= 13 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                // action).
-                                // The reading view shows the cards of the
-                                // documents this one points at (= the index's
-                                // link list became a board; = boss 2026-10-26),
-                                // so the engine renders the body without those
-                                // link lines.
-                                VStack(spacing: 0) {
-                                    WenshuMarkdownEditor(
-                                        text: Binding(
-                                            get: { self.previewBody },
-                                            // The reading view never writes
-                                            // (= the draft belongs to the edit
-                                            // view).
-                                            set: { _ in }
-                                        ),
-                                        surface: editorSurface
-                                    )
-                                    .id(editorIdentity)
-                                    LinkedDocumentBoardSection(
-                                        documentBody: self.draft,
-                                        onOpen: { document in
-                                            self.handlePreviewWikiLink(displayName: document.title)
-                                        }
-                                    )
-                                }
-                            } else {
-                                // edit mode uses Apple SwiftUI TextEditor (= the
-                                // … (= 8 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                // contract).
-                                EditorEditContent(
-                                    draft: Binding(
-                                        get: { self.draft },
-                                        set: { self.draft = $0 }
+                    Group {
+                        // chapter-dialog 2026-09-28 T3: small inline banner
+                        // … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                        // editor reloads with the LLM's changes).
+                        if appState.focusedChapterPath != nil
+                            && appState.focusedChapterPath == currentTabDocumentPath
+                            && !workspaceUI.chatVisible
+                        {
+                            ChapterFocusLockBadge()
+                        }
+                        if mode == .preview {
+                            //  — 'editor, yes,
+                            // … (= 13 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                            // action).
+                            // The reading view shows the cards of the
+                            // documents this one points at (= the index's
+                            // link list became a board; = boss 2026-10-26),
+                            // so the engine renders the body without those
+                            // link lines.
+                            VStack(spacing: 0) {
+                                WenshuMarkdownEditor(
+                                    text: Binding(
+                                        get: { self.previewBody },
+                                        // The reading view never writes
+                                        // (= the draft belongs to the edit
+                                        // view).
+                                        set: { _ in }
                                     ),
-                                    originalBody: originalBody,
-                                    // route live word count into shared
-                                    // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                    // keystroke; = Foundation-only = microseconds.
-                                    onWordCountChange: { count in
-                                        editorCounters.wordCount = count
-                                    },
-                                    // route dirty-state transitions dirty-state
-                                    // … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                    // `EditorPersistence.handleDirtyTransition(...)`.
-                                    onDirtyChange: { newDirty in
-                                        if let tab = activeTab {
-                                            EditorPersistence.handleDirtyTransition(newDirty, tab: tab, bookStore: bookStore)
-                                        }
-                                    },
-                                    // the editor surface (= the engine configuration, the
-                                    // … (= 8 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                    // BookStore yet on early zone activation).
-                                    surface: editableEditorSurface
+                                    surface: editorSurface
                                 )
                                 .id(editorIdentity)
+                                LinkedDocumentBoardSection(
+                                    documentBody: self.draft,
+                                    onOpen: { document in
+                                        self.handlePreviewWikiLink(displayName: document.title)
+                                    }
+                                )
                             }
+                        } else {
+                            // edit mode uses Apple SwiftUI TextEditor (= the
+                            // … (= 8 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                            // contract).
+                            EditorEditContent(
+                                draft: Binding(
+                                    get: { self.draft },
+                                    set: { self.draft = $0 }
+                                ),
+                                originalBody: originalBody,
+                                // route live word count into shared
+                                // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                                // keystroke; = Foundation-only = microseconds.
+                                onWordCountChange: { count in
+                                    wordCount = count
+                                },
+                                // route dirty-state transitions dirty-state
+                                // … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                                // `EditorPersistence.handleDirtyTransition(...)`.
+                                onDirtyChange: { newDirty in
+                                    if let tab = activeTab {
+                                        EditorPersistence.handleDirtyTransition(newDirty, tab: tab, bookStore: bookStore)
+                                    }
+                                },
+                                // the editor surface (= the engine configuration, the
+                                // … (= 8 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
+                                // BookStore yet on early zone activation).
+                                surface: editableEditorSurface
+                            )
+                            .id(editorIdentity)
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             // RATIONALE: the `EditorStatusBarView` sits at the bottom of the
@@ -285,9 +290,9 @@ struct EditorView: View {
             // needed).
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 EditorStatusBarView(
-                    textProvider: { self.draft },
-                    isDirtyProvider: { self.isDirty },
-                    isAutosavingProvider: { self.isAutosaving }
+                    wordCount: wordCount,
+                    isDirty: isDirty,
+                    isAutosaving: isAutosaving
                 )
             }
             // drop the outer VStack's `.frame(maxWidth: .infinity, maxHeight:
@@ -302,6 +307,9 @@ struct EditorView: View {
         // … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // reactive state at view mount).
         .onAppear { onEditorAppear() }
+        // The count belongs to the tab on screen (= a tab switch counts
+        // the document it lands on).
+        .onChange(of: appState.activeTabId) { _, _ in recountActiveDocument() }
         // 'chattop bar 3 tab, editortop bar ': REVERTED (= (see OOB.md
         // … (= 9 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // cancel lifecycle).
@@ -368,13 +376,6 @@ struct EditorView: View {
         return tab.draft != tab.originalBody
     }
 
-    /// / T-03: cursor rect accessor (= returns the active tab's live caret rect =
-    /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / hasn't focused the editor).
-    private var cursorRect: CGRect? {
-        activeTab?.cursorRect
-    }
-
     /// The editor surface for preview mode.
     ///
     /// Built once: the engine configuration, the document id, the
@@ -397,8 +398,12 @@ struct EditorView: View {
             onLinkClick: { linkId in
                 handleEditorWikiLink(linkId: linkId)
             },
-            placeholder: editorEmptyDocumentPlaceholder,
-            onCaretRectChange: nil,
+            // The ghost text is the engine's first-line slot, = and
+            // the engine hides it the moment the document holds a
+            // character (= so the host only builds it while the
+            // document is empty; = and a document that empties again
+            // gets it back, = because the body re-runs with it).
+            placeholder: draft.isEmpty ? editorEmptyDocumentPlaceholder : nil,
             isEditable: false
         )
     }
@@ -426,15 +431,9 @@ struct EditorView: View {
         bookStore.selectedBookId?.uuidString ?? "wenshu-editor-no-book"
     }
 
-    /// The editor surface for edit mode (= the same surface, editable,
-    /// and reporting the caret rect).
+    /// The editor surface for edit mode (= the same surface, editable).
     private var editableEditorSurface: EditorSurface {
         var surface = editorSurface
-        surface.onCaretRectChange = { rect in
-            if let idx = self.activeTabIndex {
-                self.appState.openTabs[idx].cursorRect = rect
-            }
-        }
         surface.isEditable = !(appState.focusedChapterPath != nil
             && !workspaceUI.chatVisible
             && appState.focusedChapterPath == currentTabDocumentPath) && !EditorReadOnlyGuard.isReadOnly(activeTab)
@@ -495,7 +494,7 @@ struct EditorView: View {
         // Mark the document clean (= cancels any pending auto-save Task).
         EditorPersistence.handleDirtyTransition(false, tab: tab, bookStore: bookStore)
         // Update chrome bottom-bar left (= word count of new content).
-        editorCounters.wordCount = WordCounter.charactersNoSpaces(result.newContent)
+        wordCount = WordCounter.charactersNoSpaces(result.newContent)
     }
 
     /// editor-mvvm T2b: `writeDraftToDisk()` migrated to

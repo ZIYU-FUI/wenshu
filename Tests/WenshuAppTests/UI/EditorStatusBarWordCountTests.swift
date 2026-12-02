@@ -1,48 +1,27 @@
 //
 //  EditorStatusBarWordCountTests.swift · Wenshu
 //
-//  Behaviour tests for the status bar's word-count measure.
+//  The status bar renders the count it is given.
 //
-//  WHAT THE FIX IS: the status bar counted WHITESPACE-DELIMITED TOKENS
-//  (= `split(whereSeparator:)`), = and for a Chinese document that
-//  number is its SENTENCE count (= Chinese does not separate its words
-//  with spaces), = and the bar labelled it with the unit "字" (= = =
-//  characters). = ⇒ So the reader saw one number under the unit "字",
-//  = = and it was the wrong measure.
-//
-//  ⇒ ⇒ AND THE NUMBERS ON THE USER'S OWN LIBRARY: = = MEASURED over
-//  the 32 markdown documents (= read-only, = the user's own data): = =
-//  EVERY document's token count differs from its character count (= =
-//  32 of 32), = = and the largest document read 570 tokens against
-//  4,027 characters (= = the file `references/939E75BC-….md`, = = 4,666
-//  characters long). = ⇒ ⇒ ⇒ ⇒ AND THE EDITOR'S OWN COUNTER WAS NEVER
-//  DISPLAYED (= = `editorCounters.wordCount` is WRITTEN in four places
-//  and READ NOWHERE in `Sources/`), = = so the user saw ONE number, =
-//  = = not two. = ⇒ ⇒ ⇒ ⇒ ⇒ AND THAT IS THE DEFECT THIS FIXES: = = =
-//  one number, = = the wrong measure, = = under the unit "字".
-//
-//  ⇒ ⇒ ⇒ ⇒ ⇒ AND THE CARD'S CLAIM, = = STATED HERE SO THE REVIEWER CAN
-//  CHECK IT: = = = the status bar now counts `WordCounter.charactersNoSpaces`
-//  (= = the measure the editor's counter reads), = = so the number under
-//  the unit "字" is the CHARACTER count. = = = ⇒ The number the reader
-//  sees changes (= = 570 becomes 4,027 on that document), = = and that
-//  is the point of the card.
+//  ⇒ THE COUNT HAS ONE OWNER: = = the editor's own counter produces
+//  the number (= `WordCounter.charactersNoSpaces`), = = and the bar
+//  renders the number it is handed. = = ⇒ ⇒ AND THE BAR MEASURES
+//  NOTHING: = = the bar holds no document, = = so the number it shows
+//  and the number the counter produced cannot drift apart, = = and no
+//  document is scanned on a body pass.
 //
 //  Coverage (= 4 tests):
-//    1.  the status bar's measure is the editor counter's measure
-//    2.  the status bar's measure is not the token count
-//    3.  the status bar's RENDERED label carries that measure
-//    4.  the status bar's RENDERED pixels carry that measure
+//    1.  the bar renders the count the editor's counter produced
+//    2.  the bar renders a count no scan of any document could produce
+//    3.  the bar's own source holds no measure
+//    4.  the bar's RENDERED pixels carry the count it is given
 //
-//  ⇒ ⇒ ⇒ ⇒ ⇒ AND WHY #3 AND #4 BOTH EXIST: = = a static that MIRRORS
-//  the view's label (= = `wordCountLabelForTest(in:)`) is a DOOR: = = =
-//  the view can render the old token shape while the static holds the
-//  new measure, = = and then every value-shaped case stays GREEN. = = =
-//  ⇒ So #3 reads the view's OWN property (= = the statement the body
-//  renders), = = and #4 reads the PIXELS (= = what the reader actually
-//  sees). = = = ⇒ A revert of the view's label to tokens turns BOTH
-//  red.
-//
+//  ⇒ ⇒ ⇒ ⇒ ⇒ AND WHY #3 AND #4 BOTH EXIST: = = the label property and
+//  the pixels are two different observables, = = and a body that
+//  renders something other than the label (= = a literal, = = or a
+//  second measure) is green on the label case and red here. = = ⇒ And
+//  the pair is not vacuous: = the first says "the count does not reach
+//  the pixels", = = and the second says "the count does reach them".
 
 import AppKit
 import Foundation
@@ -50,153 +29,143 @@ import SwiftUI
 import Testing
 @testable import WenshuApp
 
-@Suite("the status bar's word count measure")
+@Suite("the status bar renders the count it is given")
 struct EditorStatusBarWordCountTests {
-    /// ⇒ ONE MEASURE, ONE NUMBER: = the status bar and the editor's
-    /// counter read the same text, = so they must show the same number.
-    @Test("the status bar's measure is the editor counter's measure")
-    func theStatusBarCountsTheSameMeasure() {
+
+    /// ⇒ ONE OWNER, ONE NUMBER: = = the bar's label must carry the
+    /// count the editor's counter produced.
+    @Test("the bar renders the count the editor's counter produced")
+    func theBarRendersTheCountTheCounterProduced() {
         let document = "林黛玉进贾府，= the quick brown fox.\n第二段。\n"
-        let editorCounter = WordCounter.charactersNoSpaces(document)
-        let statusBar = EditorStatusBarView.characterCount(in: document)
-        #expect(statusBar == editorCounter)
-    }
-
-    /// ⇒ AND THE TOKEN COUNT IS NOT THE MEASURE: = for a Chinese
-    /// document the whitespace-delimited token count reads as the
-    /// SENTENCE count, = so it must differ from the character count.
-    @Test("the status bar's measure is not the token count")
-    func theStatusBarIsNotTheTokenCount() {
-        let document = "林黛玉进贾府。\n第二段在这里。\n"
-        let tokenCount = document.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
-        let characterCount = WordCounter.charactersNoSpaces(document)
-        #expect(tokenCount != characterCount)
-        #expect(EditorStatusBarView.characterCount(in: document) == characterCount)
-    }
-
-    /// ⇒ ⇒ ⇒ **⇒ AND THE VIEW'S OWN LABEL** (= = the statement its body
-    /// renders, = = `Text(wordCountLabel)`): = = the label must carry the
-    /// character measure, = = and must NOT be the token shape.
-    ///
-    /// ⇒ ⇒ ⇒ **⇒ WHY THE VIEW'S OWN PROPERTY AND NOT A STATIC**: = = a
-    /// static that mirrors the label is a DOOR, = = = the view can revert
-    /// to the token shape while the static keeps the new measure, = = =
-    /// and every value-shaped case stays GREEN. = = ⇒ This case reads
-    /// the statement the body renders, = = so a revert of THAT
-    /// statement is red here.
-    ///
-    /// ⇒ ⇒ ⇒ **⇒ ⇒ AND WHY IT IS MAIN-ACTOR ISOLATED**: = = = the
-    /// label is a VIEW's property, = = and SwiftUI reads a view on the
-    /// main actor (= = the view's `body` is main-actor isolated), = =
-    /// so the label is read there too. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ And the
-    /// isolation is not decoration: = = = MEASURED, = = a label whose
-    /// measure reads the text with a non-isolated string call TRAPS
-    /// (= = Swift's actor-executor check, = = signal 5) when the label
-    /// is read off the main actor. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So
-    /// this case reads the label the way the app reads it.
-    @MainActor
-    @Test("the status bar's RENDERED label carries that measure")
-    func theStatusBarLabelCarriesThatMeasure() {
-        let line = "林黛玉进贾府。\n"
-        let document = String(repeating: line, count: 40)
-        let measure = WordCounter.charactersNoSpaces(document)
-
-        // ⇒ The line carries seven characters and a newline (= eight
-        // characters), = = so forty lines are 280 characters and 40
-        // tokens (= = one run per line).
-        #expect(line.count == 8, "the line carries seven characters and a newline")
-        #expect(measure == 280)
-
-        let view = EditorStatusBarView(
-            textProvider: { document },
-            isDirtyProvider: { false },
-            isAutosavingProvider: { false }
-        )
-        // ⇒ THE VIEW'S OWN PROPERTY (= = the statement its body renders).
+        let count = WordCounter.charactersNoSpaces(document)
+        let bar = Self.bar(wordCount: count)
         #expect(
-            view.wordCountLabel == "\(measure.formatted(.number)) 字",
-            "the status bar's rendered label must carry the character measure"
+            bar.wordCountLabel == "\(count.formatted(.number)) 字",
+            "the status bar's label must carry the count the editor's counter produced"
         )
-        // ⇒ AND NOT THE TOKEN SHAPE: = = the token count would render
-        // "40 字", = = and that is the number the reader saw before.
-        #expect(view.wordCountLabel != "40 字")
+    }
+
+    /// ⇒ AND THE BAR HAS NO DOCUMENT TO MEASURE: = = a count no scan
+    /// could produce still reaches the label, = = so the label's number
+    /// comes from the count and not from a measure of the text.
+    @Test("the bar renders a count no scan of any document could produce")
+    func theBarRendersACountNoScanCouldProduce() {
+        let count = 4027
+        let bar = Self.bar(wordCount: count)
+        #expect(
+            bar.wordCountLabel == "4,027 字",
+            "the status bar must render the count it is given (= it must not measure a document)"
+        )
+    }
+
+    /// ⇒ AND THE BAR'S OWN SOURCE HOLDS NO MEASURE: = = the measure
+    /// cannot come back through a second call in the bar's file.
+    @Test("the bar's own source holds no measure")
+    func theBarsSourceHoldsNoMeasure() throws {
+        let path = SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorStatusBarView.swift")
+        let source = try String(contentsOfFile: path, encoding: .utf8)
+        let code = source
+            .components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        #expect(
+            !code.contains("charactersNoSpaces"),
+            "the status bar must not call the counter (= the count has one owner)"
+        )
+        #expect(
+            !code.contains("textProvider"),
+            "the status bar must not take the document (= the count is given to it)"
+        )
+        #expect(
+            !code.contains("isDirtyProvider") && !code.contains("isAutosavingProvider"),
+            "the status bar must not take the flags as closures (= the dirty flag costs a whole-document comparison, = so it is asked once)"
+        )
+        #expect(
+            code.contains("Text(wordCountLabel)"),
+            "the status bar's body must render the label property (= the statement the test reads is the one the body draws)"
+        )
+    }
+
+    /// ⇒ ⇒ ⇒ AND THE COUNT HAS ONE OWNER: = = the number is produced
+    /// by the editor's own counter, = = and a second owner of it (= =
+    /// a sink the editor writes beside its own state) would leave every
+    /// other gate green. = = ⇒ ⇒ So the tree is read: = = the app's own
+    /// files, = = and the count's declaration and the count's write must
+    /// both live in the one file that owns them.
+    @Test("the count has one owner in the tree")
+    func theCountHasOneOwnerInTheTree() throws {
+        let files = try SourceLocator.swiftFilesUnderSources()
+            .filter { $0.hasPrefix("Sources/WenshuApp/") }
+        #expect(!files.isEmpty,
+                "the tree reader must find the app's own production files (= it never passes on a tree it cannot read)")
+
+        var declaring: [String] = []
+        var writing: [String] = []
+        for file in files {
+            let source = try SourceLocator.read(file)
+            let code = source
+                .components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+            if code.range(of: "\\bvar\\s+wordCount\\b", options: .regularExpression) != nil {
+                declaring.append(file)
+            }
+            if code.range(of: "\\bwordCount\\s*=", options: .regularExpression) != nil {
+                writing.append(file)
+            }
+        }
+        #expect(
+            declaring == ["Sources/WenshuApp/Features/Editor/View/EditorView.swift"],
+            "the editor's own view is the only file that declares the count (= a second owner would leave every other gate green): \(declaring)"
+        )
+        #expect(
+            writing == ["Sources/WenshuApp/Features/Editor/View/EditorView.swift"],
+            "the editor's own view is the only file that writes the count (= a second owner would leave every other gate green): \(writing)"
+        )
     }
 
     /// ⇒ ⇒ ⇒ **⇒ AND THE PIXELS** (= = what the reader actually sees):
-    /// = = TWO documents with the SAME character count and DIFFERENT
-    /// token counts must paint the SAME pixels, = = and a document with
-    /// a DIFFERENT character count must paint DIFFERENT pixels.
-    ///
-    /// ⇒ ⇒ ⇒ **⇒ WHY THE PIXELS AND NOT ONLY THE LABEL**: = = the
-    /// label property and the pixels are two different observables, = =
-    /// and a body that renders something OTHER than the label (= = a
-    /// literal, = = or a second measure) is green on the label case and
-    /// red here. = = ⇒ ⇒ And the pair of assertions is not vacuous:
-    /// the first says "the token count does not reach the pixels", = =
-    /// and the second says "the character count does reach them".
+    /// = = the SAME count must paint the SAME pixels, = = and a
+    /// DIFFERENT count must paint DIFFERENT pixels.
     @MainActor
-    @Test("the status bar's RENDERED pixels carry that measure")
-    func theStatusBarPixelsCarryThatMeasure() throws {
-        // Same characters (= 280), different tokens (= 40 and 80): = =
-        // the token count differs, = = the character count does not.
-        let sameCharacters = String(repeating: "林黛玉进贾府。\n", count: 40)
-        let sameCharactersOtherTokens = String(repeating: "林黛 玉进贾府。\n", count: 40)
-        // Different characters (= 287).
-        let differentCharacters = String(repeating: "林黛玉进贾府。\n", count: 41)
-
-        #expect(WordCounter.charactersNoSpaces(sameCharacters) == 280)
-        #expect(WordCounter.charactersNoSpaces(sameCharactersOtherTokens) == 280)
-        #expect(WordCounter.charactersNoSpaces(differentCharacters) == 287)
-
-        let first = try Self.pixels(of: sameCharacters)
-        let second = try Self.pixels(of: sameCharactersOtherTokens)
-        let third = try Self.pixels(of: differentCharacters)
+    @Test("the status bar's RENDERED pixels carry the count it is given")
+    func theStatusBarPixelsCarryTheCount() throws {
+        let first = try Self.pixels(wordCount: 280)
+        let second = try Self.pixels(wordCount: 280)
+        let third = try Self.pixels(wordCount: 287)
 
         #expect(
             first == second,
-            "the status bar painted the token count (= two documents with the same character count and different token counts must paint the same pixels)"
+            "the status bar painted something that changed between two renders of the same count"
         )
         #expect(
             first != third,
-            "the status bar painted a constant (= a document with a different character count must paint different pixels)"
+            "the status bar painted a constant (= a different count must paint different pixels)"
+        )
+    }
+
+    // MARK: - Helpers
+
+    private static func bar(wordCount: Int) -> EditorStatusBarView {
+        EditorStatusBarView(
+            wordCount: wordCount,
+            isDirty: false,
+            isAutosaving: false
         )
     }
 
     /// The status bar's painted pixels, as the bytes it drew.
     ///
-    /// ⇒ ⇒ ⇒ **⇒ WHY A REAL WINDOW AND NOT A WINDOWLESS
-    /// `NSHostingView`**: = = the bar's own ink is a DYNAMIC system
-    /// colour (= `.secondary` and `IconColor.secondary`), = = and a
-    /// windowless hosting view has NO appearance context, = = so the
-    /// dynamic colour resolves to NOTHING and the label paints NO
-    /// pixels. = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ And then the two
-    /// documents with DIFFERENT character counts paint the SAME
-    /// bytes, = = so the case cannot tell the measure out of the
-    /// pixels at all. = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-    /// ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED, = = not read off the source: = = in a
-    /// windowless host the bar paints ONE colour (= the surface),
-    /// = = and in a real window it paints TWO (= the surface + the
-    /// label's ink). = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
-    /// ⇒ ⇒ ⇒ ⇒ ⇒ So this case hosts the bar in an `NSWindow` (= =
-    /// the app's own situation, = = the bar is never windowless),
-    /// = = and the window is the repo's established pattern for a
-    /// painted SwiftUI view (= `ChromeBottomFooterSurfaceTests` and
-    /// the chat-zone suites all do this).
-    ///
-    /// ⇒ ⇒ ⇒ **⇒ AND THE BACKDROP**: = = it is painted first, = = so
-    /// a pixel that differs from it is a pixel the view drew. = ⇒ And
-    /// the bar's own surface wears the COLUMN's ground (= = the
-    /// editor column, = = so it is TRANSPARENT, = = see
-    /// `ChromeBottomFooterSurfaceTests`), = = so the backdrop shows
-    /// through the band = = and the label's ink is what differs.
+    /// ⇒ WHY A REAL WINDOW: = = the bar's own ink is a DYNAMIC system
+    /// colour, = = and a windowless hosting view has NO appearance
+    /// context, = = so the dynamic colour resolves to NOTHING and the
+    /// label paints NO pixels. = = ⇒ And the backdrop is painted
+    /// first, = = so a pixel that differs from it is a pixel the view
+    /// drew.
     @MainActor
-    private static func pixels(of document: String) throws -> Data {
-        let view = EditorStatusBarView(
-            textProvider: { document },
-            isDirtyProvider: { false },
-            isAutosavingProvider: { false }
-        )
-        .frame(width: 400, alignment: .leading)
+    private static func pixels(wordCount: Int) throws -> Data {
+        let view = Self.bar(wordCount: wordCount)
+            .frame(width: 400, alignment: .leading)
 
         let hosting = NSHostingView(rootView: AnyView(view))
         hosting.frame = NSRect(x: 0, y: 0, width: 400, height: 60)

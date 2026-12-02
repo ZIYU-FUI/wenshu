@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import MarkdownEngine
 
@@ -46,13 +45,6 @@ struct EditorSurface {
     /// start-writing placeholder line). Default nil = no placeholder
     /// text.
     let placeholder: NSAttributedString?
-
-    /// The engine posts the live caret rect on every cursor move.
-    ///
-    /// The host forwards it to `EditorTab.cursorRect` so the status bar
-    /// can show the current line number (= the status bar reads it back
-    /// via `EditorView.cursorRect`).
-    var onCaretRectChange: ((CGRect) -> Void)?
 
     /// Whether the surface accepts typing.
     ///

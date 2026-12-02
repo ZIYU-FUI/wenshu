@@ -229,10 +229,6 @@ struct WenshuApp: App {
     /// root.
     @State private var sheetRequests = SheetRequestState()
 
-    /// (= wordCount). Split out from AppState. Injected via
-    /// `.environment(editorCounters)` at the AppRootScene root.
-    @State private var editorCounters = EditorCounters()
-
     /// WSRepositoryContainer holds the 9
     /// `@MainActor @Observable` SwiftData repositories (= `chat`,
     /// `todo`, `kanban`, ...). Per `WSRepositoryContainer.swift:18-21`,
@@ -256,7 +252,6 @@ struct WenshuApp: App {
             appState: appState,
             workspaceUI: workspaceUI,
             sheetRequests: sheetRequests,
-            editorCounters: editorCounters,
             repositories: repositories
         )
     }

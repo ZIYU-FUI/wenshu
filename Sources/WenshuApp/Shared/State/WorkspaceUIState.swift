@@ -22,10 +22,10 @@
 //  the AppRootScene root; = descendants read via
 //  @Environment(WorkspaceUIState.self).
 //
-//  WorkspaceUIState is one of 3 new state classes added this arc
-//  (= WorkspaceUIState / SheetRequestState / EditorCounters;
-//  = the original 4-class arc was reduced when ShellState was
-//  absorbed into WorkspaceUIState).
+//  The app's window-scoped state lives in three classes: = =
+//  WorkspaceUIState (= the column's own UI state), = =
+//  SheetRequestState (= the sheet requests the root raises), = = and
+//  AppState (= the state that crosses zones).
 //
 
 import Foundation

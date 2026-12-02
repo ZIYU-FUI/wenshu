@@ -97,9 +97,9 @@ struct EditorChromeReserveAndContextUsageTests {
         return nil
     }
 
-    /// The editor's real arrangement, rendered and measured: the canvas
-    /// around the engine's scroll view, with the status bar in a bottom
-    /// safe-area inset.
+    /// The editor's real arrangement, rendered and measured: the
+    /// document body carrying the frame around the engine's scroll
+    /// view, with the status bar in a bottom safe-area inset.
     ///
     /// Every edge comes back in ONE space: points measured DOWN from the
     /// host's top edge. The host may or may not flip its own
@@ -113,9 +113,8 @@ struct EditorChromeReserveAndContextUsageTests {
         columnHeight: CGFloat
     )? {
         let root = ZStack {
-            EditorPaperCanvas {
-                EngineScrollProxy()
-            }
+            EngineScrollProxy()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ChromeBottomFooter {

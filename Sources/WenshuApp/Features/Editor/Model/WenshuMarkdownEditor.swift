@@ -129,11 +129,6 @@ struct WenshuMarkdownEditor: View {
             documentId: surface.draftId,
             isEditable: surface.isEditable,
             onLinkClick: surface.onLinkClick,
-            // T-03: forward caret-rect callback to the engine (= the
-            // engine posts the live caret rect on every cursor move;
-            // = the host writes it to `EditorTab.cursorRect` so the
-            // status bar can read it back via `EditorView.cursorRect`).
-            onCaretRectChange: surface.onCaretRectChange,
             placeholder: surface.placeholder,
             // T-13: scroll-memory persistence (= the engine posts
             // (docId, offsetY) on every scroll via

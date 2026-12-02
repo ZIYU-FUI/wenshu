@@ -1,127 +1,152 @@
-// EditorPaperCanvasTests.swift · Wenshu · v0.93 ticket 001
+// EditorPaperCanvasTests.swift · Wenshu
 //
-// Source-level structural tests for EditorPaperCanvas (= the A4
-// paper-canvas wrapper used by the editor pane to give the document
-// the Pages-like "white sheet on dark background" presentation).
+// The editor's document surface is ONE layer: = the editor body
+// carries the frame it needs, = and the file that wrapped it is gone.
 //
-// 
-// (= WorkspaceView test coverage expansion). v0.82-83 covered 3
-// subcomponents; v0.87 covered 4; v0.88 covered the main WorkspaceView;
-// 
-// (= PaneView, EditorView, EditorPaperCanvas).
-// This ticket covers the simplest = EditorPaperCanvas.
-//
-// EditorPaperCanvas is a generic struct that takes @ViewBuilder
-// content + wraps it in a ScrollView + paper-canvas styling
-// (= A4 dimensions + white background + shadow + dark colorScheme).
-// ViewInspector v0.10.3 behavior tests are limited for generic
-// structs + ScrollView wrappers (= v0.82 Q-lesson); = use
-// source-level structural assertions per v0.82 pattern.
-//
-// 
-// pattern as v1.33 EditorViewTests = robust to worktree
-// relocations).
+// ⇒ ⇒ AND THE GUARDS READ THE BODY: = = the code lines, = = with the
+// comments stripped. = = A guard that reads a file's comments passes on
+// the narration, = = and the narration described a paper sheet, = = a
+// ScrollView, = = and a centring anchor that the body never had. = =
+// ⇒ ⇒ ⇒ So every case here reads what the app runs.
 
 import Foundation
 import SwiftUI
 import Testing
 @testable import WenshuApp
 
-@Suite("EditorPaperCanvas (v0.93 — A4 paper-canvas wrapper)")
+@Suite("the editor's document surface is one layer")
 struct EditorPaperCanvasTests {
 
-    /// Resolved through SourceLocator (= a Package.swift probe), so this test
-    /// keeps working wherever it sits in the tree.
-    private var editorPaperCanvasPath: String {
-        SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorPaperCanvas.swift")
+    private static var editorViewPath: String {
+        SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorView.swift")
     }
 
-    @Test("source imports SwiftUI")
-    func importsSwiftUI() throws {
-        // 
-        // to its own file at Sources/WenshuApp/Workspace/EditorPaperCanvas.swift.
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        #expect(source.contains("struct EditorPaperCanvas<Content: View>: View"),
-                "EditorPaperCanvas must be declared inside EditorPaperCanvas.swift (= v1.34 extraction)")
+    /// The editor body's code lines (= the comments stripped, = so a
+    /// guard reads what the app runs).
+    private func editorBodyCode() throws -> String {
+        let source = try String(contentsOfFile: Self.editorViewPath, encoding: .utf8)
+        return source
+            .components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
     }
 
-    @Test("struct is a generic over Content conforming to View")
-    func isGenericOverContent() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        let codeLines = source.components(separatedBy: "\n").filter {
-            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+    /// ⇒ THE WRAPPER IS GONE: = = a second layer around the engine's
+    /// hosting view is the thing this guard holds off.
+    @Test("the canvas wrapper file is gone")
+    func theCanvasWrapperFileIsGone() {
+        let path = SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorPaperCanvas.swift")
+        #expect(
+            !FileManager.default.fileExists(atPath: path),
+            "the editor's document surface must not keep a wrapper layer (= the editor body carries the frame itself)"
+        )
+    }
+
+    /// ⇒ THE GROUP'S OWN BLOCK: = = the editor body carries the frame
+    /// TWICE (= = once on the group that holds the engine's views, = =
+    /// and once on the outer column that holds the zone), = = so a
+    /// guard that reads the file's FIRST frame cannot tell the two
+    /// apart. = = ⇒ ⇒ So the guard reads the group's own block: = =
+    /// the lines between the group and the safe-area inset that
+    /// follows it, = = and the frame that counts is the one inside it.
+    private func groupBlock(_ code: String) -> (group: Int, engine: Int, safeArea: Int)? {
+        let lines = code.components(separatedBy: "\n")
+        guard let group = lines.firstIndex(where: { $0.contains("Group {") }),
+              let engine = lines.firstIndex(where: { $0.contains("WenshuMarkdownEditor(") }),
+              let safeArea = lines.firstIndex(where: { $0.contains(".safeAreaInset(") })
+        else { return nil }
+        return (group, engine, safeArea)
+    }
+
+    /// ⇒ THE LINES THAT CARRY THE FRAME: = = every one of them, = =
+    /// because the body holds two.
+    private func frameLines(_ code: String) -> [Int] {
+        let lines = code.components(separatedBy: "\n")
+        return lines.indices.filter {
+            lines[$0].contains(".frame(maxWidth: .infinity, maxHeight: .infinity)")
         }
-        let codeRegion = codeLines.joined(separator: "\n")
-
-        #expect(codeRegion.contains("struct EditorPaperCanvas<Content: View>"),
-                "EditorPaperCanvas must be generic over Content: View (= supports any view body)")
-        #expect(codeRegion.contains("@ViewBuilder var content: Content"),
-                "EditorPaperCanvas must declare @ViewBuilder var content (= composes any view)")
     }
 
-    @Test("body wraps content in ScrollView with horizontal + vertical axes")
-    func bodyUsesScrollView() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        // EditorPaperCanvas's body must wrap content in ScrollView so the
-        // sheet scrolls horizontally when the detail column is narrower
-        // than A4 (= boss 2026-09-10 OOB 'Pages does the same when its
-        // window is narrower than A4').
-        #expect(source.contains("ScrollView([.horizontal, .vertical])"),
-                "EditorPaperCanvas body must wrap content in ScrollView with horizontal + vertical axes (= per boss 2026-09-10 OOB)")
+    /// ⇒ THE BODY CARRIES THE FRAME: = = the engine's hosting view
+    /// needs a bounded parent slot, = = and the frame is what gives it
+    /// one. = = ⇒ ⇒ AND IT IS THE GROUP'S OWN FRAME: = = the outer
+    /// column's frame does not reach the engine, = = so the guard
+    /// counts the frame inside the group's block and the outer one
+    /// does not satisfy it.
+    @Test("the editor body applies the frame the engine's hosting view needs")
+    func theEditorBodyAppliesTheFrame() throws {
+        let code = try editorBodyCode()
+        guard let block = groupBlock(code) else {
+            Issue.record("the editor body must hold a group, the engine's view and the safe-area inset (= the guard reads the group's own block)")
+            return
+        }
+        #expect(
+            frameLines(code).contains { $0 > block.group && $0 < block.safeArea },
+            "the group that holds the engine's views must carry the frame (= the outer column's frame does not reach the engine)"
+        )
     }
 
-    @Test("no fixed A4 paper width (= the wrapper follows the editor column)")
-    func paperWidthIsNotFixed() throws {
-        // The A4 sheet was dropped: a fixed 595 PT width clipped the text on a
-        // narrow column. The engine's NSTextView now reads the column width and
-        // scrolls horizontally itself, so the constraint must stay gone.
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        let code = source.components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-            .joined(separator: "\n")
-        #expect(!code.contains("paperWidth"),
-                "EditorPaperCanvas must not reintroduce a fixed paperWidth (= column drives the width)")
-        #expect(!code.contains(".frame(width: 595)"),
-                "EditorPaperCanvas must not reintroduce a 595 PT fixed frame")
+    /// ⇒ THE FRAME REACHES THE ENGINE'S VIEWS: = = the engine's views
+    /// sit inside the group that carries the frame, = = so the frame is
+    /// the engine's view's own frame and not some outer chrome's.
+    @Test("the frame is applied to the group that holds the engine's views")
+    func theFrameReachesTheEnginesViews() throws {
+        let code = try editorBodyCode()
+        guard let block = groupBlock(code) else {
+            Issue.record("the editor body must hold a group, the engine's view and the safe-area inset (= the guard reads the group's own block)")
+            return
+        }
+        #expect(
+            frameLines(code).contains { $0 > block.engine && $0 < block.safeArea },
+            "the engine's view must sit inside the group, and the group's own frame must follow it (= the outer column's frame is not the engine's view's frame)"
+        )
     }
 
-    @Test("no fixed paper margin (= the engine supplies the inner inset)")
-    func paperMarginIsNotFixed() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        let code = source.components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-            .joined(separator: "\n")
-        #expect(!code.contains("paperMargin"),
-                "EditorPaperCanvas must not reintroduce a paperMargin (= engine textContainerInset owns the inset)")
-        #expect(!code.contains(".padding(72)"),
-                "EditorPaperCanvas must not reintroduce a 72 PT paper padding")
+    /// ⇒ NO SECOND SCROLL LAYER: = = the engine's own scroll view
+    /// owns the document's scrolling, = = so an outer one would be a
+    /// layer that measures nothing and costs a layout pass.
+    @Test("the editor body adds no scroll layer around the engine's view")
+    func theEditorBodyAddsNoScrollLayer() throws {
+        let code = try editorBodyCode()
+        #expect(
+            !code.contains("ScrollView("),
+            "the editor body must not wrap the engine's hosting view in another scroll view (= the engine's own scroll view owns the document's scrolling)"
+        )
     }
 
-    @Test("body uses Color.white background + shadow for the paper sheet")
-    func bodyUsesPaperStyling() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        #expect(source.contains(".background(Color.white)"),
-                "EditorPaperCanvas body must use .background(Color.white) (= paper sheet visual contract)")
-        #expect(source.contains(".shadow(color: .black.opacity(0.35)"),
-                "EditorPaperCanvas body must add shadow for the paper sheet (= Pages-like presentation)")
-        #expect(source.contains(".environment(\\.colorScheme, .light)"),
-                "EditorPaperCanvas body must force light color scheme (= white paper on dark column)")
+    /// ⇒ THE GHOST TEXT IS BUILT ONLY WHILE THE DOCUMENT IS EMPTY: = =
+    /// the engine hides the placeholder the moment the document holds a
+    /// character, = = so a body that builds it anyway pays for an
+    /// attributed string, = = a font, = = a colour, = = a paragraph
+    /// style and = = a localized string on every body pass.
+    @Test("the ghost text is built only while the document is empty")
+    func theGhostTextIsBuiltOnlyWhileTheDocumentIsEmpty() throws {
+        let code = try editorBodyCode()
+        #expect(
+            code.contains("draft.isEmpty ? editorEmptyDocumentPlaceholder : nil"),
+            "the editor body must build the ghost text only while the document is empty (= the engine hides it otherwise)"
+        )
     }
 
-    @Test("body uses defaultScrollAnchor(.center) (= macOS 14+ centering API)")
-    func bodyUsesDefaultScrollAnchor() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        // The sheet used to be left-aligned.
-        // Center the paper horizontally with defaultScrollAnchor(.center)
-        // (= Apple macOS 14+ API).
-        #expect(source.contains(".defaultScrollAnchor(.center)"),
-                "EditorPaperCanvas body must center the paper horizontally with .defaultScrollAnchor(.center) (= per boss 2026-09-10 OOB)")
-    }
-
-    @Test("body sets minHeight 842 (= A4 height)")
-    func bodySetsMinHeightA4() throws {
-        let source = try String(contentsOfFile: editorPaperCanvasPath, encoding: .utf8)
-        #expect(source.contains(".frame(minHeight: 842)"),
-                "EditorPaperCanvas body must set minHeight 842 (= A4 height in points)")
+    /// ⇒ NO PAPER CHROME: = = the A4 sheet, = = its margin, = = its
+    /// shadow, = = its forced light mode and = = its centring anchor
+    /// are gone, = = and the body must not bring any of them back.
+    @Test("the editor body carries no paper chrome")
+    func theEditorBodyCarriesNoPaperChrome() throws {
+        let code = try editorBodyCode()
+        for (needle, what) in [
+            ("paperWidth", "a fixed paper width"),
+            (".frame(width: 595)", "a 595 PT paper frame"),
+            (".padding(72)", "a 72 PT paper margin"),
+            (".background(Color.white)", "a white paper background"),
+            (".shadow(color: .black.opacity(0.35)", "a paper drop shadow"),
+            (".environment(\\.colorScheme, .light)", "a forced light colour scheme"),
+            (".defaultScrollAnchor(.center)", "a centring scroll anchor"),
+        ] {
+            #expect(
+                !code.contains(needle),
+                "the editor body must not reintroduce \(what) (= the editor column is the surface)"
+            )
+        }
     }
 }

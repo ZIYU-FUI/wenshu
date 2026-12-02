@@ -1243,13 +1243,11 @@ struct WenshuMarkdownEditorAdapterTests {
 
     /// The status bar mounts at the bottom edge of the editor zone
     /// (= the zone's `.safeAreaInset(edge: .bottom)`; = pinned, = it
-    /// does NOT scroll with the text). The cursor-location chunk was
-    /// dropped on 2026-10-13 (= a developer convention wenshu's
-    /// readers do not use), so the `cursorRectProvider` closure is
-    /// gone and this gate keeps it gone. The live caret rect still
-    /// reaches the open tab (= the engine reports the rect through
-    /// `onCaretRectChange`; = the tab stores it), so this gate asks
-    /// for that shape instead of the removed closure spelling.
+    /// does NOT scroll with the text). The band takes the count the
+    /// editor zone owns, = and it takes no document, = so the bar
+    /// cannot measure one on every body pass. The caret rect has no
+    /// reader, = = so the pipe that carried it is gone, = = and this
+    /// gate keeps it gone.
     @Test("EditorView mounts EditorStatusBarView at the zone's bottom edge (= T-03)")
     func editorViewMountsStatusBar() throws {
         let editorPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorView.swift")
@@ -1259,24 +1257,22 @@ struct WenshuMarkdownEditorAdapterTests {
                 "EditorView must construct EditorStatusBarView (= the bottom chrome band mount)")
         #expect(code.contains(".safeAreaInset(edge: .bottom"),
                 "EditorView must mount the status bar on the zone's bottom edge (= pinned, = it does not scroll with the text)")
-        #expect(code.contains("textProvider: { self.draft }"),
-                "EditorView must wire textProvider to the active tab's draft (= live word count source)")
-        #expect(code.contains("self.appState.openTabs[idx].cursorRect = rect"),
-                "EditorView must write the engine's caret rect into the open tab (= the rect reaches the tab)")
-        #expect(!code.contains("cursorRectProvider"),
-                "EditorView must NOT wire a cursorRectProvider (= the cursor-location chunk was removed on 2026-10-13)")
+        #expect(code.contains("wordCount: wordCount"),
+                "EditorView must hand the status bar the count it owns (= the status bar renders it)")
+        #expect(!code.contains("cursorRect"),
+                "EditorView must NOT carry the caret rect (= no reader consumes it)")
     }
 
-    /// `WenshuMarkdownEditor` must forward the caret-rect callback to
-    /// the engine. Source-content gate: if the forwarding line
-    /// disappears the status bar silently loses the live cursor
-    /// location (= falls back to the "Ln —, Col —" placeholder).
-    @Test("WenshuMarkdownEditor forwards onCaretRectChange to engine (= T-03)")
-    func wenshuMarkdownEditorForwardsCaretRectChange() throws {
+    /// The caret rect has no reader, = = so the pipe that carried it
+    /// from the engine to the tab is gone. Source-content gate: a
+    /// forwarding line would put the pipe back, = = and it would carry
+    /// a rectangle nothing reads.
+    @Test("WenshuMarkdownEditor carries no caret-rect pipe")
+    func wenshuMarkdownEditorCarriesNoCaretRectPipe() throws {
         let editorPath = resolve("Sources/WenshuApp/Features/Editor/Model/WenshuMarkdownEditor.swift")
         let editor = try String(contentsOfFile: editorPath, encoding: .utf8)
-        #expect(editor.contains("onCaretRectChange: surface.onCaretRectChange"),
-                "WenshuMarkdownEditor must forward onCaretRectChange to NativeTextViewWrapper")
+        #expect(!editor.contains("onCaretRectChange"),
+                "WenshuMarkdownEditor must NOT forward a caret rect (= no reader consumes it)")
     }
 
     /// `.fitsContent` needs an enclosing scroll view, and the desktop
@@ -1317,11 +1313,11 @@ struct WenshuMarkdownEditorAdapterTests {
     /// when it is removed, and when it is put on BOTH branches (= the
     /// nesting the card names).
     ///
-    /// The canvas's own code is read for the same reason: the property
-    /// "the canvas carries no scroll view" lives in
-    /// `EditorPaperCanvas.swift`, = so asserting it about the HOST file
-    /// would be true for every possible content of that file (= a check
-    /// that cannot fail is not a check).
+    /// The editor body's own code is read for the same reason: the
+    /// property "the document surface carries no scroll view" lives
+    /// there, = so asserting it about the HOST file would be true for
+    /// every possible content of that file (= a check that cannot fail
+    /// is not a check).
     @Test("WenshuMarkdownEditor gives .fitsContent an enclosing scroll view (= the engine's paging contract)")
     func wenshuMarkdownEditorGivesFitsContentAnEnclosingScrollView() throws {
         let editorPath = resolve("Sources/WenshuApp/Features/Editor/Model/WenshuMarkdownEditor.swift")
@@ -1351,13 +1347,13 @@ struct WenshuMarkdownEditorAdapterTests {
                     "the .scrolls branch MUST NOT carry a ScrollView (= two scrollers would nest and the wheel events would be swallowed by the outer one)")
         }
 
-        // The canvas's own CODE (= its comment history still names a
+        // The editor body's own CODE (= its comment history still names a
         // ScrollView, = so the comments are stripped first), = because the
         // property this asserts lives there and not in the host file.
-        let canvasPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorPaperCanvas.swift")
-        let canvasCode = blankingCommentsAndStrings(codeOnly(try String(contentsOfFile: canvasPath, encoding: .utf8)))
-        #expect(!canvasCode.contains("ScrollView"),
-                "EditorPaperCanvas must NOT carry a ScrollView (= the enclosing scroll view belongs on the engine host; = the canvas's ScrollView is what the v3 'text not rendered' regression came from)")
+        let bodyPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorView.swift")
+        let bodyCode = try blankingCommentsAndStrings(codeOnly(String(contentsOfFile: bodyPath, encoding: .utf8)))
+        #expect(!bodyCode.contains("ScrollView"),
+                "the editor's document body must NOT carry a ScrollView (= the enclosing scroll view belongs on the engine host)")
     }
 }
 

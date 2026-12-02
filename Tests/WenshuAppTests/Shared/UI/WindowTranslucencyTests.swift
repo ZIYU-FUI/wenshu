@@ -117,9 +117,9 @@ struct WindowTranslucencyTests {
             !tokens.contains("editorReadingSurface"),
             "The flat opaque editor reading surface must be deleted"
         )
-        let canvas = try source("Sources/WenshuApp/Features/Editor/View/EditorPaperCanvas.swift")
+        let body = try source("Sources/WenshuApp/Features/Editor/View/EditorView.swift")
         #expect(
-            !canvas.contains("editorReadingSurface"),
+            !body.contains("editorReadingSurface"),
             "The editor's document body must not paint the flat opaque reading surface"
         )
     }
@@ -202,12 +202,10 @@ struct WindowTranslucencyTests {
         let root = ZStack {
             backdrop
             Rectangle().fill(.regularMaterial)
-            EditorPaperCanvas {
-                Text(text)
-                    .font(.body)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
+            Text(text)
+                .font(.body)
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
 
         let host = NSHostingView(rootView: root)

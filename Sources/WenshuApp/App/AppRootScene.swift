@@ -29,7 +29,6 @@ struct AppRootScene: Scene {
     // … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8)
     // / at every scene root (= WindowGroup content + Settings scene).
     let sheetRequests: SheetRequestState
-    let editorCounters: EditorCounters
     let repositories: WSRepositoryContainer
 
     /// the kanban + todo Windows each construct their own BookStore /
@@ -47,7 +46,6 @@ struct AppRootScene: Scene {
                 .environment(appState)
                 .environment(workspaceUI)
                 .environment(sheetRequests)
-                .environment(editorCounters)
                 .environment(repositories)
         }
         // .windowToolbarStyle(.unified) = 52 PT macOS native titlebar

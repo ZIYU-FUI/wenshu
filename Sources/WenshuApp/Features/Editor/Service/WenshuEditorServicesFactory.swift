@@ -117,15 +117,14 @@ enum WenshuEditorServicesFactory {
         // 2026-10-14 (see OOB.md #2026-10-14) `readingWidth = nil` (= the
         // engine resolves `initialWidth = vpSize.width` from the parent
         // NSScrollView's contentView bounds) AND wrap the engine in a SwiftUI
-        // `ScrollView` (= the `EditorPaperCanvas` body, = below) so the
+        // `ScrollView` (= the editor body's own frame, = below) so the
         // SwiftUI layout pass gives the engine's NSScrollView a known viewport
         // width at `makeNSView(context:)` time. The 30 PT sliver bug from the
         // earlier attempts came from wrapping the engine in a SwiftUI
         // `ScrollView` WITHOUT a parent `.frame(maxWidth: .infinity)` (= the
         // SwiftUI ScrollView's content view had zero bounds at first layout);
-        // the new `EditorPaperCanvas` body (= lines 220-248 of
-        // `EditorPaperCanvas.swift`) does apply `.frame(maxWidth: .infinity,
-        // maxHeight: .infinity)` to the content = the engine's hosting view
+        // the editor body applies `.frame(maxWidth: .infinity,
+        // maxHeight: .infinity)` to the document surface = the engine's hosting view
         // receives a known width at init. 2026-10-14 v3: revert the
         // `config.readingWidth = 600` change. The previous 600-PT reading-
         // width + the engine's `centerReadingColumn` behavior (= centers the
@@ -140,8 +139,8 @@ enum WenshuEditorServicesFactory {
         // was caused by SwiftUI giving the `NSViewRepresentable` a zero-width
         // initial frame in `makeNSView(context:)` (= the parent
         // `NSSplitViewItem` in `EditorChatNSController` had not yet allocated
-        // a non-zero width). The fix (= `EditorPaperCanvas.swift` body applies
-        // `.frame(maxWidth: .infinity, maxHeight: .infinity)` to the content)
+        // a non-zero width). The fix (= the editor body applies
+        // `.frame(maxWidth: .infinity, maxHeight: .infinity)` to the document surface)
         // gives the engine a known non-zero width at init, so `vpSize.width`
         // is no longer 0. The visible 10 PT left + right text padding is
         // supplied by `TextInsets.horizontal = 10` below (= the engine's

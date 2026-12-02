@@ -251,17 +251,29 @@ struct EditorViewTests {
                 "EditorView must declare showDirtyDiscardConfirm as computed (= alert trigger)")
     }
 
-    @Test("only 2 @State vars remain = selectedText + isApplyingParagraphAI (= v0.34 B-24)")
-    func onlyTwoStateVarsRemain() throws {
-        let code = try editorPlaceholderCodeRegion(readEditorViewSource())
-        // After v0.34 B-24 (= per-tab state on AppState.openTabs), only
-        // the engine-bridge @State vars remain in EditorView itself:
-        //   - selectedText (= live editor selection snapshot for replaceSelectedText bridge)
-        //   - isApplyingParagraphAI (= busy flag for the applyParagraphAI action)
+    @Test("the view's @State vars = the count + selectedText + isApplyingParagraphAI")
+    func theStateVarsRemain() throws {
+        let source = try readEditorViewSource()
+        let code = try editorPlaceholderCodeRegion(source)
+        // The per-tab state lives with the tabs, = = so the view itself
+        // holds three: = = the count it renders, = = the selection the
+        // replace bridge reads, = = and the busy flag.
+        #expect(code.contains("@State private var wordCount: Int = 0"),
+                "EditorView must declare @State private var wordCount (= the count it renders)")
         #expect(code.contains("@State var selectedText: String = \"\""),
                 "EditorView must declare @State var selectedText (= engine bridge)")
         #expect(code.contains("@State private var isApplyingParagraphAI: Bool = false"),
-                "EditorView must declare @State var isApplyingParagraphAI (= busy flag)")
+                "EditorView must declare @State private var isApplyingParagraphAI (= busy flag)")
+        // ⇒ ⇒ ⇒ AND THE COUNT IS COUNTED, = = so the title cannot drift
+        // away from the view again.
+        let declared = source
+            .components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+            .components(separatedBy: "@State")
+            .count - 1
+        #expect(declared == 3,
+                "EditorView must declare exactly three @State vars (= the count, the selection and the busy flag); got \(declared)")
     }
 
     @Test("declares 3 private mutation methods = saveDraft + handlePreviewWikiLink + handleEditorWikiLink (= v1.70 T2b)")
