@@ -128,27 +128,15 @@ struct WenshuTabPicker<Selection: Hashable>: View {
 
 /// The system's tab control, = hosted and pinned.
 ///
-/// The system's tab control, = hosted and pinned.
-///
-/// ⇒ ⇒ ⇒ THE CONTROL WRITES ITS OWN TITLES BEFORE IT DRAWS: = the tab
-/// role rebuilds the cell it draws for the picked tab, = and the cell it
-/// builds carries no title, = so the picked tab drew as a blank plate
-/// (= the strip showed a bright rectangle where the tab's name should
-/// be). = ⇒ ⇒ ⇒ The titles are written as the control draws, = which is
-/// after the control built that cell.
-private final class TabSegmentedControl: NSSegmentedControl {
-    /// The titles the control's cells carry.
-    var titles: [String] = []
-
-    override func draw(_ dirtyRect: NSRect) {
-        for (index, title) in titles.enumerated() where index < segmentCount {
-            setLabel(title, forSegment: index)
-        }
-        super.draw(dirtyRect)
-    }
-}
-
-/// The system's tab control, = hosted and pinned.
+/// ⇒ ⇒ ⇒ THE CONTROL IS APPLE'S OWN, = AND IT DRAWS ITS OWN GLASS: = the
+/// tab role paints the system's liquid-glass plate under the selected tab
+/// (= the `CABackdropLayer` the control's cell carries), = and the plate is
+/// drawn by the CONTROL ITSELF. = ⇒ ⇒ ⇒ So the app does not subclass it
+/// and does not draw into it: = a subclass that writes titles from inside
+/// `draw(_:)` replaces the system's own drawing (= MEASURED 2026-12-02:
+/// the plate became a flat rectangle, = its rounded glass and its bright
+/// edge gone, = while the `CABackdropLayer` stayed in the tree), = and the
+/// app's own drawing of the strip is what the user sees.
 private struct TabControl<Selection: Hashable>: NSViewRepresentable {
     let selection: Binding<Selection>
     let labels: [Selection]
@@ -161,8 +149,8 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         Coordinator(parent: self)
     }
 
-    func makeNSView(context: Context) -> TabSegmentedControl {
-        let control = TabSegmentedControl(frame: .zero)
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(frame: .zero)
         control.controlSize = appKitControlSize(controlSize)
         control.segmentStyle = .automatic
         control.role = .tabs
@@ -175,7 +163,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         return control
     }
 
-    func updateNSView(_ control: TabSegmentedControl, context: Context) {
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
         context.coordinator.parent = self
         context.coordinator.applyLabels(to: control)
         context.coordinator.applySelection(to: control)
@@ -197,7 +185,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
     /// alignment rule the chat zone's bar is the baseline of).
     func sizeThatFits(
         _ proposal: ProposedViewSize,
-        nsView: TabSegmentedControl,
+        nsView: NSSegmentedControl,
         context _: Context
     ) -> CGSize? {
         let height = nsView.fittingSize.height
@@ -221,9 +209,8 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         }
 
         /// Write the page titles into the control's cells.
-        func applyLabels(to control: TabSegmentedControl) {
+        func applyLabels(to control: NSSegmentedControl) {
             let titles = parent.displayStrings
-            control.titles = titles
             guard titles != appliedTitles else { return }
             appliedTitles = titles
             while control.segmentCount > titles.count {
@@ -235,17 +222,26 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
             writeLabels(to: control)
         }
 
-        /// Write the titles after the control built the cell it draws.
+        /// Write the titles once the control has built its cells.
         ///
-        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN AFTER THE CONTROL BUILT
-        /// ITS CELL: = the tab role builds the cell it draws for the
-        /// picked tab, = and the cell it builds carries no title, = so
-        /// the picked tab drew as a blank plate (= the strip showed a
-        /// bright rectangle where the tab's name should be). = ⇒ ⇒ ⇒ The
-        /// titles are written once right away (= the cell that carries
-        /// the title now has one) = and once on the next turn of the run
-        /// loop (= the cell the control built after that has one too).
-        func writeTitles(after control: TabSegmentedControl) {
+        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AFTER THE CONTROL BUILT ITS
+        /// CELL, = NOT FROM INSIDE ITS DRAWING: = the tab role builds the
+        /// cell it draws for the picked tab, = and the cell it builds
+        /// carries no title, = so the picked tab drew as a blank plate
+        /// (= the strip showed a bright rectangle where the tab's name
+        /// should be). = ⇒ ⇒ ⇒ The titles are written once right away
+        /// (= the cell that carries the title now has one) = and once on
+        /// the next turn of the run loop (= the cell the control built
+        /// after that has one too).
+        ///
+        /// ⇒ ⇒ ⇒ AND THE APP NEVER DRAWS THE STRIP ITSELF: = the tab
+        /// role paints the system's liquid-glass plate under the picked
+        /// tab, = and a control that writes into its own `draw(_:)` loses
+        /// that plate (= MEASURED 2026-12-02: = the plate stayed in the
+        /// layer tree, = but the strip drew as a flat rectangle without
+        /// the rounded glass or its bright edge). = ⇒ ⇒ ⇒ So the writing
+        /// happens HERE, = outside the control's own drawing.
+        func writeTitles(after control: NSSegmentedControl) {
             writeLabels(to: control)
             let titles = parent.displayStrings
             Task { @MainActor in
@@ -265,7 +261,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         /// the tab's name should be). = ⇒ ⇒ ⇒ The cells are built again
         /// (= the same way the launch builds them, = with the titles in
         /// them), = so the picked tab is drawn with its name.
-        func buildCellsAgain(in control: TabSegmentedControl, picked: Int) {
+        func buildCellsAgain(in control: NSSegmentedControl, picked: Int) {
             let count = control.segmentCount
             control.segmentCount = 0
             control.segmentCount = count
@@ -277,7 +273,7 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
 
         /// Put each title into its cell (= the titles the control's cells
         /// carry right now).
-        func writeLabels(to control: TabSegmentedControl) {
+        func writeLabels(to control: NSSegmentedControl) {
             for (index, title) in parent.displayStrings.enumerated() {
                 guard index < control.segmentCount else { break }
                 control.setLabel(title, forSegment: index)
@@ -290,29 +286,28 @@ private struct TabControl<Selection: Hashable>: NSViewRepresentable {
         /// (= `selectedSegment = -1`), = so the drawn plate can never name
         /// a different value than the bound one.
         ///
-        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN AFTER THE PICK MOVES: = the
-        /// tab role draws the selected tab's plate in a cell of its own,
-        /// and the cell the control builds for that plate carries no
-        /// title, so the selected tab draws as a blank plate (= the strip
-        /// showed a black rectangle where the tab's name should be).
-        func applySelection(to control: TabSegmentedControl) {
+        /// ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AFTER THE PICK MOVES, = OUTSIDE
+        /// THE CONTROL'S DRAWING: = the tab role draws the picked tab's
+        /// plate in a cell of its own, = and the cell the control builds
+        /// for that plate carries no title, = so the picked tab drew as a
+        /// blank plate (= the strip showed a bright rectangle where the
+        /// tab's name should be). = ⇒ ⇒ ⇒ The titles are written here
+        /// (= once right away, = and once on the next turn of the run
+        /// loop, = which is after the control built its cell), = and never
+        /// from inside the control's own `draw(_:)`: = the tab role's
+        /// liquid-glass plate is drawn by the control itself, = and a
+        /// control that draws into itself loses that plate.
+        func applySelection(to control: NSSegmentedControl) {
             let wanted = parent.labels.firstIndex(of: parent.selection.wrappedValue) ?? -1
             guard control.selectedSegment != wanted else { return }
             control.selectedSegment = wanted
             buildCellsAgain(in: control, picked: wanted)
             writeTitles(after: control)
-            // ⇒ ⇒ ⇒ THE TITLES ARE WRITTEN AGAIN ONCE THE CONTROL HAS
-            // BUILT THE CELL IT DRAWS: = the tab role builds the selected
-            // cell after the pick moves, = and the cell it builds carries
-            // no title, = so the selected tab drew as a blank plate (= the
-            // strip showed a bright rectangle where the tab's name should
-            // be). = ⇒ ⇒ ⇒ The titles are written again on the next turn
-            // of the run loop, = which is after the control built it.
             writeLabels(to: control)
         }
 
         /// The user picked a tab.
-        @objc func pickChanged(_ sender: TabSegmentedControl) {
+        @objc func pickChanged(_ sender: NSSegmentedControl) {
             let index = sender.selectedSegment
             guard index >= 0, index < parent.labels.count else { return }
             parent.selection.wrappedValue = parent.labels[index]

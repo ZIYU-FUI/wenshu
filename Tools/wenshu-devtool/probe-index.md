@@ -36,6 +36,7 @@ card's commit does not touch the app source.
 | `chat_scroll_render_cost.py` | What one render cost the app, and how many renders cost more than one frame: the export writes a repeated duration ONCE and points at it with `ref=` thereafter, so a reader that takes only a cell's inline text counts a minority of the table, and the minority is the unusual values. | `rows in the table`, the rows it could NOT read, `median`, `p90`, `over one frame` as a count and a share, the SAME export read inline-only against it, and renders per second | `ba2415ab86` |
 | `sidebar_reload_guard_trials.py` | The sidebar reload guard (`SidebarTreeReloadTests`), run as a trial SET per arm (= N independent `swift test --filter` processes against a warmed build, one arm at a time) so an intermittent red is reported as a rate and a failure SET and not as a single run's verdict. | `trials_per_arm`, `per_trial_wait_s`, `machine`, `disk_free_gb`; per trial the exit code, the status, the seconds, `loadavg1` and `tests`; per arm `red count: k of n trial(s)` with its `failure site set`, `failure issue-line set`, `failure message set`, `reads readings seen (from N to M)` and `failure shape set, digits collapsed`; the `swift_test_compare.py` verdict over the two arms and its `exit code`; then one `count: arm <label> <sha> red n of m trial(s), k site(s) in its set` line per arm, `wall` and `exit` | `fe8eb2fad5` |
 | `pipe_race_probe.py` | The registry guard's row test (`registry_rows_kept` in `Scripts/land_card.sh`) over a real pair of shas: the PIPE form's membership test (= printf feeding grep -qxF) and the HERESTRING form's (= grep -qxF reading a herestring), each run in the guard's own shape (= one shell, one pipeline per key, inside the loop), so the reading is the STATUS the guard reads and not the guard's verdict. | per-key pipeline status counts (`0` and `141`), the trials that refused and the trials that did not, the pipe's capacity measured on this host, the match-position sweep (= the same list with the match moved), and the writer-pattern isolation (= one big write vs many small writes vs herestring at ONE size); the per-key STATUS SET is the reading and the refusal COUNT is not (= it moves with the machine's load), and the probe exits 2 when it read no keys | `d9d8414e0f96f3e673b9089d2543615fa0ef60c5` |
+| `tab_picker_glass_plate.sh` | What the app's own tab switcher DRAWS: = the picked cell's glass plate, = read from the pixels the window server composites (= not from an offscreen draw, = which paints no material and no glass). = The strip is hosted in a real on-screen window over a saturated green surface, = and the picked cell is read against an unpicked cell: = a system's own glass plate LIFTS the surface behind it (= the picked cell reads lighter) = and ROUNDS its corners (= the picked cell's corner reads like the surface, = while a flat rectangle's corner reads like its own fill). = ⇒ The two numbers say what the user sees: = a glass capsule, = or a flat block. = The picked cell's TITLE is measured too (= the ink pixels that differ from that cell's fill). = ⇒ A LAYER CENSUS CANNOT ANSWER THIS: = the plate's `CABackdropLayer` STAYS IN THE TREE even when the strip stops drawing the glass (MEASURED 2026-12-02: = a control that wrote its titles from inside `draw(_:)` kept its `CABackdropLayer`, = and the strip drew as a flat rectangle). = ⇒ The probe carries a copy of the app's own component and REFUSES to report a number when the tree's component differs from that copy (= the house rule: = a number that cannot be tied to the source is worse than no number). | `plate_rgb`, `neighbour_rgb`, `corner_rgb`, `surface_rgb`, `plate_delta`, `corner_delta`, `title_ink_px`, `capture_is_the_strip_window`, = one set per reading (= at launch, = and after the pick moves) | `b37227c5e7` |
 
 ## Recorded measurement
 
@@ -492,6 +493,41 @@ Three things in that run are worth reading together:
   belong to this run's PID. A crash of another copy of the app is
   neither.
 
+### `tab_picker_glass_plate.sh`
+
+Taken against commit `b37227c5e7`, = with the app's own component carried
+by the probe, = hosted in a real on-screen window over the calibrated green.
+
+```
+Tools/wenshu-devtool/probes/tab_picker_glass_plate.sh
+```
+
+```
+probe: tab_picker_glass_plate
+component: /Volumes/ANAN/Engineering/wenshu/Sources/WenshuApp/Shared/UI/WenshuTabPicker.swift
+tree: b37227c5e711
+at_launch: plate_rgb=(43,169,94) neighbour_rgb=(39,151,84) corner_rgb=(34,148,81) surface_rgb=(35,149,81) plate_delta=21.5 corner_delta=6.3 title_ink_px=144
+after_pick: plate_rgb=(38,150,83) neighbour_rgb=(43,169,94) corner_rgb=(35,149,81) surface_rgb=(35,149,81) plate_delta=22.4 corner_delta=25.6 title_ink_px=154
+capture_is_the_strip_window: true
+```
+
+⇒ ⇒ ⇒ THE READING, = AND WHAT IT PROVES: = the picked cell's fill reads
+21.5 apart from its neighbour (= the plate LIFTS the surface behind it)
+= and its corner reads 6.3 from the neighbour (= the corner is NOT
+filled, = so the plate is ROUNDED) = = = which is the glass capsule the
+user sees. = The picked cell carries 144 ink pixels (= its own name).
+
+⇒ ⇒ ⇒ AND THE SAME PROBE ON THE COMPONENT THAT HAD THE REGRESSION:
+= the same reading was `(61,159,99)` with `corner_delta=12.6` (= the
+fill lifts the surface, = but the corner is filled too, = so the plate is
+a flat rectangle, = and the glass is gone) = = = MEASURED 2026-12-02, = on
+the tree that carried the `draw(_:)` override.
+
+⇒ ⇒ ⇒ AND THE LAYER TREE COULD NOT SEE IT: = that tree's control kept
+its `CABackdropLayer` (= the layer that carries the glass) = = = so a
+layer census read the glass as PRESENT while the strip drew a flat
+rectangle. = ⇒ A probe that reads the layer tree answers a different
+question than the one a user asks.
 ## The constraint a probe that launches the app must obey
 
 A probe that starts the app owns ONE process: the one it started, and it
