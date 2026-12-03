@@ -247,6 +247,24 @@ extension NativeTextViewCoordinator {
         return wideTableAnchorRanges
     }
 
+    /// ⇒ ⇒ ⇒ AND THE LAYOUT CLAIM HAS ITS OWN OWNER: = = the document's
+    /// layout is settled once per document, = = and that is the viewport's
+    /// business, = = not the overlay's. = = ⇒ ⇒ So it is claimed here, = =
+    /// and a host that listens to nothing still gets a settled document.
+    func ensureDocumentLayoutIfNeeded(textView: NSTextView) {
+        // One-shot full-document layout per document; fixes stale Y from TextKit 2's lazy layout without per-update cost.
+        // Not on open: `rebuildTextStorageAndStyle` claims the flag up front, its own ensureLayout is this one.
+        guard !didEnsureLayoutForCurrentDocument, let tlm = textView.textLayoutManager else { return }
+        tlm.ensureLayout(for: tlm.documentRange)
+        didEnsureLayoutForCurrentDocument = true
+        // ⇒ ⇒ ⇒ AND THE CLAIM TRAVELS WITH THE LAYOUT THAT MADE IT TRUE: = =
+        // this walk laid the whole document out, = = so every fragment's Y is
+        // final, = = and the prefix above any viewport is settled. = = ⇒ ⇒ A
+        // width change retires the claim and marks this one-shot as owed, = =
+        // and the call that lays the document out claims the prefix again.
+        (textView as? NativeTextView)?.noteDocumentLayoutSettled()
+    }
+
     func parsedDocument(for text: String, edit: ParseEditDescriptor? = nil) -> ParsedDocument {
         let length = (text as NSString).length
         if let cachedParsedDocument, cachedParsedLength == length {
@@ -255,7 +273,11 @@ extension NativeTextViewCoordinator {
             // Generation moved but the text may still be identical (e.g. an
             // attribute-only pass): confirm via NSString.isEqual (a byte
             // compare — the bridged Swift `==` walked 139k chars per keystroke).
-            if let cachedParsedText, (cachedParsedText as NSString).isEqual(to: text) {
+            //
+            // ⇒ ⇒ ⇒ AND THE TEXT TO COMPARE IS THE PARSE'S OWN: = = the parse
+            // holds the text its ranges address, = = so the compare reads that
+            // text = = and the compare needs no second copy of the document.
+            if cachedParsedDocument.nsText.isEqual(to: text as NSString) {
                 cachedParseGeneration = parseGeneration
                 return cachedParsedDocument
             }
@@ -317,6 +339,7 @@ extension NativeTextViewCoordinator {
         let parsed = ParsedDocument(
             tokens: tokens,
             blocks: parseState.currentBlocks,
+            nsText: nsText,
             codeTokens: codeTokens,
             latexTokens: latexTokens,
             blockLatexTokens: blockLatexTokens,
@@ -331,7 +354,6 @@ extension NativeTextViewCoordinator {
                 table: tableIdx, code: codeTokens),
             version: parsedDocumentVersion
         )
-        cachedParsedText = text
         cachedParsedLength = length
         cachedParseGeneration = parseGeneration
         cachedParsedDocument = parsed
@@ -409,10 +431,13 @@ extension NativeTextViewCoordinator {
     }
 
     func restyleParagraphs(_ paragraphs: [NSRange], in textView: NSTextView) {
-        let docText = textView.string      // one O(doc) bridge, reused below
+        let docText = textView.string      // one O(doc) read, reused below
         let parsed = parsedDocument(for: docText)
         let tokens = parsed.tokens
-        let nsText = docText as NSString
+        // ⇒ ⇒ ⇒ AND THE TEXT IS THE PARSE'S: = = the parse holds the text
+        // its ranges address, = = so this path reads that text = = and does
+        // not bridge the whole document a second time.
+        let nsText = parsed.nsText
         activeTokenIndices = activeTokenIndices(
             parsed: parsed,
             selection: textView.selectedRange(),
@@ -423,26 +448,42 @@ extension NativeTextViewCoordinator {
                         classified: parsed.classified, blocks: parsed.blocks)
     }
 
+    /// The parse this coordinator already holds, when it still describes the
+    /// text in the view.
+    ///
+    /// ⇒ ⇒ ⇒ AND THIS IS THE ONE PLACE THAT SAYS SO: = = the view's own
+    /// length answers "is the held parse still the view's parse", = = and the
+    /// generation answers "has anything been edited since", = = so a path
+    /// that needs the document's parse does not take the document out of the
+    /// storage to ask for it.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE TEXT COMES WITH THE PARSE: = = the parse's ranges and
+    /// the text they address are one document, = = so a caller that reads a
+    /// range out of them reads the text the parse was made from.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE TEXT IS BRIDGED ONCE: = = the parse carries the
+    /// `NSString` it was built from, = = so a path that reads a range of
+    /// the document reads THAT text = = and does not bridge the whole
+    /// document again to do it.
+    func heldParse(for textView: NSTextView) -> ParsedDocument? {
+        guard cachedParseGeneration == parseGeneration,
+              cachedParsedLength == textView.textStorage?.length,
+              let cachedParsedDocument else { return nil }
+        return cachedParsedDocument
+    }
+
     /// Width changes cannot alter non-table Markdown styling. Reuse the
     /// current parse and its indexed table paragraphs, then run only the table
     /// renderer so a resize does not traverse the generic AST or unrelated
     /// image passes.
     func restyleTablesForWidthChange(in textView: NSTextView) -> [NSRange] {
-        let documentText: String
-        let parsed: ParsedDocument
-        if cachedParseGeneration == parseGeneration,
-           cachedParsedLength == textView.textStorage?.length,
-           let cachedParsedText,
-           let cachedParsedDocument {
-            documentText = cachedParsedText
-            parsed = cachedParsedDocument
-        } else {
-            documentText = textView.string
-            parsed = parsedDocument(for: documentText)
-        }
+        let parsed = heldParse(for: textView) ?? parsedDocument(for: textView.string)
         guard !parsed.tableParagraphRanges.isEmpty else { return [] }
 
-        let nsText = documentText as NSString
+        // ⇒ ⇒ ⇒ AND THE TEXT IS THE PARSE'S: = = the parse holds the text
+        // its ranges address, = = so a resize reads that text = = and does
+        // not copy the whole document into a second `NSString`.
+        let nsText = parsed.nsText
         activeTokenIndices = activeTokenIndices(
             parsed: parsed,
             selection: textView.selectedRange(),
@@ -455,7 +496,7 @@ extension NativeTextViewCoordinator {
             tokens: parsed.tokens,
             classified: parsed.classified,
             blocks: parsed.blocks,
-            sourceText: documentText,
+            sourceText: nsText as String,
             content: .tables
         )
     }

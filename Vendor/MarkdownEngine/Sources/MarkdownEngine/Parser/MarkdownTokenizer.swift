@@ -17,17 +17,27 @@ enum MarkdownTokenizer {
 
     // MARK: - Code Block Helpers
 
-    static func extractLanguage(from token: MarkdownToken, in text: String) -> String? {
-        guard token.kind == .codeBlock,
-              let openingMarker = token.markerRanges.first,
-              openingMarker.length > 4 else { return nil }
+    /// The language a fenced block declares.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE FENCE CARRIES IT: = = the opening fence line is the
+    /// block's own header (= = "```swift"), = = so the language is the
+    /// text between the backticks and the line break. = = ⇒ ⇒ The
+    /// document is not read here at all, = = so a block's language costs
+    /// the length of its fence = = and not the length of the document.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE ANSWER IS THE ONE THE DOCUMENT GAVE: = = the fence
+    /// IS the document's own text at the opening marker's range, = = and
+    /// the language is read out of it exactly where it was read out of
+    /// the document before (= = after the three backticks, = = and
+    /// without the line break).
+    static func extractLanguage(from token: MarkdownToken, fence: String) -> String? {
+        guard token.kind == .codeBlock else { return nil }
 
-        let nsText = text as NSString
-        let langRange = NSRange(location: openingMarker.location + 3, length: openingMarker.length - 4)
+        let nsFence = fence as NSString
+        guard nsFence.length > 4 else { return nil }
 
-        guard langRange.location + langRange.length <= nsText.length else { return nil }
-
-        let langString = nsText.substring(with: langRange).trimmingCharacters(in: .whitespacesAndNewlines)
+        let langRange = NSRange(location: 3, length: nsFence.length - 4)
+        let langString = nsFence.substring(with: langRange).trimmingCharacters(in: .whitespacesAndNewlines)
         return langString.isEmpty ? nil : langString
     }
 }

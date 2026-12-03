@@ -398,6 +398,10 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
                 context.coordinator.fixWritingToolsChildWindowIfNeeded(textView: textView)
             }
             scrollView.clampToInsets()
+            // ⇒ ⇒ ⇒ AND THE TICK'S DOCUMENT WORK IS ZERO: = = the caret
+            // rect and the code-block overlay both read the document the
+            // editor already holds, = = so a tick derives nothing from the
+            // document it is scrolling.
             context.coordinator.refreshActiveLinkCaretRect()
             context.coordinator.updateCodeBlockSelection(textView: textView)
         }

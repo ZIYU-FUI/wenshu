@@ -175,7 +175,33 @@ public final class NativeTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// nil = no span, use the theme.
     var resolvedCaretColor: NSColor?
 
-    var cachedCodeBlockTokens: [(index: Int, token: MarkdownToken)] = []
+    /// The document the code-block overlay describes: the fenced blocks and
+    /// the text their ranges address.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE PAIRS AND THE TEXT ARE ONE DOCUMENT: = = the parse
+    /// holds both, = = so a block's own text and its language come out of
+    /// the same document. = = ⇒ ⇒ A block's language costs the length of
+    /// its own fence, = = and not the length of the document.
+    ///
+    /// ⇒ ⇒ ⇒ AND IT IS THE DOCUMENT THE DELEGATE HANDED OVER: = = the
+    /// delegate parses the text it changed and hands that parse over, = = so
+    /// the overlay's answer and the editor's answer are one document. = = ⇒ ⇒
+    /// A scroll tick reads it (= = it derives nothing), = = and the tick's
+    /// own document work is therefore zero.
+    struct CodeBlockOverlayDocument {
+        /// The fenced blocks, with the index each one has among the parse's
+        /// tokens (= the index the active-token set speaks in).
+        let pairs: [(index: Int, token: MarkdownToken)]
+        /// The text those pairs' ranges address.
+        let text: NSString
+    }
+    /// The overlay's document (= nil = the overlay has nothing to describe
+    /// yet, = = which is the case until the delegate hands one over).
+    var cachedCodeBlockOverlay: CodeBlockOverlayDocument?
+    /// The code-block pairs the overlay publishes.
+    var cachedCodeBlockTokens: [(index: Int, token: MarkdownToken)] {
+        cachedCodeBlockOverlay?.pairs ?? []
+    }
     /// Dedupe key of the last emitted code-block selections — identical
     /// (parse version, scroll, width, active-code set) means identical output,
     /// so the second per-keystroke invocation can skip the geometry work.
@@ -184,7 +210,13 @@ public final class NativeTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// still re-derives when the viewport moves (the copy buttons have to follow
     /// the text), but an identical result is not worth a state write in the host.
     var lastEmittedCodeBlockSelections: [CodeBlockSelection]?
-    var cachedParsedText: String?
+    /// The parse this coordinator holds, and the text it was built from.
+    ///
+    /// ⇒ ⇒ ⇒ AND THE PARSE CARRIES ITS TEXT: = = the tokens' ranges
+    /// address the text they were parsed from, = = so a path that reads a
+    /// range out of them reads THAT text, = = and the whole document is
+    /// bridged ONCE (= = where the parse is built) = = instead of once per
+    /// path that wants a range of it.
     var cachedParsedDocument: ParsedDocument?
     /// Monotonic edit counter: bumped whenever the text storage can have
     /// changed. Lets `parsedDocument` return cache hits in O(1) instead of an
@@ -236,6 +268,12 @@ public final class NativeTextViewCoordinator: NSObject, NSTextViewDelegate {
         /// so DocumentAST.parse consumes it instead of re-deriving blocks
         /// (full buffer re-extraction + memcmp per keystroke).
         let blocks: [Block]
+        /// ⇒ ⇒ ⇒ AND THE PARSE CARRIES ITS TEXT: = = the tokens' ranges
+        /// address the text they were parsed from, = = so a path that reads
+        /// a range out of them reads THAT text. = = ⇒ ⇒ The bridge is made
+        /// once, = = where the parse is built, = = and every path that
+        /// needs the document's text takes it from here.
+        let nsText: NSString
         let codeTokens: [MarkdownToken]
         let latexTokens: [MarkdownToken]
         let blockLatexTokens: [MarkdownToken]

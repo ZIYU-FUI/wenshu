@@ -19,19 +19,34 @@ extension NativeTextViewCoordinator {
             return
         }
 
+        // ⇒ ⇒ ⇒ AND THE OVERLAY DESCRIBES ONE DOCUMENT: = = the code-block
+        // pairs and the text their ranges address are one document, = = and
+        // the parse holds both. = = ⇒ ⇒ A block's language is read out of
+        // its own fence, = = so one block costs the length of that block, = =
+        // and not the length of the document.
+        //
+        // ⇒ ⇒ ⇒ AND THE DOCUMENT IS THE ONE THE DELEGATE HANDED OVER: = =
+        // the delegate parses the text it changed and hands that parse over,
+        // = = so the overlay's answer and the editor's answer are one
+        // document. = = ⇒ ⇒ A scroll tick reads it (= = it derives
+        // nothing), = = and the tick's own document work is therefore zero.
+        //
+        // ⇒ ⇒ ⇒ AND THE EXIT IS THE ENGINE'S OWN: = = a call that carries a
+        // parse always goes on, = = and a call without one goes on only when
+        // the cache holds blocks. = = ⇒ ⇒ The engine's layout claim sits
+        // behind this exit, = = so the exit decides whether that claim is
+        // reached = = and a width change (which retires the settled band)
+        // must not find the claim re-armed behind it.
         if let parsed {
-            // Indexed pairs come from the parse's single classification pass —
-            // no per-call full-token filter.
-            cachedCodeBlockTokens = parsed.codeBlockTokensWithIndices
-        } else if cachedCodeBlockTokens.isEmpty {
-            // The common document (no fenced block in it) lands here on EVERY
-            // scroll tick, so this early exit is where the tick's publish cost
-            // actually is.
+            cachedCodeBlockOverlay = CodeBlockOverlayDocument(
+                pairs: parsed.codeBlockTokensWithIndices,
+                text: parsed.nsText)
+        } else if cachedCodeBlockOverlay?.pairs.isEmpty ?? true {
             publishCodeBlockSelections([])
             return
         }
+        guard let overlay = cachedCodeBlockOverlay else { return }
 
-        let nsText = textView.string as NSString
         let scrollOffset = textView.enclosingScrollView?.contentView.bounds.origin ?? .zero
 
         // Identical inputs → identical selections. The delegate path calls
@@ -58,15 +73,31 @@ extension NativeTextViewCoordinator {
             lastCodeSelKey = nil
         }
 
-        // One-shot full-document layout per document; fixes stale Y from TextKit 2's lazy layout without per-update cost.
-        // Not on open: `rebuildTextStorageAndStyle` claims the flag up front, its own ensureLayout is this one.
-        if !didEnsureLayoutForCurrentDocument, let tlm = textView.textLayoutManager {
-            tlm.ensureLayout(for: tlm.documentRange)
-            didEnsureLayoutForCurrentDocument = true
-            // That walk covered the whole document, so the scroll ticks may start
-            // their layout at the viewport instead of re-walking from the head.
-            (textView as? NativeTextView)?.noteDocumentLayoutSettled()
-        }
+        // ⇒ ⇒ ⇒ AND THE ONE-SHOT LAYOUT STAYS WHERE THE ENGINE PUT IT: = =
+        // the document's layout is settled once per document, = = and the
+        // engine claims it here = = where the overlay's own pass reaches it.
+        // = = ⇒ ⇒ A tick that re-claimed it would re-arm the settled band a
+        // width change retired, = = and the tick that should have walked
+        // from the head would walk nothing.
+        ensureDocumentLayoutIfNeeded(textView: textView)
+
+        // ⇒ ⇒ ⇒ NO LISTENER, NO OVERLAY: = = the selections are handed to
+        // the host's overlay, = = and a host that has no overlay must not pay
+        // for the geometry. = = ⇒ ⇒ The scroll tick calls this on every
+        // frame, = = and the geometry is the tick's largest cost.
+        guard onCodeBlockSelectionChange != nil else { return }
+
+        // ⇒ ⇒ ⇒ THE TEXT IS THE OVERLAY'S OWN, NOT A COPY OF THE DOCUMENT:
+        // = = the document was built from that text, = = and it kept it, = =
+        // so the ranges below address the text the document was made from.
+        // = = ⇒ ⇒ A tick reads that text, = = and does not copy the
+        // document out of the view to do it.
+        let nsText = overlay.text
+        // The overlay's pairs can be one async hop older than the view (a
+        // document swap queued its update): the view's own length says
+        // whether they still fit, = = and that answer costs nothing.
+        guard let liveLength = textView.textStorage?.length else { return }
+        let fits = min(liveLength, nsText.length)
 
         // Only on-screen code blocks have a visible copy button. Computing a
         // viewRect (and copying the code) for every block in the document is
@@ -79,23 +110,29 @@ extension NativeTextViewCoordinator {
             return NSRange(location: start, length: tlm.offset(from: vp.location, to: vp.endLocation))
         }()
 
-        let selections: [CodeBlockSelection] = cachedCodeBlockTokens.compactMap { originalIndex, token in
+        let selections: [CodeBlockSelection] = overlay.pairs.compactMap { originalIndex, token in
             guard !activeTokenIndices.contains(originalIndex) else { return nil }
             // Cached tokens can be stale for one async hop after a document swap
             // (shorter new text, queued update still holding the old parse). Skip
-            // out-of-bounds tokens; the next parse refreshes the cache.
-            guard NSMaxRange(token.range) <= nsText.length,
-                  NSMaxRange(token.contentRange) <= nsText.length else { return nil }
+            // out-of-bounds tokens; the next parse refreshs the cache.
+            guard NSMaxRange(token.range) <= fits,
+                  NSMaxRange(token.contentRange) <= fits else { return nil }
             if let visibleRange, NSIntersectionRange(token.range, visibleRange).length == 0 { return nil }
             guard var boundingRect = textView.viewRect(forCharacterRange: token.range, using: layoutBridge) else { return nil }
 
             boundingRect.origin.x = textView.frame.origin.x + textView.textContainerOrigin.x - scrollOffset.x
             boundingRect.size.width = textContainer.containerSize.width
 
+            // ⇒ ⇒ ⇒ THE FENCE CARRIES THE LANGUAGE: = = the language is
+            // the text between the fence and its line break, = = so the
+            // fence's own text answers it. = = ⇒ ⇒ The lookup reads the
+            // fence, = = and the block's own text is already read, = = so
+            // one block costs its own length.
+            let fence = token.markerRanges.first.map { nsText.substring(with: $0) } ?? ""
             return CodeBlockSelection(
                 id: originalIndex,
                 rect: boundingRect,
-                language: MarkdownTokenizer.extractLanguage(from: token, in: textView.string),
+                language: MarkdownTokenizer.extractLanguage(from: token, fence: fence),
                 code: nsText.substring(with: token.contentRange)
             )
         }

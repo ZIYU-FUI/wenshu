@@ -24,8 +24,19 @@ extension NativeTextViewCoordinator {
     }
 
     func inlinePreviewRect(in tv: NSTextView) -> CGRect? {
-        let nsText = tv.string as NSString
-        let parsed = parsedDocument(for: tv.string)
+        // ⇒ ⇒ ⇒ THE TICK'S OWN WORK: = = the parse is the one the
+        // coordinator holds, = = and the text is the one that parse was
+        // built from (= = the two are one document). = = ⇒ ⇒ The old
+        // path read the view's string TWICE (= = once for the text and
+        // once for the parse's cache check), = = and each read copied
+        // the whole document out of the view.
+        //
+        // ⇒ ⇒ ⇒ AND A STALE PARSE IS NOT RE-PARSED HERE: = = the edit
+        // path re-parses the text it changed, = = so the held parse is
+        // the one the editor is showing. = = ⇒ ⇒ A tick reads the parse
+        // the editor holds, = = and a tick does not parse.
+        guard let parsed = heldParse(for: tv) else { return nil }
+        let nsText = parsed.nsText
         let selectionLocation = tv.selectedRange().location
         guard let inlineContext = inlineTokenContext(
             at: selectionLocation,
