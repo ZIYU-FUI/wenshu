@@ -22,7 +22,7 @@ struct EditorBottomChromeTests {
     /// The production source's code (= the house's shared mask, = = so a
     /// comment that names a symbol neither satisfies nor breaks a gate).
     private static func code(of relativePath: String) throws -> String {
-        SourceCodeMask.code(of: try SourceLocator.read(relativePath))
+        try SourceCodeMask.code(of: SourceLocator.read(relativePath))
     }
 
     /// T-03 ships `EditorStatusBarView` (= the bottom chrome band of

@@ -452,6 +452,7 @@ final class EditorTab: Identifiable {
             wordCount = WordCounter.charactersNoSpaces(draft)
         }
     }
+
     /// The tab's count (= the characters, no spaces, = = of the text the
     /// tab holds).
     var wordCount: Int
@@ -519,7 +520,7 @@ final class EditorTab: Identifiable {
         self.id = id
         self.documentPath = documentPath
         self.draft = draft
-        self.wordCount = WordCounter.charactersNoSpaces(draft)
+        wordCount = WordCounter.charactersNoSpaces(draft)
         self.originalBody = originalBody
         self.mode = mode
         self.sourceScope = nil

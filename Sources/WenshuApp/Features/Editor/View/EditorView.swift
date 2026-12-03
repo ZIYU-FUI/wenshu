@@ -274,9 +274,9 @@ struct EditorView: View {
             // … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
             // background (= inherits from the column = no nested layering).
         }
-        // on editor zone mount, seed AppState.editorWordCount with the
-        // … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-        // reactive state at view mount).
+        // the mount upgrades any preview tab to edit mode and starts the file
+        // watcher for the active tab; the count the chrome reads is the number
+        // that tab carries, measured where that tab's text changes.
         .onAppear { onEditorAppear() }
         // 'chattop bar 3 tab, editortop bar ': REVERTED (= (see OOB.md
         // … (= 9 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)

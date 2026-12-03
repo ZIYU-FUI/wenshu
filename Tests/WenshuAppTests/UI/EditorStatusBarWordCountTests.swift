@@ -10,11 +10,13 @@
 //  and the number the counter produced cannot drift apart, = = and no
 //  document is scanned on a body pass.
 //
-//  Coverage (= 4 tests):
+//  Coverage (= 6 tests):
 //    1.  the bar renders the count the editor's counter produced
 //    2.  the bar renders a count no scan of any document could produce
 //    3.  the bar's own source holds no measure
 //    4.  the bar's RENDERED pixels carry the count it is given
+//    5.  the count has one owner in the tree (= where the number lives)
+//    6.  the tab carries the count of its own text (= what it holds)
 //
 //  ⇒ ⇒ ⇒ ⇒ ⇒ AND WHY #3 AND #4 BOTH EXIST: = = the label property and
 //  the pixels are two different observables, = = and a body that
@@ -122,6 +124,38 @@ struct EditorStatusBarWordCountTests {
             writing == ["Sources/WenshuApp/Shared/State/AppState.swift"],
             "the tab's own file is the only file that writes the count (= a second owner would leave every other gate green): \(writing)"
         )
+    }
+
+    /// ⇒ ⇒ AND THE OWNER HOLDS ITS TAB'S OWN NUMBER: = the tree check above
+    /// says WHERE the count lives, = and this says WHAT it holds: = the number
+    /// on a tab is the count of THAT tab's text, = so a tab that is not on
+    /// screen keeps its own number, = and the number a switch lands on is
+    /// the count of the text the tab it landed on carries.
+    @MainActor
+    @Test("the tab carries the count of its own text")
+    func theTabCarriesItsOwnCount() {
+        let shown = "林怉玉进贾府， the quick brown fox.\n"
+        let other = "山雨欲来风满楼"
+        #expect(WordCounter.charactersNoSpaces(shown) == 24,
+                "the fixture counts to the number this test holds")
+        #expect(WordCounter.charactersNoSpaces(other) == 7,
+                "the second fixture counts differently")
+        let first = EditorTab(id: UUID(), documentPath: nil, draft: shown,
+                              originalBody: shown)
+        let second = EditorTab(id: UUID(), documentPath: nil, draft: other,
+                               originalBody: other)
+        #expect(first.wordCount == 24,
+                "a tab is built carrying the count of the text it holds")
+        #expect(second.wordCount == 7,
+                "another tab carries its own number, not the first one's")
+        // The measure runs where the text changes, = so writing a tab moves
+        // that tab's own number (= and the count is not a slot the view
+        // keeps beside the tabs).
+        first.draft += other
+        #expect(first.wordCount == 24 + 7,
+                "writing the text moves the count the same tab carries")
+        #expect(second.wordCount == 7,
+                "writing one tab cannot move the number another tab holds")
     }
 
     /// ⇒ ⇒ ⇒ **⇒ AND THE PIXELS** (= = what the reader actually sees):
