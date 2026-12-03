@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/EditorActions.swift
+// Sources/WenshuApp/Features/Editor/Service/EditorActions.swift
 //
 // SMC ticket 003 -- editor action functions that close the
 // confirmed red paths from the SMC audit. All three are

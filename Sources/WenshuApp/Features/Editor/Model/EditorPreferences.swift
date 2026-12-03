@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/EditorPreferences.swift
+// Sources/WenshuApp/Features/Editor/Model/EditorPreferences.swift
 //
 // Host-side preferences surface for the markdown editor (= T-12).
 // Each preference is an `@AppStorage` getter (= SwiftUI-aware

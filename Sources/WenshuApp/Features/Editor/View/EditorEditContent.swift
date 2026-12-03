@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Views/Workspace/EditorEditContent.swift
+// Sources/WenshuApp/Features/Editor/View/EditorEditContent.swift
 //
 // The SwiftUI live-edit surface for the editor pane. Wraps
 // `nodes-app/swift-markdown-engine` (TextKit 2) via

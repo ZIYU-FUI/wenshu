@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Views/Workspace/PreviewPane.swift Deferred per spec:
+// Sources/WenshuApp/Features/Editor/View/PreviewPane.swift Deferred per spec:
 // ViewInspector test coverage is deferred (= the view has 3 distinct scope states
 // + 3 sub-view modes; = mocking all of them exceeds a single commit's scope).
 // This file is a documented deferral, not dead code. Scope model:

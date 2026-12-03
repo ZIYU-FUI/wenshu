@@ -69,7 +69,7 @@ struct EditorViewTests {
         let endOfStruct = section.range(of: "struct EditorPaperCanvas")?.lowerBound
             ?? section.endIndex
         let editorPlaceholderSection = String(section[..<endOfStruct])
-        #expect(editorPlaceholderSection.contains("@Environment(AppState.self) private var appState"),
+        #expect(editorPlaceholderSection.contains("@Environment(AppState.self) var appState"),
                 "EditorView must read AppState from environment (= v0.34 B-24)")
         #expect(editorPlaceholderSection.contains("@Environment(BookStore.self) var bookStore"),
                 "EditorView must read BookStore from environment (= v0.39 ticket 001)")
@@ -93,7 +93,7 @@ struct EditorViewTests {
 
         #expect(codeRegion.contains("private var mode: EditorMode {"),
                 "EditorView must declare private var mode: EditorMode computed (= v0.34 B-24)")
-        #expect(codeRegion.contains("appState.openTabs.first(where: { $0.id == appState.activeTabId })?.mode ?? .preview"),
+        #expect(codeRegion.contains("appState.activeTab?.mode ?? .preview"),
                 "EditorView mode must read from active tab (= v0.34 B-24 Safari behavior)")
     }
 
@@ -315,15 +315,16 @@ struct EditorViewTests {
         // the single owner of the auto-save Task lifecycle).
     }
 
-    @Test("activeTab / activeTabIndex resolve from appState.openTabs (= v0.34 B-24)")
+    @Test("the active tab has one owner (= the store's answer)")
     func activeTabResolvedFromOpenTabs() throws {
+        let store = try SourceLocator.read("Sources/WenshuApp/Shared/State/AppState+Tabs.swift")
+        #expect(store.contains("var activeTab: EditorTab? {"),
+                "the store must declare activeTab: EditorTab? computed (= nil when no tabs open)")
+        #expect(store.contains("openTabs.first { $0.id == activeTabId }"),
+                "the active tab must be located by activeTabId in openTabs")
         let code = try editorPlaceholderCodeRegion(readEditorViewSource())
-        #expect(code.contains("var activeTab: EditorTab? {"),
-                "EditorView must declare activeTab: EditorTab? computed (= nil when no tabs open)")
-        #expect(code.contains("private var activeTabIndex: Int? {"),
-                "EditorView must declare activeTabIndex computed (= nil when no tabs open)")
-        #expect(code.contains("appState.openTabs.firstIndex(where: { $0.id == appState.activeTabId })"),
-                "activeTabIndex must lookup by activeTabId in appState.openTabs")
+        #expect(!code.contains("var activeTabIndex: Int? {"),
+                "the view must not keep a second answer for the active tab's place")
     }
 
     @Test("EditorPersistence.save uses atomically: true write option (= data integrity + v1.70 T2b)")
@@ -452,8 +453,9 @@ struct EditorViewTests {
             || code.contains("ForEach(appState.openTabs)")
         let locatesActiveTab = code.contains("if let active = appState.openTabs.first")
             || code.contains("first(where: { $0.id == appState.activeTabId })")
+            || code.contains("appState.activeTab")
         #expect(iteratesAllTabs || locatesActiveTab,
-                "EditorView body must either iterate openTabs (= ForEach) or locate the active tab via openTabs.first(where:)")
+                "EditorView body must either iterate openTabs (= ForEach) or read the active tab from the store")
     }
 
 

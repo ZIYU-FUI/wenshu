@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/WenshuEditorServicesFactory.swift Factory + bus builder for
+// Sources/WenshuApp/Features/Editor/Service/WenshuEditorServicesFactory.swift Factory + bus builder for
 // the markdown editor.
 import Foundation
 import MarkdownEngine
@@ -7,7 +7,7 @@ import MarkdownEngineLatex
 
 enum WenshuEditorServicesFactory {
     /// Build a MarkdownEditorConfiguration. The bus defaults to
-    /// .default; callers pass MarkdownEditorBus.buildWenshu() to
+    /// .default; callers pass MarkdownEditorBus.wenshu to
     /// activate format / find / replace routing. Preferences
     /// default to `.live` (= the AppStorage-backed snapshot; =
     /// the factory always sees the user's current settings).
@@ -217,8 +217,12 @@ enum WenshuEditorServicesFactory {
 
 // MARK: - MarkdownEditorBus construction
 extension MarkdownEditorBus {
-    static func buildWenshu() -> MarkdownEditorBus {
-        MarkdownEditorBus(
+    /// The host's bus (= the notification names the editor's own commands
+    /// travel on).
+    ///
+    /// The names never change (= = they are the editor's own channels), = =
+    /// so the bus is built once and every surface reads this one.
+    static let wenshu = MarkdownEditorBus(
             applyBoldRequest: Notification.Name("com.wenshu.editor.applyBoldRequest"),
             applyItalicRequest: Notification.Name("com.wenshu.editor.applyItalicRequest"),
             applyHeadingRequest: Notification.Name("com.wenshu.editor.applyHeadingRequest"),
@@ -242,5 +246,4 @@ extension MarkdownEditorBus {
             replaceCurrent: Notification.Name("com.wenshu.editor.replaceCurrent"),
             replaceAll: Notification.Name("com.wenshu.editor.replaceAll")
         )
-    }
 }

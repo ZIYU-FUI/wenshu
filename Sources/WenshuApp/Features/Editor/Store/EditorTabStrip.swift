@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/EditorTabStrip.swift … (= 27 rationale lines
+// Sources/WenshuApp/Features/Editor/Store/EditorTabStrip.swift … (= 27 rationale lines
 // collapsed; = A112 docblock collapse per §1.8) SwiftUI diffing).
 import SwiftUI
 

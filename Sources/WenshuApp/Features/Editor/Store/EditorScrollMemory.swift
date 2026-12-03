@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/EditorScrollMemory.swift
+// Sources/WenshuApp/Features/Editor/Store/EditorScrollMemory.swift
 //
 // Host-side persistence layer for the engine's scroll-memory
 // surfaces (= T-13). The engine exposes 3 closures

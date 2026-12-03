@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/ReferenceLibraryWikiLinkResolver.swift
+// Sources/WenshuApp/Features/Editor/Model/ReferenceLibraryWikiLinkResolver.swift
 //
 // WikiLinkResolver conformance that searches wenshu's
 // reference-library 4-layer structure for entities matching the

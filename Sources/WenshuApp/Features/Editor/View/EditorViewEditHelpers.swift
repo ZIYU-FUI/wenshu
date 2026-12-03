@@ -7,8 +7,8 @@
 //  into this dedicated cross-file `extension EditorView` module).
 //
 //  Why extracted (= §6.6 god-class split + discoverability): the main
-//  `struct EditorView: View` is 1017 LOC = 1.7x the 600-LOC cap. The
-//  3 edit helpers are a single concern (= "small text-edit operations
+//  `struct EditorView: View` carries the zone's own view, and the 3
+//  edit helpers are a single concern (= "small text-edit operations
 //  on the editor's text view"). Putting them in a dedicated file
 //  named after the concern (= EditorViewEditHelpers.swift) lets the
 //  next reader find the edit logic by name.
@@ -29,7 +29,7 @@ extension EditorView {
     /// migrated to `EditorPersistence`. `saveDraft` is now a 3-line thin call
     /// site (= wire originalBody = draft → write to disk → mark clean).
     func saveDraft() {
-        guard let tab = activeTab else { return }
+        guard let tab = appState.activeTab else { return }
         originalBody = draft
         // editor-mvvm T2b: B-22 dirty-transition cleanup = mark the document
         // clean (= cancels any pending auto-save Task via

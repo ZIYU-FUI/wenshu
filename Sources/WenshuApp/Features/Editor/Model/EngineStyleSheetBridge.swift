@@ -147,6 +147,26 @@ enum EngineStyleSheetBridge {
         return style
     }
 
+    /// The engine's configuration with the SHEET's own values on it.
+    ///
+    /// The sheet's values ride on the configuration (= the heading face
+    /// and the ladder, = = the paragraph spacing, = = the quote, = = the
+    /// note and the captions), = = so one call puts them all there, = =
+    /// and no caller spells them out one by one.
+    static func configuration(
+        for sheet: BookStyleSheet,
+        applyingTo base: MarkdownEditorConfiguration
+    ) -> MarkdownEditorConfiguration {
+        var configuration = base
+        configuration.headings.fontName = headingFontName(for: sheet)
+        configuration.headings.fontMultipliers = headingMultipliers(for: sheet)
+        configuration.paragraph = paragraphStyle(for: sheet)
+        configuration.blockquote = blockquoteStyle(for: sheet)
+        configuration.footnotes = footnoteStyle(for: sheet)
+        configuration.captions = captionStyle(for: sheet)
+        return configuration
+    }
+
     /// The sheet's FINGERPRINT: = what the editor's engine view is
     /// keyed by.
     ///

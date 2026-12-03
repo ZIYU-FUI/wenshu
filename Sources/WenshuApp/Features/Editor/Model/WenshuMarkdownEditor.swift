@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Editor/WenshuMarkdownEditor.swift
+// Sources/WenshuApp/Features/Editor/Model/WenshuMarkdownEditor.swift
 //
 // wenshu-side wrapper for swift-markdown-engine. Forwards link-click
 // callbacks to the engine's NativeTextViewWrapper.
@@ -21,39 +21,12 @@ struct WenshuMarkdownEditor: View {
     /// no sheet reads the print baseline (= the model's own
     /// `effectiveStyleSheet`), = so the editor never invents a sheet of
     /// its own.
+    ///
+    /// The cache owns the answer (= the configuration it holds carries
+    /// this same sheet), = = so the sheet is read once per pass and not
+    /// once per question.
     private var styleSheet: BookStyleSheet {
-        guard let bookID = bookStore.selectedBookId,
-              let book = bookStore.books.first(where: { $0.id == bookID })
-        else { return .default }
-        return book.effectiveStyleSheet
-    }
-
-    /// The engine's configuration, with the SHEET's own values in it.
-    ///
-    /// The engine's per-level heading sizes are MULTIPLIERS of its base
-    /// font (= `headings.fontMultipliers`), = and the sheet's ladder
-    /// holds the printed ABSOLUTE sizes, = so each level is divided by
-    /// the body's size (= `EngineStyleSheetBridge`). = The paragraph
-    /// spacing is the sheet's own (= the line spacing as a factor, =
-    /// the segment spacing as an extra height).
-    ///
-    /// Why not just set NSTextView.font: the engine's renderer reads
-    /// its private `baseFont` (= not NSTextView.font) for markdown
-    /// layout (= NSTextView.font would only affect text outside the
-    /// engine's layout pipeline). = So the base font is set where the
-    /// engine takes it (= `NativeTextViewWrapper`'s `fontName:` and
-    /// `fontSize:`, = below).
-    private var adjustedConfiguration: MarkdownEditorConfiguration {
-        var config = surface.configuration
-        config.headings.fontName = EngineStyleSheetBridge
-            .headingFontName(for: styleSheet)
-        config.headings.fontMultipliers = EngineStyleSheetBridge
-            .headingMultipliers(for: styleSheet)
-        config.paragraph = EngineStyleSheetBridge.paragraphStyle(for: styleSheet)
-        config.blockquote = EngineStyleSheetBridge.blockquoteStyle(for: styleSheet)
-        config.footnotes = EngineStyleSheetBridge.footnoteStyle(for: styleSheet)
-        config.captions = EngineStyleSheetBridge.captionStyle(for: styleSheet)
-        return config
+        EditorConfigurationCache.shared.styleSheet(bookStore: bookStore)
     }
 
     var body: some View {
@@ -119,7 +92,18 @@ struct WenshuMarkdownEditor: View {
     private var engine: some View {
         NativeTextViewWrapper(
             text: $text,
-            configuration: adjustedConfiguration,
+            // The surface's configuration carries the sheet's own values
+            // (= the heading ladder, = = the paragraph spacing, = = the
+            // quote and the note), = = so the engine reads the sheet from
+            // the configuration it is given.
+            //
+            // Why not just set NSTextView.font: the engine's renderer
+            // reads its private `baseFont` (= not NSTextView.font) for
+            // markdown layout (= NSTextView.font would only affect text
+            // outside the engine's layout pipeline). = So the base font
+            // is set where the engine takes it (= `fontName:` and
+            // `fontSize:`, = below).
+            configuration: surface.configuration,
             // Pass fontSize: the heading sizes are ratios of the
             // engine's base, so a base the wrapper picks for itself
             // scales every heading with it. With the sheet's base

@@ -217,6 +217,16 @@ extension AppState {
         }
     }
 
+    /// The tab the user is on (= the one owner of "which tab is active").
+    ///
+    /// The editor's zone reads this one answer (= the mode, = = the draft,
+    /// = = the original body, = = the document path, = = the dirty flag,
+    /// = = the autosave flag), = = so the tabs are scanned once per pass
+    /// and not once per question.
+    var activeTab: EditorTab? {
+        openTabs.first { $0.id == activeTabId }
+    }
+
     /// The book the document in front of the user belongs to, = or nil
     /// when the active tab is a placeholder, = a reference-library card,
     /// or a document opened before a scope was recorded.
@@ -228,7 +238,7 @@ extension AppState {
     /// card grid therefore names that book, = which the sidebar's outline
     /// click alone never did.
     var activeBookId: UUID? {
-        guard let tab = openTabs.first(where: { $0.id == activeTabId }) else { return nil }
+        guard let tab = activeTab else { return nil }
         if case let .bookScope(bookId, _) = tab.sourceScope {
             return bookId
         }

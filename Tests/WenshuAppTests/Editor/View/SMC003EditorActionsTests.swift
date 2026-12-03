@@ -115,9 +115,9 @@ struct SMC003EditorActionsTests {
         try? FileManager.default.removeItem(at: url)
     }
 
-    @Test("MarkdownEditorBus.buildWenshu fills every Notification.Name")
-    func busBuildWenshu() async throws {
-        let bus = MarkdownEditorBus.buildWenshu()
+    @Test("MarkdownEditorBus.wenshu fills every Notification.Name")
+    func busWenshu() {
+        let bus = MarkdownEditorBus.wenshu
         #expect(bus.applyBoldRequest != nil)
         #expect(bus.applyItalicRequest != nil)
         #expect(bus.applyHeadingRequest != nil)
@@ -144,7 +144,7 @@ struct SMC003EditorActionsTests {
 
     @Test("FormatDispatcher applyBold posts bus name")
     func formatBold() async throws {
-        let bus = MarkdownEditorBus.buildWenshu()
+        let bus = MarkdownEditorBus.wenshu
         let format = FormatDispatcher(bus: bus)
         var received = false
         let token = NotificationCenter.default.addObserver(
@@ -157,7 +157,7 @@ struct SMC003EditorActionsTests {
 
     @Test("FindReplaceDispatcher runFind carries query")
     func findQuery() async throws {
-        let bus = MarkdownEditorBus.buildWenshu()
+        let bus = MarkdownEditorBus.wenshu
         let find = FindReplaceDispatcher(bus: bus)
         var capturedQuery: String?
         let token = NotificationCenter.default.addObserver(

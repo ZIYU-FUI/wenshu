@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Views/Workspace/EditorView.swift Editor placeholder shown when no
+// Sources/WenshuApp/Features/Editor/View/EditorView.swift Editor placeholder shown when no
 // … (= 9 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
 // behavior change).
 import MarkdownEngine
@@ -13,13 +13,16 @@ struct EditorView: View {
     /// … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / matches Safari behavior).
     private var mode: EditorMode {
-        appState.openTabs.first(where: { $0.id == appState.activeTabId })?.mode ?? .preview
+        appState.activeTab?.mode ?? .preview
     }
 
-    /// / derive the display title for a tab (= file basename without the .md
-    /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / render the short placeholder name).
-    @Environment(AppState.self) private var appState
+    /// The app's own state (= the open tabs, = = and the store's answer
+    /// to "which tab is on screen").
+    ///
+    /// The zone's edit helpers live in their own file (= an extension of
+    /// this view), = = and they read the store's answer there, = = so the
+    /// environment is not private.
+    @Environment(AppState.self) var appState
     /// The editor zone's live character count (= the one owner of the
     /// number the status bar shows; = the editor's own counter
     /// produces it, = so the status bar renders it instead of scanning
@@ -55,8 +58,7 @@ struct EditorView: View {
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / no tab is open (= editor in initial state with no document).
     private var activeTabIdString: String {
-        appState.openTabs.first(where: { $0.id == appState.activeTabId })?.id.uuidString
-            ?? "wenshu-editor-no-tab"
+        appState.activeTab?.id.uuidString ?? "wenshu-editor-no-tab"
     }
 
     /// / SMC `placeholder:` slot (= ghost text shown while the document is empty;
@@ -76,17 +78,6 @@ struct EditorView: View {
             attributes: attributes
         )
     }
-
-    // The tab strip row's trailing close control (= the row's trailing
-    // slot) is GONE: = the close control belongs INSIDE the tab
-    // (= Safari's hover X), = and not in the row's trailing slot.
-    // = ⇒ The strip now carries the X itself (= `EditorTabStrip`'s
-    // `onClose` = the Safari-style X, = drawn by the one
-    // segmented control), = and the trailing slot is empty again.
-    //
-    // The trailing slot's product rule (= it is the slot for action
-    // buttons beside the tabs) = is not what that button was: = it
-    // closed a DOCUMENT, = which is the tabs' own business.
 
     // MARK: - The tab strip row
 
@@ -122,7 +113,7 @@ struct EditorView: View {
         // start the file-system watcher for the current documentPath (nil =
         // … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // state-write paths in lockstep at the call site (= easy to audit).
-        if let tab = activeTab {
+        if let tab = appState.activeTab {
             EditorFileWatcher.start(
                 path: tab.documentPath,
                 tab: tab,
@@ -135,7 +126,7 @@ struct EditorView: View {
     /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / `onEditorAppear`; = `.stop` here = symmetric pair).
     private func onEditorDisappear() {
-        if let tab = activeTab {
+        if let tab = appState.activeTab {
             EditorFileWatcher.stop(tab: tab)
         }
     }
@@ -174,7 +165,7 @@ struct EditorView: View {
                         // tab close button: discard = close the tab (= auto-save
                         // … (= 3 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                         // dirty-flush (since draft will be reset below).
-                        if let tab = activeTab {
+                        if let tab = appState.activeTab {
                             // Reset draft so closeTab's 'draft != originalBody'
                             // … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                             // them).
@@ -195,7 +186,7 @@ struct EditorView: View {
                 // preview mode uses swift-markdown (= AGENTS.md §11.1 pinned
                 // … (= 18 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                 // replaces the previous samplePreviewBody placeholder).
-                if activeTab == nil {
+                if appState.activeTab == nil {
                     // Empty-state path: when no document is open, the page is a
                     // … (= 13 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                     // the empty state').
@@ -270,7 +261,7 @@ struct EditorView: View {
                                 // … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                                 // `EditorPersistence.handleDirtyTransition(...)`.
                                 onDirtyChange: { newDirty in
-                                    if let tab = activeTab {
+                                    if let tab = appState.activeTab {
                                         EditorPersistence.handleDirtyTransition(newDirty, tab: tab, bookStore: bookStore)
                                     }
                                 },
@@ -316,33 +307,20 @@ struct EditorView: View {
         .onDisappear { onEditorDisappear() }
     }
 
-    /// edit-mode state owner. Both fields initialise from the sample preview
-    /// … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// switching tabs switches the active data set; = matches Safari behavior).
-    var activeTab: EditorTab? {
-        guard let idx = appState.openTabs.firstIndex(where: { $0.id == appState.activeTabId }) else { return nil }
-        return appState.openTabs[idx]
-    }
-
-    private var activeTabIndex: Int? {
-        appState.openTabs.firstIndex(where: { $0.id == appState.activeTabId })
-    }
-
     /// chapter-focus-lock 2026-09-28: convenience accessor for the single-focus
     /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// also gate on shellState.chatVisible (= the LLM-can-edit gate).
     private var currentTabDocumentPath: String? {
-        activeTab?.documentPath
+        appState.activeTab?.documentPath
     }
 
     var draft: String {
         // : when no tab is open, return empty string (=
         // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-        // EditorView's nil-activeTab branch.
-        get { activeTab?.draft ?? "" }
+        // the store's answer is nil when no tab is open.
+        get { appState.activeTab?.draft ?? "" }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].draft = newValue
+            appState.activeTab?.draft = newValue
         }
     }
 
@@ -353,18 +331,16 @@ struct EditorView: View {
     }
 
     var originalBody: String {
-        get { activeTab?.originalBody ?? "" }
+        get { appState.activeTab?.originalBody ?? "" }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].originalBody = newValue
+            appState.activeTab?.originalBody = newValue
         }
     }
 
     private var documentPath: String? {
-        get { activeTab?.documentPath }
+        get { appState.activeTab?.documentPath }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].documentPath = newValue
+            appState.activeTab?.documentPath = newValue
         }
     }
 
@@ -372,7 +348,7 @@ struct EditorView: View {
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / originalBody).
     private var isDirty: Bool {
-        guard let tab = activeTab else { return false }
+        guard let tab = appState.activeTab else { return false }
         return tab.draft != tab.originalBody
     }
 
@@ -383,18 +359,17 @@ struct EditorView: View {
     /// and edit. Only the editability differs, and that is the
     /// `isEditable` flag on the surface.
     ///
-    /// The preview surface carries NO caret-rect callback (= the old
-    /// preview call passed none either; = the engine's default
-    /// applies, = the status bar's line number is not driven by the
-    /// read-only surface).
+    /// The configuration is the one the cache holds (= the book's own
+    /// services and the book's own sheet), = = so the surface does not
+    /// build it per pass.
+    ///
+    /// The preview surface carries NO caret-rect callback (= the engine's
+    /// default applies, = the status bar's line number is not driven by
+    /// the read-only surface).
     private var editorSurface: EditorSurface {
         EditorSurface(
             draftId: activeTabIdString,
-            configuration: WenshuEditorServicesFactory.make(
-                bookStore: bookStore,
-                bus: MarkdownEditorBus.buildWenshu(),
-                bookDirectory: bookStore.currentBookDirectory
-            ),
+            configuration: EditorConfigurationCache.shared.configuration(bookStore: bookStore),
             onLinkClick: { linkId in
                 handleEditorWikiLink(linkId: linkId)
             },
@@ -436,7 +411,7 @@ struct EditorView: View {
         var surface = editorSurface
         surface.isEditable = !(appState.focusedChapterPath != nil
             && !workspaceUI.chatVisible
-            && appState.focusedChapterPath == currentTabDocumentPath) && !EditorReadOnlyGuard.isReadOnly(activeTab)
+            && appState.focusedChapterPath == currentTabDocumentPath) && !EditorReadOnlyGuard.isReadOnly(appState.activeTab)
         return surface
     }
 
@@ -444,15 +419,14 @@ struct EditorView: View {
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / = "saving").
     private var isAutosaving: Bool {
-        activeTab?.autoSaveTask != nil
+        appState.activeTab?.autoSaveTask != nil
     }
 
     /// Per-tab auto-save Task. Reads from / writes to the active tab.
     private var autoSaveTask: Task<Void, Never>? {
-        get { activeTab?.autoSaveTask }
+        get { appState.activeTab?.autoSaveTask }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].autoSaveTask = newValue
+            appState.activeTab?.autoSaveTask = newValue
         }
     }
 
@@ -460,19 +434,17 @@ struct EditorView: View {
     /// … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// / notification (= B-23 conflict).
     private var externalChangeNotice: String? {
-        get { activeTab?.externalChangeNotice }
+        get { appState.activeTab?.externalChangeNotice }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].externalChangeNotice = newValue
+            appState.activeTab?.externalChangeNotice = newValue
         }
     }
 
     /// Per-tab dirty-discard alert state.
     private var showDirtyDiscardConfirm: Bool {
-        get { activeTab?.showDirtyDiscardConfirm ?? false }
+        get { appState.activeTab?.showDirtyDiscardConfirm ?? false }
         nonmutating set {
-            guard let idx = activeTabIndex else { return }
-            appState.openTabs[idx].showDirtyDiscardConfirm = newValue
+            appState.activeTab?.showDirtyDiscardConfirm = newValue
         }
     }
 
@@ -480,7 +452,7 @@ struct EditorView: View {
     /// … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// EditorFileWatcher's `onChange` closure (= external FS event → UI reload).
     private func reloadFromDiskAndApply() {
-        guard let tab = activeTab else { return }
+        guard let tab = appState.activeTab else { return }
         guard let result = EditorPersistence.reloadFromDisk(tab: tab) else {
             // File missing (= transient FS race or editor in placeholder mode).
             // = silent no-op (= the v0.34 B-23 behavior; = no error UI).

@@ -1,4 +1,4 @@
-// Sources/WenshuApp/Views/Workspace/EditorExpandShrinkTrailingButton.swift
+// Sources/WenshuApp/Features/Editor/View/EditorExpandShrinkTrailingButton.swift
 //
 // The trailing button on the editor pane's top-right that toggles
 // "Expand Fullscreen" <-> "Restore Layout". One view per file
