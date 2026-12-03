@@ -441,7 +441,20 @@ struct PersistedEditorTab: Codable {
 final class EditorTab: Identifiable {
     let id: UUID
     var documentPath: String?
-    var draft: String
+    /// The tab's own text (= = and the count that goes with it).
+    ///
+    /// The count belongs to the tab (= = the tab holds the text), = = and
+    /// it is measured here, = = where the text changes, = = so no body
+    /// pass walks the document to count it, = = and a tab switch shows the
+    /// tab's own number without a second measure.
+    var draft: String {
+        didSet {
+            wordCount = WordCounter.charactersNoSpaces(draft)
+        }
+    }
+    /// The tab's count (= the characters, no spaces, = = of the text the
+    /// tab holds).
+    var wordCount: Int
     var originalBody: String
     var mode: EditorMode
     // when openCardInEditor opens a reference-library card (= no
@@ -506,6 +519,7 @@ final class EditorTab: Identifiable {
         self.id = id
         self.documentPath = documentPath
         self.draft = draft
+        self.wordCount = WordCounter.charactersNoSpaces(draft)
         self.originalBody = originalBody
         self.mode = mode
         self.sourceScope = nil

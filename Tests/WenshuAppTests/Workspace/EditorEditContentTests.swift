@@ -59,8 +59,8 @@ struct EditorEditContentTests {
                 "must declare let originalBody: String (= saved-state baseline)")
         #expect(!codeRegion.contains("let onSave: () -> Void"),
                 "must NOT declare the onSave callback (= nothing read it; = the editor's save path is the auto-save onDirtyChange callback)")
-        #expect(codeRegion.contains("let onWordCountChange: (Int) -> Void"),
-                "must declare word count callback (= v0.34 B-18)")
+        #expect(!codeRegion.contains("onWordCountChange"),
+                "must NOT declare a word count callback (= the tab owns the count, = = and a callback here would be a second owner)")
         #expect(codeRegion.contains("let onDirtyChange: (Bool) -> Void"),
                 "must declare dirty-state callback (= v0.34 B-22)")
         #expect(codeRegion.contains("let surface: EditorSurface"),
@@ -89,12 +89,12 @@ struct EditorEditContentTests {
                 "body must instantiate WenshuMarkdownEditor (= the engine bridge)")
     }
 
-    @Test("body wires onChange for draft (= char count callback) + isDirty (= auto-save routing)")
+    @Test("body wires onChange for isDirty (= auto-save routing) and holds no count (= the tab measures its own text)")
     func bodyWiresOnChange() throws {
         let sourcePath = SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorEditContent.swift")
         let source = try String(contentsOfFile: sourcePath, encoding: .utf8)
-        #expect(source.contains(".onChange(of: draft)"),
-                "body must wire onChange(of: draft) (= per-keystroke word count)")
+        #expect(!source.contains(".onChange(of: draft)"),
+                "body must NOT wire onChange(of: draft) (= the tab measures its own text, = = and a count here would be a second measure)")
         #expect(source.contains(".onChange(of: isDirty)"),
                 "body must wire onChange(of: isDirty) (= v0.34 B-22 auto-save routing)")
     }

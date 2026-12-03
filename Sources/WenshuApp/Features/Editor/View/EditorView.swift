@@ -23,11 +23,6 @@ struct EditorView: View {
     /// this view), = = and they read the store's answer there, = = so the
     /// environment is not private.
     @Environment(AppState.self) var appState
-    /// The editor zone's live character count (= the one owner of the
-    /// number the status bar shows; = the editor's own counter
-    /// produces it, = so the status bar renders it instead of scanning
-    /// the document on every body pass).
-    @State private var wordCount: Int = 0
     /// WenshuEditorServicesFactory.make needs referenceLibraryRoot + active book
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// the WindowGroup root in App.swift + LibraryRootView, per fix pattern).
@@ -108,8 +103,6 @@ struct EditorView: View {
                 appState.openTabs[idx].mode = .edit
             }
         }
-        // The count starts at the active document's own measure.
-        recountActiveDocument()
         // start the file-system watcher for the current documentPath (nil =
         // … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // state-write paths in lockstep at the call site (= easy to audit).
@@ -129,13 +122,6 @@ struct EditorView: View {
         if let tab = appState.activeTab {
             EditorFileWatcher.stop(tab: tab)
         }
-    }
-
-    /// Recount the active document (= the count's one write; = it runs
-    /// on a tab switch and on the editor's first appearance, = while a
-    /// keystroke's measure arrives through `EditorEditContent`).
-    private func recountActiveDocument() {
-        wordCount = WordCounter.charactersNoSpaces(draft)
     }
 
     var body: some View {
@@ -251,12 +237,6 @@ struct EditorView: View {
                                     set: { self.draft = $0 }
                                 ),
                                 originalBody: originalBody,
-                                // route live word count into shared
-                                // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                                // keystroke; = Foundation-only = microseconds.
-                                onWordCountChange: { count in
-                                    wordCount = count
-                                },
                                 // route dirty-state transitions dirty-state
                                 // … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
                                 // `EditorPersistence.handleDirtyTransition(...)`.
@@ -281,7 +261,7 @@ struct EditorView: View {
             // needed).
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 EditorStatusBarView(
-                    wordCount: wordCount,
+                    wordCount: appState.activeTab?.wordCount ?? 0,
                     isDirty: isDirty,
                     isAutosaving: isAutosaving
                 )
@@ -298,9 +278,6 @@ struct EditorView: View {
         // … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // reactive state at view mount).
         .onAppear { onEditorAppear() }
-        // The count belongs to the tab on screen (= a tab switch counts
-        // the document it lands on).
-        .onChange(of: appState.activeTabId) { _, _ in recountActiveDocument() }
         // 'chattop bar 3 tab, editortop bar ': REVERTED (= (see OOB.md
         // … (= 9 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
         // cancel lifecycle).
@@ -465,8 +442,6 @@ struct EditorView: View {
         }
         // Mark the document clean (= cancels any pending auto-save Task).
         EditorPersistence.handleDirtyTransition(false, tab: tab, bookStore: bookStore)
-        // Update chrome bottom-bar left (= word count of new content).
-        wordCount = WordCounter.charactersNoSpaces(result.newContent)
     }
 
     /// editor-mvvm T2b: `writeDraftToDisk()` migrated to

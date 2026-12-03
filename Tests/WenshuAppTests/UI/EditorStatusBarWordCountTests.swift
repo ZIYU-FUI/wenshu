@@ -115,12 +115,12 @@ struct EditorStatusBarWordCountTests {
             }
         }
         #expect(
-            declaring == ["Sources/WenshuApp/Features/Editor/View/EditorView.swift"],
-            "the editor's own view is the only file that declares the count (= a second owner would leave every other gate green): \(declaring)"
+            declaring == ["Sources/WenshuApp/Shared/State/AppState.swift"],
+            "the tab's own file is the only file that declares the count (= a second owner would leave every other gate green): \(declaring)"
         )
         #expect(
-            writing == ["Sources/WenshuApp/Features/Editor/View/EditorView.swift"],
-            "the editor's own view is the only file that writes the count (= a second owner would leave every other gate green): \(writing)"
+            writing == ["Sources/WenshuApp/Shared/State/AppState.swift"],
+            "the tab's own file is the only file that writes the count (= a second owner would leave every other gate green): \(writing)"
         )
     }
 

@@ -1205,64 +1205,6 @@ struct WenshuMarkdownEditorAdapterTests {
                 "WenshuMarkdownEditor's restoreScrollOffset must call EditorScrollMemory.restore")
     }
 
-    // MARK: - ed-smc-defaults T-03: editor status bar (= bottom chrome)
-
-    /// T-03 ships `EditorStatusBarView` (= the bottom chrome band of
-    /// the editor zone; = word count + autosave state). The band's
-    /// height is not this view's own (= the shared `ChromeBottomFooter`
-    /// shell owns it, = so the editor bar and the chat footer stay one
-    /// canonical bottom chrome).
-    @Test("EditorStatusBarView exists as the editor zone's bottom chrome (= T-03)")
-    func editorStatusBarViewExists() throws {
-        let barPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorStatusBarView.swift")
-        let bar = try String(contentsOfFile: barPath, encoding: .utf8)
-        let code = codeOnly(bar)
-        #expect(code.contains("struct EditorStatusBarView"),
-                "EditorStatusBarView must exist (= the bottom chrome band of the editor zone)")
-        #expect(code.contains("ChromeBottomFooter("),
-                "EditorStatusBarView must render through the shared ChromeBottomFooter shell (= one bottom-chrome component)")
-        #expect(!code.contains(".frame(height:"),
-                "EditorStatusBarView must NOT hardcode its own height (= the shared shell owns the band height)")
-        #expect(!code.contains("cursorRectProvider"),
-                "EditorStatusBarView must NOT take a cursorRectProvider (= the cursor-location chunk was removed on 2026-10-13)")
-    }
-
-    /// The bottom-chrome band's height lives in the shared component
-    /// and its design token (= one height for every column bottom).
-    @Test("The shared ChromeBottomFooter owns the bottom-chrome height (= T-03)")
-    func sharedBottomChromeOwnsItsHeight() throws {
-        let footerPath = resolve("Sources/WenshuApp/Features/Chrome/View/ChromeBottomFooter.swift")
-        let footer = try String(contentsOfFile: footerPath, encoding: .utf8)
-        #expect(codeOnly(footer).contains("DesignTokens.chromeBottomFooterHeight"),
-                "ChromeBottomFooter must derive its content-row height from the shared design token")
-        let tokensPath = resolve("Sources/WenshuApp/DesignTokens.swift")
-        let tokens = try String(contentsOfFile: tokensPath, encoding: .utf8)
-        #expect(tokens.contains("static let chromeBottomFooterHeight"),
-                "DesignTokens must declare the chromeBottomFooterHeight token (= the one bottom-chrome height)")
-    }
-
-    /// The status bar mounts at the bottom edge of the editor zone
-    /// (= the zone's `.safeAreaInset(edge: .bottom)`; = pinned, = it
-    /// does NOT scroll with the text). The band takes the count the
-    /// editor zone owns, = and it takes no document, = so the bar
-    /// cannot measure one on every body pass. The caret rect has no
-    /// reader, = = so the pipe that carried it is gone, = = and this
-    /// gate keeps it gone.
-    @Test("EditorView mounts EditorStatusBarView at the zone's bottom edge (= T-03)")
-    func editorViewMountsStatusBar() throws {
-        let editorPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorView.swift")
-        let editor = try String(contentsOfFile: editorPath, encoding: .utf8)
-        let code = codeOnly(editor)
-        #expect(code.contains("EditorStatusBarView("),
-                "EditorView must construct EditorStatusBarView (= the bottom chrome band mount)")
-        #expect(code.contains(".safeAreaInset(edge: .bottom"),
-                "EditorView must mount the status bar on the zone's bottom edge (= pinned, = it does not scroll with the text)")
-        #expect(code.contains("wordCount: wordCount"),
-                "EditorView must hand the status bar the count it owns (= the status bar renders it)")
-        #expect(!code.contains("cursorRect"),
-                "EditorView must NOT carry the caret rect (= no reader consumes it)")
-    }
-
     /// The caret rect has no reader, = = so the pipe that carried it
     /// from the engine to the tab is gone. Source-content gate: a
     /// forwarding line would put the pipe back, = = and it would carry

@@ -251,15 +251,16 @@ struct EditorViewTests {
                 "EditorView must declare showDirtyDiscardConfirm as computed (= alert trigger)")
     }
 
-    @Test("the view's @State vars = the count + selectedText + isApplyingParagraphAI")
+    @Test("the view's @State vars = the selection + isApplyingParagraphAI (= the count rides on the tab)")
     func theStateVarsRemain() throws {
         let source = try readEditorViewSource()
         let code = try editorPlaceholderCodeRegion(source)
-        // The per-tab state lives with the tabs, = = so the view itself
-        // holds three: = = the count it renders, = = the selection the
-        // replace bridge reads, = = and the busy flag.
-        #expect(code.contains("@State private var wordCount: Int = 0"),
-                "EditorView must declare @State private var wordCount (= the count it renders)")
+        // The per-tab state lives with the tabs, = = and the count is the
+        // tab's own (= the tab holds the text), = = so the view itself
+        // holds two: = = the selection the replace bridge reads, = = and
+        // the busy flag.
+        #expect(!code.contains("@State private var wordCount"),
+                "EditorView must NOT declare the count (= the tab holds the text, = = and the tab holds the number)")
         #expect(code.contains("@State var selectedText: String = \"\""),
                 "EditorView must declare @State var selectedText (= engine bridge)")
         #expect(code.contains("@State private var isApplyingParagraphAI: Bool = false"),
@@ -272,8 +273,8 @@ struct EditorViewTests {
             .joined(separator: "\n")
             .components(separatedBy: "@State")
             .count - 1
-        #expect(declared == 3,
-                "EditorView must declare exactly three @State vars (= the count, the selection and the busy flag); got \(declared)")
+        #expect(declared == 2,
+                "EditorView must declare exactly two @State vars (= the selection and the busy flag); got \(declared)")
     }
 
     @Test("declares 3 private mutation methods = saveDraft + handlePreviewWikiLink + handleEditorWikiLink (= v1.70 T2b)")

@@ -6,8 +6,8 @@
 // engine-side wiki-link clicks back to the host.
 //
 // One view per file (product). `EditorEditContent` has 1 `@Binding`
-// (draft: `String`) + 4 `let` parameters (`originalBody`,
-//  onWordCountChange, onDirtyChange, surface) + 1 computed
+// (draft: `String`) + 3 `let` parameters (`originalBody`,
+//  onDirtyChange, surface) + 1 computed
 // property (isDirty). No @State / @Environment / @Observable =
 // pure rendering surface.
 //
@@ -19,7 +19,7 @@
 //
 //  Only call site = WorkspaceView's editor pane edit mode;
 //  invoked as `EditorEditContent(draft:..., originalBody:...,
-//  onWordCountChange:..., onDirtyChange:..., surface:...)`.
+//  onDirtyChange:..., surface:...)`.
 //  Extracting it does not change any caller signature.
 //
 //  ed-smc-defaults T-02 (= the placeholder wiring for edit mode):
@@ -36,11 +36,6 @@ import SwiftUI
 struct EditorEditContent: View {
     @Binding var draft: String
     let originalBody: String
-    /// word count callback (= char count → host writes to
-    /// AppState.editorWordCount, which chrome reads for the bottom-bar
-    /// left field). Decoupled from AppState so EditorEditContent
-    /// stays a pure rendering surface (= no @Environment coupling).
-    let onWordCountChange: (Int) -> Void
     // dirty-state change callback. Host routes true (= user
     // started editing) to schedule the auto-save Task; false (= document
     // is saved or just got saved via Cmd+S) to cancel any pending Task.
@@ -73,24 +68,6 @@ struct EditorEditContent: View {
             text: $draft,
             surface: surface
         )
-        // (= per-keystroke; = Foundation-only recompute). Host
-        // (EditorView) routes the value into
-        // AppState.editorWordCount for the chrome bottom-bar left
-        // field. WordCounter.charactersNoSpaces matches
-        // Obsidian's default Word count plugin behavior (= exclude
-        // whitespace, line breaks, tabs).
-        .onChange(of: draft) { _, newValue in
-            onWordCountChange(WordCounter.charactersNoSpaces(newValue))
-            // auto-save is NOT triggered on every
-            // keystroke (= that wastes memory creating a fresh
-            // Task per keystroke; = Obsidian-style debounce that
-            // the user 9/2 flagged as inefficient). Instead,
-            // auto-save runs once per dirty→clean transition
-            // (= product standard auto-save = save when the
-            // document transitions from dirty to saved, not on
-            // every keystroke). The handler is wired below in
-            // .onChange(of: isDirty) → onDirtyChange().
-        }
         // wire auto-save to dirty-state transitions,
         // NOT to every keystroke. When dirty becomes true
         // (= user starts editing), schedule a 3-second Task.
