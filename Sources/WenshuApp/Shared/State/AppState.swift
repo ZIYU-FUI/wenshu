@@ -242,123 +242,6 @@ final class AppState {
         // No-op: the empty state is the empty state.
     }
 
-    // Tab close button: the business entry point for the new X
-    // button on the editor tab strip (= closes one tab by id; =
-    // flushes dirty drafts synchronously so closing doesn't lose
-    // pending edits).
-    //
-    // Auto-save guarantee (= the canonical invariant):
-    // - dirty tab + pending auto-save Task (= 3-second debounce
-    //   mid-flight): cancel the Task (= prevents it from resuming
-    //   on a deleted tab = potential crash + stale write) + flush
-    //   the draft synchronously via EditorPersistence.save (= no
-    //   lost edits).
-    // - dirty tab + no pending Task: sync save (= same path).
-    // - clean tab: no save needed; just remove + stop watcher.
-    //
-    // After remove: if openTabs ends up empty, re-inject the
-    // welcome tab (= matches the ensureWelcomeTabIfEmpty invariant;
-    // = tab strip stays visible at all times). If the closed tab
-    // was active, pick a neighbor: next tab preferred; = fall back
-    // to previous; = fall back to the welcome tab if empty.
-    //
-    // BookStore is passed in (= the same pattern as
-    // EditorPersistence.save); = AppState itself doesn't hold a
-    // BookStore (the view layer does via @Environment).
-    func closeTab(id: UUID, bookStore: BookStore?) {
-        guard let idx = openTabs.firstIndex(where: { $0.id == id }) else {
-            // Unknown id (= stale UI; = safe to ignore).
-            return
-        }
-        let tab = openTabs[idx]
-
-        // 1. Cancel any pending auto-save Task on this tab (= prevents
-        // Task.resume on a deleted tab; = prevents the Task from
-        // writing to a stale slot).
-        tab.autoSaveTask?.cancel()
-        tab.autoSaveTask = nil
-
-        // 2. Stop the file watcher (= v1.70 T1a EditorFileWatcher;
-        // = prevents zombie DispatchSource holding the fd).
-        EditorFileWatcher.stop(tab: tab)
-
-        // 3. Flush the dirty draft synchronously if needed (= the
-        // canonical auto-save invariant). clean tabs compare
-        // equal so the EditorPersistence.save is skipped (= idempotent).
-        if tab.draft != tab.originalBody {
-            EditorPersistence.save(tab: tab, bookStore: bookStore)
-            // After sync save, mark the tab clean (= no further writes
-            // will happen; = the doc is consistent on disk).
-            tab.originalBody = tab.draft
-        }
-
-        // 4. Remove the tab (= didSet triggers persistOpenTabs; =
-        // UserDefaults write is automatic).
-        openTabs.remove(at: idx)
-
-        // 5. If the closed tab was active, pick a neighbor.
-        if activeTabId == id {
-            if openTabs.isEmpty {
-                // RATIONALE: closing the
-                // last tab leaves the
-                // editor column empty
-                // (= no welcome tab is
-                // re-injected; = the
-                // empty state is truly
-                // empty). The previous
-                // round's `openTabs.append(welcome)`
-                // is dropped; = this is the second
-                // half of the same BUG = the
-                // close-last-tab path was
-                // also re-injecting the
-                // welcome).
-                //
-                // The active-tab id must name a document that is OPEN,
-                // or nothing at all. It used to be left pointing at the
-                // closed tab (= a stale UUID), and that stale id was
-                // PERSISTED (= `activeTabId.didSet` writes it), so the
-                // next launch restored an id that named a document
-                // which was no longer open.
-                //
-                // Why it matters beyond tidiness: the id decides which
-                // VIEW the editor column renders. A stale id makes
-                // `activeTab` resolve to nil (= the empty-state branch),
-                // and the empty state is a DIFFERENT view with a
-                // DIFFERENT intrinsic size. So the close of the last
-                // document changed the column's size in the same layout
-                // pass that the tab strip's segment count dropped (= the
-                // strip's control collapses to a 0x0 intrinsic size when
-                // its count reaches zero; = measured 2026-10-27). Two
-                // size collapses in one pass is what the narrow-window
-                // crash is made of.
-                //
-                // So the id is REWRITTEN to a fresh UUID (= a value that
-                // names no open document, = the same "no match" idiom the
-                // `focusedChapterPath` setter already uses for exactly
-                // this purpose). The rewrite is durable: the close path
-                // flushes it before it returns (= the `flush` at the end of
-                // this method, = not the switch path's coalesced write), so
-                // the next launch restores an id that names nothing rather
-                // than one that names a closed document.
-                activeTabId = UUID()
-            } else if idx < openTabs.count {
-                // Closed a non-last tab = next tab in the list wins.
-                activeTabId = openTabs[idx].id
-            } else {
-                // Closed the last tab in the list = previous (now
-                // last) tab wins (= Safari / Chrome convention).
-                activeTabId = openTabs[idx - 1].id
-            }
-        }
-        // Closing is a durability point, not a switch. The id rewritten
-        // just above must not be left pending: a record that still names
-        // a document the user has closed is a correctness bug, not a
-        // stale one (= the next launch would try to restore it), and this
-        // path has already paid for the draft flush and the snapshot write
-        // in the same click, so asking for the one scalar now costs no
-        // frame the user is waiting on.
-        activeTabPersistence.flush()
-    }
 
     // Single owner of the active LLM model id (= was previously
     // scattered as 4 separate @AppStorage("wenshu.llm.model")
@@ -494,8 +377,8 @@ final class EditorTab: Identifiable {
     // change overwrites dirty user edits (= saves them to .local-wenshu-conflict-...md).
     var externalChangeNotice: String?
 
-    // dirty-discard alert (= only relevant in edit mode).
-    var showDirtyDiscardConfirm: Bool = false
+    /// unsaved-write report (= what the alert reads; = nil when nothing is owed).
+    var saveFailure: EditorSaveFailure?
 
     init(
         id: UUID,

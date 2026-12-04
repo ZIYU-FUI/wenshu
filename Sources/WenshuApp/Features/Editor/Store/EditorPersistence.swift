@@ -57,6 +57,43 @@ struct EditorPersistenceReloadResult: Equatable, Sendable {
     let conflictNotice: String?
 }
 
+/// What one save attempt did to the file.
+///
+/// The outcome is data rather than an optional path, = because a caller that reads
+/// `nil` cannot tell a refusal from a failure, = and the two need different answers:
+/// one is the document's own scope, = the other is the bytes that did not land and
+/// that the reader is still holding.
+enum EditorSaveOutcome: Equatable, Sendable {
+    /// The draft's bytes are on disk at this path (= written now, = or already
+    /// there with the same content).
+    case written(path: String)
+    /// The document belongs to a scope that refuses writes.
+    case readOnly
+    /// The write did not land. `reason` is the file system's own words.
+    case failed(reason: String)
+}
+
+/// What the reader is owed when an edit they hold did not reach the disk.
+///
+/// The fact, = not the sentence: the view builds the wording, = so the reason the
+/// file system gave cannot be dropped between the write and the reader, = and a tab
+/// that carries no report is a tab that has nothing to say.
+enum EditorSaveFailure: Equatable, Sendable {
+    /// The document's own scope refuses writes.
+    case refusedByReadOnlyScope
+    /// The write did not land. `reason` is the file system's words.
+    case writeFailed(reason: String)
+
+    /// The report an outcome owes the reader, = or nil when the bytes landed.
+    init?(of outcome: EditorSaveOutcome) {
+        switch outcome {
+        case .written: return nil
+        case .readOnly: self = .refusedByReadOnlyScope
+        case let .failed(reason): self = .writeFailed(reason: reason)
+        }
+    }
+}
+
 /// Disk IO + auto-save-task lifecycle. Pure functions that mutate
 /// the supplied `EditorTab` (= @Observable) and return result
 /// structs for the caller to act on.
@@ -74,11 +111,11 @@ enum EditorPersistence {
     ///     the helper asks `DraftPersistence.proposedPath(...)` for
     ///     a `<book>/chapters/<uuid>.md` candidate. `nil` falls
     ///     through to the /tmp path.
-    /// - Returns: the final bound path (= `tab.documentPath` after
-    ///   the call). Nil when all paths failed silently (= matches
-    ///   the legacy `try?` behavior).
-    @discardableResult
-    static func save(tab: EditorTab, bookStore: BookStore?) -> String? {
+    /// - Returns: an `EditorSaveOutcome` (= the path the bytes are on, = the
+    ///   scope's refusal, = or the file system's reason). NOT discardable: =
+    ///   a caller that drops it is a caller that marks a tab clean over an
+    ///   edit that never reached the disk.
+    static func save(tab: EditorTab, bookStore: BookStore?) -> EditorSaveOutcome {
         // The help book (= the app's own document) is read-only: the
         // editor's auto-save must not write into it.
         //
@@ -100,7 +137,7 @@ enum EditorPersistence {
         // question), = so this is the second door: = the surface is a UI
         // gate, = and this one is the write path itself.
         if EditorReadOnlyGuard.isReadOnly(tab) {
-            return nil
+            return .readOnly
         }
         // 2026-10-14 perf: the dirty-skip + content-
         // equality short-circuit is the primary
@@ -178,23 +215,31 @@ enum EditorPersistence {
                 // a `context.save`). The caller still
                 // sets `tab.originalBody = tab.draft`
                 // to mark the tab clean.
-                return path
+                return .written(path: path)
             }
             os_log("[wenshu.editor.save] tab.draft=%{public}d chars path=%{public}@",
                    tab.draft.count, path)
-            let written: Bool = (try? tab.draft.write(to: url, atomically: true, encoding: .utf8)) != nil
+            let written: Bool
+            var failureReason = ""
+            do {
+                try tab.draft.write(to: url, atomically: true, encoding: .utf8)
+                written = true
+            } catch {
+                written = false
+                failureReason = error.localizedDescription
+            }
             os_log("[wenshu.editor.save] writeOk=%{public}@ bytes=%{public}d",
                    written ? "true" : "false",
                    (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? -1)
             // ⇒ A WRITE THAT DID NOT LAND IS A FAILED SAVE. = The caller
-            // marks the tab clean when the save returns a path, = so
+            // marks the tab clean when the save says the bytes landed, = so
             // returning the path after a failed write would tell the
             // caller the edit is on disk (= it is not), = and the edit
             // would vanish. = MEASURED: a write into a read-only parent
             // fails (= a permission error), = and the save reported
             // success.
             if !written {
-                return nil
+                return .failed(reason: failureReason)
             }
             // ⇒ THE WRITE LANDED: = = so the library changed, = = and the
             // library says so. = = The house's own contract (= =
@@ -255,7 +300,7 @@ enum EditorPersistence {
                 // SwiftData is a write-through cache;
                 // = the file is the source of truth).
             }
-            return path
+            return .written(path: path)
         }
         // Path 2: no documentPath + bookStore proposed path → write
         // there + bind tab.documentPath (= auto-bind so subsequent
@@ -269,7 +314,7 @@ enum EditorPersistence {
             // is asked here, = and the tab's own path is asked by the
             // guard above.)
             if BookSessionLifecycle.isReadOnlyDocumentPath(proposed.path) {
-                return nil
+                return .readOnly
             }
             do {
                 let parent = proposed.deletingLastPathComponent()
@@ -282,17 +327,24 @@ enum EditorPersistence {
                 // chapter), = = so the library says it changed (= = the
                 // same announcement the overwrite path above makes).
                 announceLibraryChange(path: proposed.path, bookStore: bookStore)
-                return proposed.path
+                return .written(path: proposed.path)
             } catch {
-                // Fall through to /tmp fallback.
-                return nil
+                // ⇒ THE CANDIDATE PATH REFUSED THE WRITE, = and the fallback
+                // below is NOT taken from here: = a fresh document whose
+                // book directory is unwritable reports that, = instead of
+                // quietly landing its draft in /tmp where no reader looks.
+                return .failed(reason: error.localizedDescription)
             }
         }
         // Path 3: no documentPath + no proposed path → legacy /tmp
         // fallback (= the dev inner-loop case = no .ws library).
         let url = URL(fileURLWithPath: "/tmp/wenshu-preview-sample.md")
-        let written = (try? tab.draft.write(to: url, atomically: true, encoding: .utf8)) != nil
-        return written ? url.path : nil
+        do {
+            try tab.draft.write(to: url, atomically: true, encoding: .utf8)
+            return .written(path: url.path)
+        } catch {
+            return .failed(reason: error.localizedDescription)
+        }
     }
 
     /// Announce that the library changed (= = after a write that landed
@@ -370,6 +422,28 @@ enum EditorPersistence {
         )
     }
 
+    /// What a Save that landed owes its tab.
+    ///
+    /// ⇒ ONE WRITE, = ONE ANSWER CONSUMED: = the caller has already written the
+    /// bytes (= `save` answered `.written`), = so this statement writes nothing
+    /// again. = The ticket this file carries exists because an answer got dropped;
+    /// a second `save` whose result nobody reads is that same shape wearing a
+    /// different hat, = and the compiler has been left to point at it.
+    ///
+    /// ⇒ THE REPORT DIES HERE: = it is a statement about bytes that are not on the
+    /// disk, = and this is the moment they are. = The auto-save tick already
+    /// retires a report its own write resolved; = the Save command has to, = or the
+    /// dialog goes on quoting a failure the reader has already corrected (= the
+    /// tab is clean, = the file holds the edit, = and the words on screen say the
+    /// opposite).
+    static func commitLandedSave(tab: EditorTab, bookStore: BookStore?) {
+        tab.saveFailure = nil
+        tab.originalBody = tab.draft
+        // editor-mvvm T2b: B-22 dirty-transition cleanup = mark the document
+        // clean (= cancels any pending auto-save Task).
+        handleDirtyTransition(false, tab: tab, bookStore: bookStore)
+    }
+
     /// Dirty-state machine (= the spec).
     ///
     /// - `dirty = true`: start ONE 3-second Task. The Task fires
@@ -417,8 +491,12 @@ enum EditorPersistence {
                         // tab DIRTY, = so the edit is still pending
                         // (= it is not silently dropped, = and the
                         // next auto-save tick tries again).
-                        if save(tab: tab, bookStore: bookStore) != nil {
+                        if case .written = save(tab: tab, bookStore: bookStore) {
                             tab.originalBody = tab.draft
+                            // A tick that lands answers the refusal it followed: =
+                            // the report is about bytes that are not on disk, = so
+                            // once they are, = the tab owes the reader nothing.
+                            tab.saveFailure = nil
                         }
                     }
                     tab.autoSaveTask = nil

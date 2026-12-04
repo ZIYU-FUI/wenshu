@@ -27,21 +27,24 @@ extension EditorView {
     /// pattern). Cmd+S hotkey (canonical surface) and Save toolbar button both
     /// call this directly. editor- mvvm T2b: disk IO + dirty state machine
     /// migrated to `EditorPersistence`. `saveDraft` is now a 3-line thin call
-    /// site (= wire originalBody = draft → write to disk → mark clean).
+    /// site (= write to disk, = THEN mark clean).
+    ///
+    /// The clean mark follows the write: = an explicit Save whose bytes did not
+    /// land says so instead of answering `Saved`, = and the tab stays dirty so the
+    /// edit is still pending (= the same rule the auto-save tick already holds).
+    /// A Save that DID land retires the report it answered (= the bytes are on
+    /// the disk now, = so the tab owes the reader nothing) — see
+    /// `EditorPersistence.commitLandedSave`.
     func saveDraft() {
         guard let tab = appState.activeTab else { return }
-        originalBody = draft
-        // editor-mvvm T2b: B-22 dirty-transition cleanup = mark the document
-        // clean (= cancels any pending auto-save Task via
-        // EditorPersistence.handleDirtyTransition(false, ...). Pass `nil` for
-        // bookStore (= the save path already ran with the right bookStore = the
-        // user just Cmd+S = the doc was either fresh-proposed via Path 2 or had
-        // documentPath from a previous save = no need to re-resolve the
-        // proposedPath). The tab.documentPath mutation (= the auto-bind from
-        // Path 2) only happens inside save(), so any subsequent save call sees
-        // the new path.
-        EditorPersistence.save(tab: tab, bookStore: bookStore)
-        EditorPersistence.handleDirtyTransition(false, tab: tab, bookStore: bookStore)
+        let outcome = EditorPersistence.save(tab: tab, bookStore: bookStore)
+        if let failure = EditorSaveFailure(of: outcome) {
+            tab.saveFailure = failure
+            return
+        }
+        // ⇒ THE BYTES LANDED, = so the tab's own bookkeeping is the store's
+        // rule, = not a second write dressed up as one.
+        EditorPersistence.commitLandedSave(tab: tab, bookStore: bookStore)
     }
 
 

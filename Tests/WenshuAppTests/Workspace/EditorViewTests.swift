@@ -137,25 +137,70 @@ struct EditorViewTests {
                 "EditorView body must bind AppState.openTabs into the EditorTabStrip(= single source of truth)")
     }
 
-    @Test("body shows dirty-discard confirm alert on close-with-unsaved-changes")
-    func bodyShowsDirtyDiscardAlert() throws {
-        
+    @Test("the body carries the alert an unsaved write can actually reach")
+    func bodyReportsAnUnsavedWrite() throws {
         let source = try readEditorViewSource()
-        let startRange = source.range(of: "struct EditorView")!
+        let startRange = try #require(source.range(of: "struct EditorView"))
         let section = String(source[startRange.lowerBound...])
         let endOfStruct = section.range(of: "struct EditorPaperCanvas")?.lowerBound
             ?? section.endIndex
         let editorPlaceholderSection = String(section[..<endOfStruct])
-        // Per v0.34 ticket 09: dirty-discard confirm dialog (= Apple HIG
-        // 2-option confirm pattern; = destructive + cancel).
+        // The alert binds to the report the close path writes, = so it is
+        // reachable by construction, = not by a flag nothing ever sets.
         #expect(editorPlaceholderSection.contains(".alert("),
-                "EditorView body must use SwiftUI .alert for dirty-discard confirm")
-        #expect(editorPlaceholderSection.contains("workspace.editor.dirty_discard_alert_title"),
-                "EditorView must localize dirty-discard alert title via String(localized:) (= i18n parity)")
-        #expect(editorPlaceholderSection.contains("role: .destructive"),
-                "EditorView dirty-discard alert must use destructive role (= Apple HIG convention)")
+                "the body must carry an alert for an unsaved write (= the HIG puts an error message on an alert)")
+        #expect(editorPlaceholderSection.contains("editor.save.failed.title"),
+                "the alert title must come from the catalog (= i18n parity)")
+        #expect(editorPlaceholderSection.contains("appState.activeTab?.saveFailure != nil"),
+                "the alert must bind to the report the tab holds (= not to a flag no path sets)")
+        #expect(editorPlaceholderSection.contains("appState.activeTab?.saveFailure = nil"),
+                "dismissing it clears the report (= it closes neither the tab nor the edit)")
         #expect(editorPlaceholderSection.contains("role: .cancel"),
-                "EditorView dirty-discard alert must use cancel role (= Apple HIG 2-option confirm pattern)")
+                "the alert offers one way out (= a dismissal, = not a discard choice)")
+        #expect(editorPlaceholderSection.contains("appState.closeTab(id: closedId, bookStore: bookStore)"),
+                "the strip's close button is the zone's one way out of a tab (= the flush rides on it)")
+        for dead in ["dirty_discard", "discard_changes", "continue_edit", "dirty-discard"] {
+            #expect(!editorPlaceholderSection.contains(dead),
+                    "the unreachable discard dialog must be gone (= nothing in the zone set its flag)")
+        }
+    }
+
+    /// ⇒ ONE WRITE PER SAVE, = ASSERTED: the branch that fixed the dropped answer
+    /// shipped a SECOND `EditorPersistence.save` whose result nobody read, = which is
+    /// the shape this ticket exists to remove, = and Swift charges it a warning
+    /// (`result of call to 'save(tab:bookStore:)' is unused [#NoUsage]`) rather than
+    /// a build error, = so the compiler's complaint goes wherever the log goes and no
+    /// gate reads it. = A count is the cheapest thing that does.
+    @Test("the Save command writes the document once, and reads that answer")
+    func saveDraftWritesOnce() throws {
+        let path = SourceLocator.path(
+            "Sources/WenshuApp/Features/Editor/View/EditorViewEditHelpers.swift"
+        )
+        let raw = try String(contentsOfFile: path, encoding: .utf8)
+        let body = raw.components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        guard let start = body.range(of: "func saveDraft()") else {
+            Issue.record("the editor must save in one named statement")
+            return
+        }
+        guard let end = body[start.upperBound...].range(of: "\n    }") else {
+            Issue.record("that statement must close")
+            return
+        }
+        let statements = String(body[start.upperBound ..< end.upperBound])
+        #expect(
+            statements.components(separatedBy: "EditorPersistence.save(").count - 1 == 1,
+            "Save may ask the disk exactly once (= a second call whose answer is thrown away is the defect this ticket names, = and a discarded write-answer is only a warning away from a silently lost edit)"
+        )
+        #expect(
+            statements.contains("let outcome = EditorPersistence.save("),
+            "the one write's answer must be bound (= `save` returns it for the report, = and an unused result is how it went unread in the first place)"
+        )
+        #expect(
+            statements.contains("EditorPersistence.commitLandedSave(tab: tab, bookStore: bookStore)"),
+            "the bookkeeping a landed write owes the tab belongs to the store (= so the rule is testable on a tab, = not only observable through a window)"
+        )
     }
 
     @Test("activeTabIdString uses wenshu-editor-no-tab fallback (= v0.39 ticket 001)")
@@ -228,11 +273,11 @@ struct EditorViewTests {
         // lifecycle migrated to `EditorFileWatcher`; = the helper
         // writes them on `tab.*` directly). The view still surfaces
         // the user-facing alert state (= externalChangeNotice +
-        // showDirtyDiscardConfirm) as computed properties.
+        // the unsaved-write sentence) as computed properties.
         #expect(code.contains("private var externalChangeNotice: String? {"),
                 "EditorView must declare externalChangeNotice as computed (= FS event feedback)")
-        #expect(code.contains("private var showDirtyDiscardConfirm: Bool {"),
-                "EditorView must declare showDirtyDiscardConfirm as computed (= alert trigger)")
+        #expect(code.contains("private var saveFailureText: String {"),
+                "EditorView must build the unsaved-write sentence in one place (= the alert reads it)")
     }
 
     @Test("the view's @State vars = none (= the count rides on the tab)")
@@ -441,23 +486,4 @@ struct EditorViewTests {
                 "EditorView must pass reloadFromDiskAndApply as the onChange closure (= FS event → UI reload)")
     }
 
-    // MARK: - v1.73 tab close button
-
-
-
-
-
-
-
-
-
-
-
-
-    @Test("v1.73 dirty-discard confirm now delegates to closeTab (= auto-save + remove via single path)")
-    func dirtyDiscardHandlerCallsCloseTab() throws {
-        let code = try editorPlaceholderCodeRegion(readEditorViewSource())
-        #expect(code.contains("closeTab(id: tab.id, bookStore: bookStore)"),
-                "v1.73 dirty-discard handler must call appState.closeTab (= replaces the legacy draft-reset path)")
-    }
 }

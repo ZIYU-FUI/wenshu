@@ -1,7 +1,8 @@
 //
 //  AppState+Tabs.swift · Wenshu
 //
-//  Extension on `AppState` (= 237 LOC of openTabs persistence / restore).
+//  Extension on `AppState` (= the tab lifecycle in one place: openTabs
+//  persistence, restore, and the close that flushes a draft first).
 //  `openTabs` / `activeTabId` vars (= the @Observable state itself)
 //  stay in AppState (= the `didSet` body calls `self.persistOpenTabs()`
 //  which lives here in the extension — Swift allows this because
@@ -243,5 +244,130 @@ extension AppState {
             return bookId
         }
         return nil
+    }
+
+    // Tab close button: the business entry point for the new X
+    // button on the editor tab strip (= closes one tab by id; =
+    // flushes dirty drafts synchronously so closing doesn't lose
+    // pending edits).
+    //
+    // Auto-save guarantee (= the canonical invariant):
+    // - dirty tab + pending auto-save Task (= 3-second debounce
+    //   mid-flight): cancel the Task (= prevents it from resuming
+    //   on a deleted tab = potential crash + stale write) + flush
+    //   the draft synchronously via EditorPersistence.save (= no
+    //   lost edits).
+    // - dirty tab + no pending Task: sync save (= same path).
+    // - clean tab: no save needed; just remove + stop watcher.
+    //
+    // After remove: if openTabs ends up empty, re-inject the
+    // welcome tab (= matches the ensureWelcomeTabIfEmpty invariant;
+    // = tab strip stays visible at all times). If the closed tab
+    // was active, pick a neighbor: next tab preferred; = fall back
+    // to previous; = fall back to the welcome tab if empty.
+    //
+    // BookStore is passed in (= the same pattern as
+    // EditorPersistence.save); = AppState itself doesn't hold a
+    // BookStore (the view layer does via @Environment).
+    func closeTab(id: UUID, bookStore: BookStore?) {
+        guard let idx = openTabs.firstIndex(where: { $0.id == id }) else {
+            // Unknown id (= stale UI; = safe to ignore).
+            return
+        }
+        let tab = openTabs[idx]
+
+        // 1. Flush the dirty draft BEFORE anything is torn down, = so a write
+        // that did not land leaves the tab exactly as it was (= watcher
+        // running, = pending Task alive, = the edit still in the draft).
+        // Clean tabs compare equal, = so the save is skipped (= idempotent).
+        if tab.draft != tab.originalBody {
+            let outcome = EditorPersistence.save(tab: tab, bookStore: bookStore)
+            if let failure = EditorSaveFailure(of: outcome) {
+                // The bytes are NOT on disk, = so the tab is not closed and
+                // the report rides on the tab that holds the edit (= the view
+                // shows it, = and the tab comes forward so the sentence names
+                // the document it belongs to).
+                tab.saveFailure = failure
+                activeTabId = id
+                return
+            }
+            tab.originalBody = tab.draft
+        }
+
+        // 2. Cancel any pending auto-save Task on this tab (= prevents
+        // Task.resume on a deleted tab; = prevents the Task from
+        // writing to a stale slot).
+        tab.autoSaveTask?.cancel()
+        tab.autoSaveTask = nil
+
+        // 3. Stop the file watcher (= EditorFileWatcher; = prevents zombie
+        // DispatchSource holding the fd).
+        EditorFileWatcher.stop(tab: tab)
+
+        // 4. Remove the tab (= didSet triggers persistOpenTabs; =
+        // UserDefaults write is automatic).
+        openTabs.remove(at: idx)
+
+        // 5. If the closed tab was active, pick a neighbor.
+        if activeTabId == id {
+            if openTabs.isEmpty {
+                // RATIONALE: closing the
+                // last tab leaves the
+                // editor column empty
+                // (= no welcome tab is
+                // re-injected; = the
+                // empty state is truly
+                // empty). The previous
+                // round's `openTabs.append(welcome)`
+                // is dropped; = this is the second
+                // half of the same BUG = the
+                // close-last-tab path was
+                // also re-injecting the
+                // welcome).
+                //
+                // The active-tab id names a document that is OPEN, = or
+                // nothing at all. Left pointing at the closed tab it is a
+                // stale UUID, = and `activeTabId.didSet` persists that
+                // value, = so the next launch restores an id naming a
+                // document no reader asked to open.
+                //
+                // Why it matters beyond tidiness: the id decides which
+                // VIEW the editor column renders. A stale id makes
+                // `activeTab` resolve to nil (= the empty-state branch),
+                // and the empty state is a DIFFERENT view with a
+                // DIFFERENT intrinsic size. So the close of the last
+                // document changed the column's size in the same layout
+                // pass that the tab strip's segment count dropped (= the
+                // strip's control collapses to a 0x0 intrinsic size when
+                // its count reaches zero; = measured 2026-10-27). Two
+                // size collapses in one pass is what the narrow-window
+                // crash is made of.
+                //
+                // So the id is REWRITTEN to a fresh UUID (= a value that
+                // names no open document, = the same "no match" idiom the
+                // `focusedChapterPath` setter already uses for exactly
+                // this purpose). The rewrite is durable: the close path
+                // flushes it before it returns (= the `flush` at the end of
+                // this method, = not the switch path's coalesced write), so
+                // the next launch restores an id that names nothing rather
+                // than one that names a closed document.
+                activeTabId = UUID()
+            } else if idx < openTabs.count {
+                // Closed a non-last tab = next tab in the list wins.
+                activeTabId = openTabs[idx].id
+            } else {
+                // Closed the last tab in the list = previous (now
+                // last) tab wins (= Safari / Chrome convention).
+                activeTabId = openTabs[idx - 1].id
+            }
+        }
+        // Closing is a durability point, not a switch. The id rewritten
+        // just above must not be left pending: a record that still names
+        // a document the user has closed is a correctness bug, not a
+        // stale one (= the next launch would try to restore it), and this
+        // path has already paid for the draft flush and the snapshot write
+        // in the same click, so asking for the one scalar now costs no
+        // frame the user is waiting on.
+        activeTabPersistence.flush()
     }
 }

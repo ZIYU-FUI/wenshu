@@ -139,7 +139,7 @@ struct EditorPersistenceReadOnlyTests {
 
         let written = EditorPersistence.save(tab: tab, bookStore: bookStore)
 
-        #expect(written == nil, "the save must refuse a read-only book (= the help book)")
+        #expect(written == .readOnly, "the save must refuse a read-only book (= the help book)")
         let onDisk = try String(contentsOfFile: path, encoding: .utf8)
         #expect(onDisk == "# old\n",
                 "the file must be untouched: the read-only book takes no write")
@@ -168,7 +168,7 @@ struct EditorPersistenceReadOnlyTests {
 
         let written = EditorPersistence.save(tab: tab, bookStore: bookStore)
 
-        #expect(written == path, "an ordinary tab's edit must land")
+        #expect(written == .written(path: path), "an ordinary tab's edit must land")
         let onDisk = try String(contentsOfFile: path, encoding: .utf8)
         #expect(onDisk == "# new\n", "the ordinary book's file is written")
     }
@@ -196,7 +196,7 @@ struct EditorPersistenceReadOnlyTests {
 
         let written = EditorPersistence.save(tab: tab, bookStore: bookStore)
 
-        #expect(written == nil, "a restored tab in the read-only book must be refused")
+        #expect(written == .readOnly, "a restored tab in the read-only book must be refused")
         let onDisk = try String(contentsOf: path, encoding: .utf8)
         #expect(onDisk == "# old\n",
                 "the help book's own document must be untouched")
@@ -219,7 +219,7 @@ struct EditorPersistenceReadOnlyTests {
 
         let written = EditorPersistence.save(tab: tab, bookStore: bookStore)
 
-        #expect(written == path.path, "an ordinary book's document still saves")
+        #expect(written == .written(path: path.path), "an ordinary book's document still saves")
         let onDisk = try String(contentsOf: path, encoding: .utf8)
         #expect(onDisk == "# new\n", "an ordinary book's document is written")
     }
@@ -312,7 +312,7 @@ struct EditorPersistenceReadOnlyTests {
 
         let written = EditorPersistence.save(tab: tab, bookStore: bookStore)
 
-        #expect(written == path, "an ordinary book still saves")
+        #expect(written == .written(path: path), "an ordinary book still saves")
         let onDisk = try String(contentsOfFile: path, encoding: .utf8)
         #expect(onDisk == "# new\n", "an ordinary book's file is written")
     }

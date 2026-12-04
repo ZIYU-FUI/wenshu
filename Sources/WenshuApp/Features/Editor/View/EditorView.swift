@@ -119,28 +119,22 @@ struct EditorView: View {
                         appState.closeTab(id: closedId, bookStore: bookStore)
                     }
                 )
-                // dirty-discard confirm dialog. Shown when user tries to close with
-                // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                // property; = wrap in Binding(get:set:) for .alert's isPresented:.
-                .alert(String(localized: "workspace.editor.dirty_discard_alert_title"), isPresented: Binding(
-                    get: { self.showDirtyDiscardConfirm },
-                    set: { self.showDirtyDiscardConfirm = $0 }
-                )) {
-                    Button(String(localized: "workspace.editor.dirty_discard_button"), role: .destructive) {
-                        // tab close button: discard = close the tab (= auto-save
-                        // … (= 3 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                        // dirty-flush (since draft will be reset below).
-                        if let tab = appState.activeTab {
-                            // Reset draft so closeTab's 'draft != originalBody'
-                            // … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-                            // them).
-                            tab.draft = tab.originalBody
-                            appState.closeTab(id: tab.id, bookStore: bookStore)
+                // An error message rides on an alert (= the HIG's own
+                // division: an alert, = not a notification). It is shown by
+                // the only path that can set it, = and dismissing it does not
+                // close the tab or drop the edit: the tab stays dirty with its
+                // draft, = so the next save attempt tries again.
+                .alert(String(localized: "editor.save.failed.title"), isPresented: Binding(
+                    get: { appState.activeTab?.saveFailure != nil },
+                    set: {
+                        if !$0 {
+                            appState.activeTab?.saveFailure = nil
                         }
                     }
-                    Button(String(localized: "button.continue_edit"), role: .cancel) {}
+                )) {
+                    Button(String(localized: "editor.save.failed.button"), role: .cancel) {}
                 } message: {
-                    Text(String(localized: "workspace.editor.discard_changes_confirm"))
+                    Text(saveFailureText)
                 }
             }
 
@@ -396,11 +390,19 @@ struct EditorView: View {
         }
     }
 
-    /// Per-tab dirty-discard alert state.
-    private var showDirtyDiscardConfirm: Bool {
-        get { appState.activeTab?.showDirtyDiscardConfirm ?? false }
-        nonmutating set {
-            appState.activeTab?.showDirtyDiscardConfirm = newValue
+    /// The unsaved-write report, = in words. The tab holds the fact and this
+    /// builds the sentence (= the same shape the status band uses for an
+    /// external overwrite), = so the file system's reason for a refused write
+    /// cannot be dropped between the write and the reader.
+    private var saveFailureText: String {
+        guard let failure = appState.activeTab?.saveFailure else { return "" }
+        switch failure {
+        case .refusedByReadOnlyScope:
+            return String(localized: "editor.save.failed.readOnly")
+        case let .writeFailed(reason):
+            return String.localizedStringWithFormat(
+                NSLocalizedString("editor.save.failed.write", comment: ""), reason
+            )
         }
     }
 

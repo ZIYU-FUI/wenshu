@@ -234,7 +234,12 @@ struct AppStateCloseTabTests {
 
     @Test("closeTab on a dirty tab cancels pending auto-save Task (= prevents Task.resume on dead tab)")
     func closeTabCancelsPendingAutoSaveTask() {
-        let tab = makeTab(draft: "edited", originalBody: "original")
+        // A real path, = so the flush lands: = a close whose write is refused
+        // now leaves the tab exactly as it was, = and this test is about the
+        // tab that does go away (= its pending timer must not outlive it).
+        let tmpPath = "/tmp/wenshu-closeTab-task-\(UUID().uuidString).md"
+        defer { try? FileManager.default.removeItem(atPath: tmpPath) }
+        let tab = makeTab(draft: "edited", originalBody: "original", documentPath: tmpPath)
         let state = makeState(tabs: [tab])
 
         // Plant a live Task on the tab (= simulate the 3-second
