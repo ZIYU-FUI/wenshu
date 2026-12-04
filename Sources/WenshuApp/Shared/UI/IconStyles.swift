@@ -55,8 +55,7 @@ enum IconStyle: Sendable, Equatable, CaseIterable {
     /// measured on Mail / Safari / Xcode).
     /// product source: `NSToolbar > Toolbar item > Default icon = 18 PT`.
     /// Used by: pane tab bars, pane close-button glyph, font-format
-    /// toolbar buttons (= FormatToolbarButtons), inline format toolbar (=
-    /// ParagraphAIToolbarButtons). Weight: .regular.
+    /// toolbar buttons (= FormatToolbarButtons). Weight: .regular.
     case paneTab
 
     /// A `.controlSize(.small)` toolbar glyph: the figure the `Label`-form

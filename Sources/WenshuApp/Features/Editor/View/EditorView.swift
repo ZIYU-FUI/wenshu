@@ -2,11 +2,7 @@
 // … (= 9 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
 // behavior change).
 import MarkdownEngine
-import os
 import SwiftUI
-import WenshuAgent
-
-private let wenshuLogger = Logger(subsystem: "com.wenshu", category: "editorview")
 
 struct EditorView: View {
     /// Mode enum lifted to module scope (= EditorMode, in AppState.swift; = so
@@ -31,23 +27,6 @@ struct EditorView: View {
     /// … (= 4 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
     /// to WorkspaceUIState in 2026-10-03 overabstraction cleanup).
     @Environment(WorkspaceUIState.self) private var workspaceUI
-
-    /// P2 #19 (WIRE-PARAGRAPH-002): live editor selection snapshot (= the text
-    /// … (= 7 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// fallback behavior).
-    @State var selectedText: String = ""
-
-    /// / P2 #19 (WIRE-PARAGRAPH-002): applyParagraphAI spinner flag. Disables the
-    /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / double-fire; = product actionable-control-while-busy rule).
-    @State private var isApplyingParagraphAI: Bool = false
-
-    /// / P2 #19 (WIRE-PARAGRAPH-002): public selection setter. Future ticket will
-    /// … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / applyParagraphAI's guard).
-    func setSelection(_ text: String) {
-        selectedText = text
-    }
 
     /// / lookup the active tab's id (= the engine's `documentId` for undo +
     /// … (= 1 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
@@ -501,45 +480,4 @@ struct EditorView: View {
         appState.openTabs.append(newTab)
         appState.activeTabId = newTab.id
     }
-
-    /// (handleEditorWikiLink extracted to EditorViewEditHelpers.swift in A86; = see that file)
-    /// … (= 22 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / dirty flag stays unchanged.
-    func applyParagraphAI(_ transform: EditorTransform) async {
-        guard !selectedText.isEmpty else { return }
-        isApplyingParagraphAI = true
-        defer { isApplyingParagraphAI = false }
-
-        let providerSlug = UserDefaultsStore.shared.string(forKey: .llmActiveConnector, fallback: "anthropic")
-        let providerDefaultModel = ProviderCatalog.defaultModels(for: providerSlug).first ?? "unknown"
-        let options = LLMCallOptions(
-            model: appState.llmModel.isEmpty ? providerDefaultModel : appState.llmModel,
-            maxTokens: 2048
-        )
-        // AUDIT.md §2.2 partial (2026-10-16 boss "只做把之前的
-        // 调用方式改成调用包" arc): route through the
-        // public facade (= the canonical source of truth;
-        // = the WenshuAppDelegateLLMHelpers helper is now
-        // a 1-line forwarder in the facade).
-        let connector = WenshuAgent.shared.activeLLMConnector()
-
-        do {
-            let rewritten = try await EditorParagraphAI.apply(
-                selectedText: selectedText,
-                transform: transform,
-                connector: connector,
-                options: options
-            )
-            guard !rewritten.isEmpty else { return }
-            replaceSelectedText(with: rewritten)
-        } catch {
-            // S4 graceful degradation: log + no-op. The wenshu-dev user sees
-            // … (= 2 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-            // above).
-            wenshuLogger.info("[wenshu.editor] applyParagraphAI(\(transform.rawValue)) failed: \(String(describing: error))")
-        }
-    }
-    // (replaceSelectedText extracted to EditorViewEditHelpers.swift in A86; = see that file)
-    // … (= 50 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    // wikilink routing lands in a follow-on surface).
 }

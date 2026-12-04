@@ -1,19 +1,19 @@
 //
 //  EditorViewEditHelpers.swift
 //
-//  3 editor view edit helpers extracted from EditorView.swift
-//  (= §6.6 god-class split + discoverability: replaceSelectedText
-//  + handleEditorWikiLink + saveDraft moved out of the main file
+//  2 editor view edit helpers extracted from EditorView.swift
+//  (= §6.6 god-class split + discoverability: handleEditorWikiLink
+//  + saveDraft moved out of the main file
 //  into this dedicated cross-file `extension EditorView` module).
 //
 //  Why extracted (= §6.6 god-class split + discoverability): the main
-//  `struct EditorView: View` carries the zone's own view, and the 3
+//  `struct EditorView: View` carries the zone's own view, and the 2
 //  edit helpers are a single concern (= "small text-edit operations
 //  on the editor's text view"). Putting them in a dedicated file
 //  named after the concern (= EditorViewEditHelpers.swift) lets the
 //  next reader find the edit logic by name.
 //
-//  The 3 funcs are instance methods on `EditorView` (as a cross-file
+//  The 2 funcs are instance methods on `EditorView` (as a cross-file
 //  extension). The `private func` was relaxed to `func` (= internal
 //  scope; = required for the cross-file extension access).
 //
@@ -61,22 +61,4 @@ extension EditorView {
         let displayName = resolver.name(forID: linkId) ?? linkId
         handlePreviewWikiLink(displayName: displayName)
     }
-
-
-    /// P2 #19: replace the current selection (= today: whole draft) with the
-    /// supplied text. Once the engine selection bridge lands, this becomes a
-    /// surgical NSRange replace (= same signature; only the body changes).
-    func replaceSelectedText(with newText: String) {
-        // Fallback behavior (= mirrors FormatToolbarButtons in when the
-        // TextEditor selection isn't observable, wrap/overwrite the whole
-        // draft). Future ticket narrows to selected NSRange once the engine
-        // exposes an NSTextViewDelegate bridge.
-        draft = newText
-        // Reset the selection snapshot so the toolbar buttons disable until the
-        // user re- selects (= prevents the "press shortcut twice" footgun where
-        // the same LLM response replaces itself).
-        selectedText = ""
-    }
-
-
 }

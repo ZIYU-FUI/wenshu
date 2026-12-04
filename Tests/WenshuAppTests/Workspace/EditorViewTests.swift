@@ -97,39 +97,23 @@ struct EditorViewTests {
                 "EditorView mode must read from active tab (= v0.34 B-24 Safari behavior)")
     }
 
-    @Test("declares selectedText + isApplyingParagraphAI @State vars (= P2 #19)")
-    func declaresSelectionAndApplyingState() throws {
-        
+    @Test("the editor view declares no paragraph-AI pipe (= the selection, the setter, the apply method)")
+    func declaresNoParagraphAIPipe() throws {
         let source = try readEditorViewSource()
-        let startRange = source.range(of: "struct EditorView")!
-        let section = String(source[startRange.lowerBound...])
-        let endOfStruct = section.range(of: "struct EditorPaperCanvas")?.lowerBound
-            ?? section.endIndex
-        let editorPlaceholderSection = String(section[..<endOfStruct])
-        let codeLines = editorPlaceholderSection.components(separatedBy: "\n").filter {
-            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
-        }
-        let codeRegion = codeLines.joined(separator: "\n")
-
-        // Per P2 #19 (WIRE-PARAGRAPH-002): live editor selection snapshot
-        // + applyParagraphAI spinner flag.
-        #expect(codeRegion.contains("@State var selectedText: String = \"\""),
-                "EditorView must declare @State var selectedText (= P2 #19 WIRE-PARAGRAPH-002)")
-        #expect(codeRegion.contains("@State private var isApplyingParagraphAI: Bool = false"),
-                "EditorView must declare @State var isApplyingParagraphAI (= P2 #19 Apple HIG actionable-control-while-busy rule)")
-    }
-
-    @Test("exposes public setSelection(_:) (= engine bridge entry point)")
-    func exposesSetSelection() throws {
-        
-        let source = try readEditorViewSource()
-        let startRange = source.range(of: "struct EditorView")!
-        let section = String(source[startRange.lowerBound...])
-        let endOfStruct = section.range(of: "struct EditorPaperCanvas")?.lowerBound
-            ?? section.endIndex
-        let editorPlaceholderSection = String(section[..<endOfStruct])
-        #expect(editorPlaceholderSection.contains("func setSelection(_ text: String) {"),
-                "EditorView must expose public func setSelection(_ text: String) (= engine NSTextViewDelegate bridge entry point per P2 #19)")
+        let code = try editorPlaceholderCodeRegion(source)
+        let EditHelpersSource = try readEditHelpersSource()
+        // The editor zone carries no paragraph-AI surface (= no selection
+        // snapshot, = = no setter, = = no apply method).
+        #expect(!code.contains("selectedText"),
+                "EditorView must NOT declare the selection snapshot (= the editor zone carries no paragraph-AI surface)")
+        #expect(!code.contains("isApplyingParagraphAI"),
+                "EditorView must NOT declare the apply busy flag (= the editor zone carries no paragraph-AI surface)")
+        #expect(!code.contains("func setSelection"),
+                "EditorView must NOT declare the selection setter (= the editor zone carries no paragraph-AI surface)")
+        #expect(!code.contains("func applyParagraphAI"),
+                "EditorView must NOT declare the apply method (= the editor zone carries no paragraph-AI surface)")
+        #expect(!EditHelpersSource.contains("func replaceSelectedText"),
+                "EditorViewEditHelpers must NOT declare replaceSelectedText (= the editor zone carries no paragraph-AI surface)")
     }
 
     @Test("body starts with VStack + Safari-style tab strip (= v1.0.0-m1 OOB)")
@@ -251,20 +235,20 @@ struct EditorViewTests {
                 "EditorView must declare showDirtyDiscardConfirm as computed (= alert trigger)")
     }
 
-    @Test("the view's @State vars = the selection + isApplyingParagraphAI (= the count rides on the tab)")
+    @Test("the view's @State vars = none (= the count rides on the tab)")
     func theStateVarsRemain() throws {
         let source = try readEditorViewSource()
         let code = try editorPlaceholderCodeRegion(source)
         // The per-tab state lives with the tabs, = = and the count is the
         // tab's own (= the tab holds the text), = = so the view itself
-        // holds two: = = the selection the replace bridge reads, = = and
-        // the busy flag.
+        // holds none (= every per-tab value the view shows comes from
+        // the tab).
         #expect(!code.contains("@State private var wordCount"),
                 "EditorView must NOT declare the count (= the tab holds the text, = = and the tab holds the number)")
-        #expect(code.contains("@State var selectedText: String = \"\""),
-                "EditorView must declare @State var selectedText (= engine bridge)")
-        #expect(code.contains("@State private var isApplyingParagraphAI: Bool = false"),
-                "EditorView must declare @State private var isApplyingParagraphAI (= busy flag)")
+        #expect(!code.contains("@State var selectedText"),
+                "EditorView must NOT declare the selection snapshot (= the pipe's own state left the zone)")
+        #expect(!code.contains("@State private var isApplyingParagraphAI"),
+                "EditorView must NOT declare the apply busy flag (= the pipe's own state left the zone)")
         // ⇒ ⇒ ⇒ AND THE COUNT IS COUNTED, = = so the title cannot drift
         // away from the view again.
         let declared = source
@@ -273,8 +257,8 @@ struct EditorViewTests {
             .joined(separator: "\n")
             .components(separatedBy: "@State")
             .count - 1
-        #expect(declared == 2,
-                "EditorView must declare exactly two @State vars (= the selection and the busy flag); got \(declared)")
+        #expect(declared == 0,
+                "EditorView must declare no @State var (= every per-tab value rides on the tab); got \(declared)")
     }
 
     @Test("declares 3 private mutation methods = saveDraft + handlePreviewWikiLink + handleEditorWikiLink (= v1.70 T2b)")
@@ -293,27 +277,6 @@ struct EditorViewTests {
                 "EditorView must declare handlePreviewWikiLink (= preview wikilink tap)")
         #expect(EditHelpersSource.contains("func handleEditorWikiLink"),
                 "EditorViewEditHelpers must declare handleEditorWikiLink (= editor wikilink tap)")
-    }
-
-    @Test("declares 2 lifecycle methods = applyParagraphAI + replaceSelectedText (= v1.70 T2b)")
-    func declaresLifecycleMethods() throws {
-        let code = try editorPlaceholderCodeRegion(readEditorViewSource())
-        let EditHelpersSource = try readEditHelpersSource()
-        // handleDirtyTransition migrated to
-        // EditorPersistence.handleDirtyTransition(_:tab:bookStore:).
-        // The view no longer holds the dirty-state machine.
-        // applyParagraphAI is public (= engine bridge), takes EditorTransform parameter.
-        #expect(code.contains("func applyParagraphAI(_ transform: EditorTransform)"),
-                "EditorView must declare public func applyParagraphAI(_ transform:) (= P2 #19 WIRE-PARAGRAPH-002 engine bridge)")
-        #expect(EditHelpersSource.contains("func replaceSelectedText(with newText: String)"),
-                "EditorViewEditHelpers must declare replaceSelectedText(with:) (= SMC engine bridge)")
-        // `startFileWatcher` + `stopFileWatcher`
-        // migrated to `EditorFileWatcher`. The view no longer declares
-        // them (= the helper is the single owner of the fd lifecycle).
-        // `handleDirtyTransition` migrated to
-        // `EditorPersistence.handleDirtyTransition(_:tab:bookStore:)`.
-        // The view no longer holds the dirty-state machine (= helper is
-        // the single owner of the auto-save Task lifecycle).
     }
 
     @Test("the active tab has one owner (= the store's answer)")
@@ -393,20 +356,6 @@ struct EditorViewTests {
                 "EditorView must expose handlePreviewWikiLink (= preview tab opener)")
         #expect(code.contains("handleEditorWikiLink("),
                 "EditorView must expose handleEditorWikiLink (= inline inserter)")
-    }
-
-    @Test("applyParagraphAI uses defer for busy flag + gates on non-empty selection (= Apple HIG)")
-    func applyParagraphAIGate() throws {
-        let code = try editorPlaceholderCodeRegion(readEditorViewSource())
-        // Apple HIG actionable-control-while-busy rule: gate on
-        // non-empty selection + use defer for the busy flag (= cleanup
-        // is exception-safe even if the LLM call throws).
-        #expect(code.contains("guard !selectedText.isEmpty else { return }"),
-                "applyParagraphAI must guard on non-empty selectedText (= no selection = no AI)")
-        #expect(code.contains("isApplyingParagraphAI = true"),
-                "applyParagraphAI must set isApplyingParagraphAI = true on entry (= busy flag)")
-        #expect(code.contains("defer { isApplyingParagraphAI = false }"),
-                "applyParagraphAI must use defer to reset busy flag (= exception-safe cleanup)")
     }
 
     @Test("EditorPersistence.handleDirtyTransition manages autoSaveTask lifecycle (= 3-second debounce + v1.70 T2b)")

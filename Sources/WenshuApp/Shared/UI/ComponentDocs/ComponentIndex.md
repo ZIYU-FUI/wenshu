@@ -370,11 +370,10 @@ The Workspace editor surface is decomposed into 9 single-file sub-views (= extra
 - **Use when**: Building any inline text-formatting toolbar (= SwiftUI editor surface, not NSTextView native menus).
 - **API**: `FormatToolbarButtons(draft: $editorTab.draft)`
 
-### 9.2 ParagraphAIToolbarButtons
-- **Path**: `Sources/WenshuApp/Views/Workspace/ParagraphAIToolbarButtons.swift`
-- **Purpose**: The 3 paragraph-AI transform buttons (expand / shorten / rephrase) + 1 dropdown Menu for 3 more (shiftTone / simplify / dramatize). Stateless: 3 let parameters (selectedText + isApplying + onApply callback).
-- **Use when**: Building a paragraph-level AI transform toolbar (sibling of 9.1, sits to its right in the editor toolbar).
-- **API**: `ParagraphAIToolbarButtons(selectedText:, isApplying:, onApply: applyParagraphAI)`
+### 9.2 ParagraphAIToolbarButtons (= not in the tree)
+- **Path**: none (= the editor zone holds no paragraph-AI surface)
+- **Purpose**: The 3 paragraph-AI transform buttons (expand / shorten / rephrase) + 1 dropdown Menu for 3 more (shiftTone / simplify / dramatize) — a shape the editor zone does not ship (= the transform prompts live in `Sources/WenshuApp/Features/Agent/Service/EditorTools.swift`, = = and the editor zone calls none of them).
+- **Use when**: never (= the editor zone holds no paragraph-AI surface).
 
 ### 9.3 EditModeBadge
 - **Path**: `Sources/WenshuApp/Views/Workspace/EditModeBadge.swift`
