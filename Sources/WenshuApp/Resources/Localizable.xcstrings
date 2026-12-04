@@ -3594,13 +3594,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "File updated; saving your edits failed (notice:."
+            "value": "File updated; saving your edits failed (%@)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件已更新, 你的编辑保存失败 (通知:"
+            "value": "文件已更新, 你的编辑保存失败 (%@)"
           }
         }
       }
@@ -3611,13 +3611,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "File updated; your edits were saved to."
+            "value": "File updated; your edits were saved to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件已更新, 你的编辑已保存到"
+            "value": "文件已更新, 你的编辑已保存到 %@"
           }
         }
       }
@@ -9171,6 +9171,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件写入失败 (%@)"
+          }
+        }
+      }
+    },
+    "editor.statusBar.externalChange.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved a copy:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存副本:"
+          }
+        }
+      }
+    },
+    "editor.statusBar.externalChange.copyFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save a copy:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "副本未能保存:"
           }
         }
       }

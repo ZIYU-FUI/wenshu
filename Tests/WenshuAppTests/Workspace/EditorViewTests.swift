@@ -272,10 +272,12 @@ struct EditorViewTests {
         // LONGER computed properties on the view (= the DispatchSource
         // lifecycle migrated to `EditorFileWatcher`; = the helper
         // writes them on `tab.*` directly). The view still surfaces
-        // the user-facing alert state (= externalChangeNotice +
-        // the unsaved-write sentence) as computed properties.
-        #expect(code.contains("private var externalChangeNotice: String? {"),
-                "EditorView must declare externalChangeNotice as computed (= FS event feedback)")
+        // the user-facing state the band and the alert read (= what an external
+        // write left behind, = the sentence for an edit that never reached the
+        // disk). Both live on the tab, so the row and the dialog name the same
+        // copy for the same document.
+        #expect(code.contains("private var externalChange: EditorExternalChange? {"),
+                "EditorView must hold the external change as the tab's own state (= FS event feedback)")
         #expect(code.contains("private var saveFailureText: String {"),
                 "EditorView must build the unsaved-write sentence in one place (= the alert reads it)")
     }

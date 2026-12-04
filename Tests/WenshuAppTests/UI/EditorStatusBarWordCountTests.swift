@@ -184,7 +184,8 @@ struct EditorStatusBarWordCountTests {
         EditorStatusBarView(
             wordCount: wordCount,
             isDirty: false,
-            isAutosaving: false
+            isAutosaving: false,
+            externalChange: nil
         )
     }
 

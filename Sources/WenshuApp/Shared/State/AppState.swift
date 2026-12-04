@@ -373,9 +373,9 @@ final class EditorTab: Identifiable {
     var fileWatcher: DispatchSourceFileSystemObject?
     var watchedFD: Int32 = -1
 
-    // local notification posted when an external file
-    // change overwrites dirty user edits (= saves them to .local-wenshu-conflict-...md).
-    var externalChangeNotice: String?
+    /// what an external file change did to this tab's unsaved edits
+    /// (= the band's notice and the copy's reveal both render from it).
+    var externalChange: EditorExternalChange?
 
     /// unsaved-write report (= what the alert reads; = nil when nothing is owed).
     var saveFailure: EditorSaveFailure?

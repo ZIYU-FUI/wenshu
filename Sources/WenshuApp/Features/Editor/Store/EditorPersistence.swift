@@ -48,13 +48,32 @@ import WenshuData
 /// Result of `EditorPersistence.reloadFromDisk(tab:)`. The
 /// `newContent` field carries the on-disk file contents (for the
 /// caller to write back to `tab.draft` + `tab.originalBody`). The
-/// `conflictNotice` field carries the localized user-facing
-/// message for the conflict-backup path (= populated when the
-/// tab was dirty AND the backup write succeeded; = nil on a
-/// clean tab OR a backup write failure).
+/// `externalChange` field says what the disk write did to the edits
+/// that were still unsaved (= nil on a clean tab, = where nothing was
+/// overwritten and there is nothing to say).
 struct EditorPersistenceReloadResult: Equatable, Sendable {
     let newContent: String
-    let conflictNotice: String?
+    let externalChange: EditorExternalChange?
+}
+
+/// What an external write did to the tab's unsaved edits.
+///
+/// The reload keeps the disk version (= the TextEdit / Pages / Xcode
+/// shape), = so an unsaved draft has to be moved aside first, = and the
+/// reader has to be told where it went. = This is that fact as data
+/// rather than as a finished sentence: = the status band builds its own
+/// words from it, = and the same value points the reveal at the copy, =
+/// so the sentence and the file it names cannot drift apart, = and a
+/// message that lost its argument cannot survive.
+enum EditorExternalChange: Equatable, Sendable {
+    /// The draft was copied aside before the reload (= `path` is that
+    /// copy's own path, = so the copy exists and the reader can be
+    /// taken to it).
+    case copied(path: String)
+    /// The copy could not be written (= `reason` is the file system's
+    /// own words, = and the unsaved draft is gone: = there is nothing
+    /// to reveal).
+    case copyFailed(reason: String)
 }
 
 /// What one save attempt did to the file.
@@ -377,6 +396,12 @@ enum EditorPersistence {
         LibraryChangeNotifier.notifyLibraryChanged()
     }
 
+    /// The tail an external-write backup gets (= `<document>.md` + this marker +
+    /// `<unix time>` + `.md`). The status band strips the same marker to name the
+    /// document a copy belongs to, = so the marker is written here once (= the
+    /// writer of the name and the reader of it cannot drift apart).
+    static let conflictBackupMarker = ".local-wenshu-conflict-"
+
     /// Read the on-disk file at `tab.documentPath`. If the tab
     /// is dirty (= draft != originalBody), write the in-memory
     /// draft to a `.local-wenshu-conflict-<unix-timestamp>.md`
@@ -386,11 +411,12 @@ enum EditorPersistence {
     ///
     /// - Parameter tab: the tab whose documentPath is the source.
     ///   NOT mutated by this method (= caller writes the result
-    ///   back to `tab.draft` + `tab.originalBody` + `tab.externalChangeNotice`).
-    /// - Returns: the new content + conflict notice (= nil on
-    ///   missing file or clean tab). Caller uses the conflict
-    ///   notice to set `tab.externalChangeNotice` (= the
-    /// user-facing alert).
+    ///   back to `tab.draft` + `tab.originalBody` + `tab.externalChange`).
+    /// - Returns: the new content + what the overwrite did to the edits
+    ///   that were still unsaved (= nil for the content on a missing
+    ///   file). The caller stores the change on the tab, and the status
+    ///   band renders from it (= the sentence naming the copy, and the
+    /// way to it).
     static func reloadFromDisk(tab: EditorTab) -> EditorPersistenceReloadResult? {
         guard let path = tab.documentPath else { return nil }
         let url = URL(fileURLWithPath: path)
@@ -400,25 +426,24 @@ enum EditorPersistence {
         // matching TextEdit / Pages / Xcode behavior: clean state
         // = silent reload; dirty state = save user edits to a
         // .local-wenshu-conflict-<ts>.md BEFORE clobbering.
-        let conflictNotice: String? = {
+        let externalChange: EditorExternalChange? = {
             guard tab.draft != tab.originalBody else { return nil }
             let timestamp = Int(Date().timeIntervalSince1970)
-            let conflictPath = path + ".local-wenshu-conflict-\(timestamp).md"
+            let conflictPath = path + "\(conflictBackupMarker)\(timestamp).md"
             do {
                 try tab.draft.write(
                     toFile: conflictPath,
                     atomically: true,
                     encoding: .utf8
                 )
-                return String.localizedStringWithFormat(NSLocalizedString("workspace.editor.external_change_saved", comment: ""), conflictPath)
+                return .copied(path: conflictPath)
             } catch {
-                return String(localized: "workspace.editor.external_change_save_failed")
-                    + " (" + error.localizedDescription + ")"
+                return .copyFailed(reason: error.localizedDescription)
             }
         }()
         return EditorPersistenceReloadResult(
             newContent: newContent,
-            conflictNotice: conflictNotice
+            externalChange: externalChange
         )
     }
 
@@ -430,14 +455,20 @@ enum EditorPersistence {
     /// a second `save` whose result nobody reads is that same shape wearing a
     /// different hat, = and the compiler has been left to point at it.
     ///
-    /// ⇒ THE REPORT DIES HERE: = it is a statement about bytes that are not on the
-    /// disk, = and this is the moment they are. = The auto-save tick already
+    /// ⇒ BOTH REPORTS DIE HERE: = each is a statement about bytes that are not on
+    /// the disk, = and this is the moment they are (= the failure the alert reads, =
+    /// and the copy the status band names). = The auto-save tick already
     /// retires a report its own write resolved; = the Save command has to, = or the
     /// dialog goes on quoting a failure the reader has already corrected (= the
     /// tab is clean, = the file holds the edit, = and the words on screen say the
     /// opposite).
     static func commitLandedSave(tab: EditorTab, bookStore: BookStore?) {
         tab.saveFailure = nil
+        // ⇒ THE COPY IS ANSWERED BY THE SAME WRITE: = the side file an external
+        // change produced held the bytes this Save has just put in the document, =
+        // so the band's pointer is now a duplicate, = and a pointer that outlives
+        // its purpose teaches the reader to distrust the band.
+        tab.externalChange = nil
         tab.originalBody = tab.draft
         // editor-mvvm T2b: B-22 dirty-transition cleanup = mark the document
         // clean (= cancels any pending auto-save Task).
@@ -497,6 +528,11 @@ enum EditorPersistence {
                             // the report is about bytes that are not on disk, = so
                             // once they are, = the tab owes the reader nothing.
                             tab.saveFailure = nil
+                            // ⇒ AND IT ANSWERS THE COPY THE SAME WAY: = that side
+                            // file held the very bytes this write has now put in
+                            // the document, = so the row would go on pointing the
+                            // reader at a duplicate of what is in front of them.
+                            tab.externalChange = nil
                         }
                     }
                     tab.autoSaveTask = nil

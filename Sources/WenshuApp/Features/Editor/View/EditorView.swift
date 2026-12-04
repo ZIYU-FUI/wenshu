@@ -236,7 +236,8 @@ struct EditorView: View {
                 EditorStatusBarView(
                     wordCount: appState.activeTab?.wordCount ?? 0,
                     isDirty: isDirty,
-                    isAutosaving: isAutosaving
+                    isAutosaving: isAutosaving,
+                    externalChange: externalChange
                 )
             }
             // drop the outer VStack's `.frame(maxWidth: .infinity, maxHeight:
@@ -380,13 +381,13 @@ struct EditorView: View {
         }
     }
 
-    /// / per-tab file-system watcher state (= `tab.fileWatcher` +
-    /// … (= 6 rationale lines collapsed; = A112 docblock collapse per §1.8 high information density)
-    /// / notification (= B-23 conflict).
-    private var externalChangeNotice: String? {
-        get { appState.activeTab?.externalChangeNotice }
+    /// Per-tab external-change state (= `tab.externalChange`): what an
+    /// external write did to the edits that were still unsaved, = and
+    /// the value the status band builds its notice from.
+    private var externalChange: EditorExternalChange? {
+        get { appState.activeTab?.externalChange }
         nonmutating set {
-            appState.activeTab?.externalChangeNotice = newValue
+            appState.activeTab?.externalChange = newValue
         }
     }
 
@@ -418,8 +419,16 @@ struct EditorView: View {
         }
         draft = result.newContent
         originalBody = result.newContent
-        if let notice = result.conflictNotice {
-            externalChangeNotice = notice
+        if let change = result.externalChange {
+            externalChange = change
+            // ⇒ THE OUTCOME THE ROW CANNOT CARRY ON ITS OWN: = no copy exists, = so
+            // nothing can be named and nothing can be opened, = and the edit is off
+            // the disk either way. The band reports what a reader can go to; = this
+            // reports what they cannot, = on the one report an edit that never
+            // reached the disk already uses.
+            if case let .copyFailed(reason) = change {
+                tab.saveFailure = .writeFailed(reason: reason)
+            }
         }
         // Mark the document clean (= cancels any pending auto-save Task).
         EditorPersistence.handleDirtyTransition(false, tab: tab, bookStore: bookStore)

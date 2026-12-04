@@ -176,11 +176,11 @@ struct EditorPersistenceTests {
         try #require(result != nil, "reloadFromDisk must return a result when the file exists")
         #expect(result?.newContent == "# on disk\n",
                 "reloadFromDisk must read the on-disk content as newContent")
-        #expect(result?.conflictNotice == nil,
-                "reloadFromDisk on a clean tab must not produce a conflict notice (= silent reload)")
+        #expect(result?.externalChange == nil,
+                "reloadFromDisk on a clean tab reports no external change (= nothing was overwritten, = so there is nothing to say)")
     }
 
-    @Test("reloadFromDisk on dirty tab saves conflict backup + returns notice path (= B-23)")
+    @Test("reloadFromDisk on a dirty tab copies the edits aside + hands the copy's path over")
     func reloadFromDiskDirtySavesConflictBackup() throws {
         let dir = try makeTempDir()
         let path = dir.appendingPathComponent("dirty.md").path
@@ -188,13 +188,33 @@ struct EditorPersistenceTests {
         let tab = makeTab(documentPath: path, draft: "# in memory dirty\n", originalBody: "# on disk\n")
         let result = EditorPersistence.reloadFromDisk(tab: tab)
         try #require(result != nil, "reloadFromDisk must return a result when the file exists")
-        #expect(result?.conflictNotice != nil,
-                "reloadFromDisk on a dirty tab must produce a conflict notice (= B-23 conflict-backup invariant)")
-        // The conflict backup must exist somewhere in the same directory.
+        // The copy is handed over as a PATH, and not as a finished
+        // sentence: the band builds its own words from it and points its
+        // reveal at the same value, so the sentence the reader sees and
+        // the file on disk cannot name two different things.
+        let change = try #require(
+            result?.externalChange,
+            "reloadFromDisk on a dirty tab must report what it did to the unsaved draft"
+        )
+        let conflictPath: String
+        switch change {
+        case let .copied(copied):
+            conflictPath = copied
+        case let .copyFailed(reason):
+            Issue.record("a writable directory must accept the copy (= got: \(reason))")
+            return
+        }
+        #expect(conflictPath.hasPrefix(path),
+                "the copy sits beside the document it was made from (= its name is that document's name plus the conflict suffix)")
+        #expect(
+            try String(contentsOfFile: conflictPath, encoding: .utf8) == "# in memory dirty\n",
+            "the copy holds the edits the disk version overwrote (= this is the only place they still exist)"
+        )
+        // The copy must exist somewhere in the same directory.
         let dirContents = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         let conflictFiles = dirContents.filter { $0.contains(".local-wenshu-conflict-") }
         #expect(conflictFiles.count == 1,
-                "reloadFromDisk must write exactly one .local-wenshu-conflict-<ts>.md (= B-23 invariant)")
+                "reloadFromDisk must write exactly one .local-wenshu-conflict-<ts>.md")
     }
 
     @Test("reloadFromDisk on missing file returns nil (= no error UI for transient FS race)")
