@@ -1,18 +1,20 @@
-// FileSystemChapterStore.swift Per-book chapter storage layer, backed by SwiftData (= the
-// WSChapter @Model class declared in Persistence/WSChapter.swift). Per boss 2026-10-05
-// (see OOB.md #2026-10-05) FileSystem*Store → SwiftData migration commit 1. product
-// canonical pattern for SwiftData from an actor-based store: the ModelContainer (=
-// thread-safe; = Sendable) is shared across actors; = each actor hop resolves to
-// MainActor to grab the ModelContext (= SwiftData enforces MainActor isolation on
-// contexts; = contexts are non-Sendable by design). The store therefore accepts a
-// ModelContainer and resolves the ModelContext inside each CRUD call (= the caller
-// doesn't have to know about SwiftData's isolation contract; = the store handles the
-// MainActor hop). Per boss 2026-10-05 (see OOB.md #2026-10-05) no migration code from
-// the old FileSystem JSON to SwiftData (= a returning user with chapters on disk would
-// have to import them via the future Import-from-v1-JSON feature; = not in scope
-// here). Storage path (= removed): <.ws>/shelves/<shelf-uuid>/books/<book-uuid>/
-// chapters/<chapter-uuid>.md   <- REMOVED (now in SwiftData WSChapter.body)
-// chapters.json                <- REMOVED (now in SwiftData WSChapter row)
+// FileSystemChapterStore.swift Per-book chapter storage layer. The FILE TIER owns a
+// chapter: the body is a file at
+// <.ws>/shelves/<shelf-uuid>/books/<book-uuid>/chapters/<chapter-uuid>.md and the
+// book's chapter index is <.ws>/shelves/<shelf-uuid>/books/<book-uuid>/chapters.json.
+//
+// The store also accepts a ModelContainer (the canonical SwiftData pattern from an
+// actor-based store: the container is thread-safe and Sendable, and each actor hop
+// resolves to MainActor to grab the ModelContext, because SwiftData enforces
+// MainActor isolation on contexts and contexts are non-Sendable by design). The
+// store resolves the ModelContext inside each CRUD call, so the caller need not know
+// SwiftData's isolation contract. Every CRUD call writes the FILE TIER when no
+// container is wired, and the SwiftData branch is the one a container selects.
+//
+// The file tier is what runs: no production code passes a modelContainer to this
+// store, so the SwiftData branch here is unreachable and a chapter's bytes live in
+// the two paths named above. docs/model-contract.md names the owner of each fact and
+// what arbitrates a write.
 
 import Foundation
 import SwiftData

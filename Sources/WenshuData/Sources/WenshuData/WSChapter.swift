@@ -2,9 +2,14 @@
 //  Persistence/WSChapter.swift
 //
 //   : WSChapter.
-//  Mirrors chapters = filesystem directories (= .ws/shelves/<shelf-id>/books/<book-id>/chapters/).
-//  Old schema had no chapters table (= chapters were filesystem-only);
-//  SwiftData introduces explicit representation.
+//  A chapter's body is a FILE, at
+//  <.ws>/shelves/<shelf-id>/books/<book-id>/chapters/<chapter-uuid>.md, and the
+//  book's chapter index is a FILE at
+//  <.ws>/shelves/<shelf-id>/books/<book-id>/chapters.json.
+//  This class is the SwiftData declaration of that chapter, and no production code
+//  writes it: no production code passes a modelContainer to the store that owns the
+//  file tier, so this class holds no rows. docs/model-contract.md carries the
+//  liveness table and the fact table.
 
 import Foundation
 import SwiftData

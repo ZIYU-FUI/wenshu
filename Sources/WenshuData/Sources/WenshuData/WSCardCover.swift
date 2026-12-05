@@ -2,7 +2,12 @@
 //  Persistence/WSCardCover.swift
 //
 //   : WSCardCover.
-//  The LEGACY cover row. The cover record lives in the library now.
+//  The cover record is a FILE in the library, and this class is the
+//  SwiftData declaration of it (= no production code constructs it,
+//  and no production code passes a modelContainer to the store that
+//  owns the cover files), = so it holds no rows.
+//  docs/model-contract.md carries the liveness table and the fact
+//  table (= who owns a card's cover).
 //
 //  A card is a REFERENCE (a document in the reference library) or a
 //  BOOK DOC (a .md file inside a book). A cover belongs to ONE card,

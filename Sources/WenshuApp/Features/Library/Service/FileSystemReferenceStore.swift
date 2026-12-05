@@ -1,6 +1,6 @@
-// FileSystemReferenceStore.swift Reference-library storage layer, backed by SwiftData (=
-// … (= 1 rationale lines collapsed; = A115 aggressive docblock collapse)
-// <.ws>/reference-library/<layer>/<layer>.json
+// FileSystemReferenceStore.swift Reference-library storage layer. The FILE TIER owns a reference: the truth body is <.ws>/references/<uuid>.md, the layer mirror is <.ws>/reference-library/<layer>/<uuid>.md, the owner-naming write record is <.ws>/reference-library/.write-records/<uuid>.json, and the layer index is <.ws>/reference-library/<layer>/<layer>.json.
+// The store also accepts a ModelContainer (= then the metadata rows live in SwiftData), and no production code passes one to this store, so the FILE TIER is what runs.
+// docs/model-contract.md names the owner of each fact and what arbitrates a write.
 import Foundation
 import os
 import SwiftData

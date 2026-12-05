@@ -2,7 +2,12 @@
 //  Persistence/WSBook.swift
 //
 //   : WSBook.
-//  Mirrors `books` table from WenshuWorkspace.swift.
+//  A book is a DIRECTORY, at
+//  <.ws>/shelves/<shelf-uuid>/books/<book-uuid>/, and the files
+//  under it are the book's documents. This class is the SwiftData
+//  declaration of that book, and no production code writes it (= no
+//  production code passes a modelContainer to the store that owns the
+//  file tier), = so it holds no rows.
 //  Central entity of wenshu's data model (= a book holds chapters,
 //  characters, world).
 //

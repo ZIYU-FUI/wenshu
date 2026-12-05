@@ -2,9 +2,11 @@
 //  Persistence/WSBookShelf.swift
 //
 //   : WSBookShelf.
-//  Mirrors implicit "shelves" container (= wenshu has 1+ shelves per library;
-//  = shelves = directories under .ws/shelves/, = no DB row in old schema but
-//  SwiftData benefits from explicit representation).
+//  A shelf is a DIRECTORY, at <.ws>/shelves/<shelf-uuid>/, and
+//  its books are the directories under it. This class is the
+//  SwiftData declaration of that shelf, and no production code
+//  writes it (= no production code passes a modelContainer to the
+//  store that owns the file tier), = so it holds no rows.
 //
 //  1↔N to WSBook (= shelf contains books). Same SwiftData pattern as
 //  WSSession.children: parent @Relationship, child plain Optional.

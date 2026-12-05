@@ -20,17 +20,16 @@
 //  - WSEntity row: structured metadata (= name / kind / tags /
 //    kindSpecific / ...).
 //  - WSBody row: raw markdown string (= the body).
-//  - On-disk: WSBody is the SSOT for body content (= entities/
-//    <entity-uuid>.md per FileSystemEntityStore in a later
-//    ticket); = the WSBody @Model is the in-memory mirror so
-//    SwiftData queries can read the body without FS IO.
+//  - On-disk: an entity's body is a FILE, at
+//    <.ws>/shelves/<shelf>/books/<UUID>/entities/<UUID>.md, and
+//    the file is where the bytes live. The WSBody @Model is the
+//    SwiftData declaration of that body, and no production code
+//    writes it (= no production code passes a modelContainer to
+//    the store that owns the file tier), = so it holds no rows.
 //
-//  Wait — re-reading the spec: the on-disk entity body lives at
-//  `entities/<entity-uuid>.md`. The WSBody @Model is the index
-//  layer (= holds the bytes that match the on-disk file). If the
-//  on-disk file is missing, WSBody is the fallback (= at startup,
-//  load everything from entities/*.md into WSBody rows; = write
-//  goes through to both).
+//  docs/model-contract.md carries the liveness table (= which of
+//  the four layers each @Model class reaches) and the fact table
+//  (= who owns an entity's body, and what arbitrates a write).
 //
 //  For first ship: WSEntity holds `bodyID` as a FK to
 //  WSBody. The WSBody row is created alongside the WSEntity

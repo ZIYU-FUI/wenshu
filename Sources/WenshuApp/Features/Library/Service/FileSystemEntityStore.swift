@@ -1,16 +1,16 @@
-// FileSystemEntityStore.swift Per-book entity storage layer, backed by SwiftData (= the
-// WSEntity + WSBody @Model classes in Persistence/) with a FileSystem fallback for
-// actor callers. Per boss 2026-10-05 (see OOB.md #2026-10-05) SwiftData migration).
-// This is commit 3 of #8. the product pattern: WSEntity holds the indexed
-// metadata (id, bookID, kind, name, aliases, tags, description, attributes,
-// kindSpecific) in one row. The body markdown lives in a separate WSBody row (= FK via
-// bodyID). SwiftData stores both as proper relational tables. Storage paths (=
-// unchanged at the public API level):
-// <.ws>/shelves/<shelf>/books/<UUID>/entities/<UUID>.md
-// <.ws>/shelves/<shelf>/books/<UUID>/entities.json product dual-write pattern: when
-// no ModelContainer is wired (= legacy dev-tool path; = actor-based callers that can't
-// reach MainActor), fall back to the legacy FileSystem path (= per-entity .md body +
-// entities.json index).
+// FileSystemEntityStore.swift Per-book entity storage layer, with a FileSystem
+// fallback for actor callers.
+//
+// The FILE TIER owns an entity: the body is a file at
+// <.ws>/shelves/<shelf>/books/<UUID>/entities/<UUID>.md and the book's entity index
+// is <.ws>/shelves/<shelf>/books/<UUID>/entities.json.
+//
+// The store also accepts a ModelContainer, and then the entity's indexed metadata
+// (id, bookID, kind, name, aliases, tags, description, attributes, kindSpecific)
+// becomes one WSEntity row and the body markdown becomes one WSBody row. No
+// production code passes a modelContainer to this store, so the FILE TIER is what
+// runs and the two paths named above are where an entity's bytes live.
+// docs/model-contract.md names the owner of each fact and what arbitrates a write.
 
 import Foundation
 import SwiftData

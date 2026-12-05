@@ -14,9 +14,17 @@
 //  - 5 kindSpecific fields (= per EntityKindSpecific).
 //  - aliases / tags / attributes as the structured free-form
 //    surface (= "protagonist" / "mentor" / "swordsman" all live as tags).
-//  - body is stored in a separate WSBody row (= body markdown
-//    is potentially large; = the @Model main row stays small for
-//    index queries).
+//  - body is a FILE, at
+//    <.ws>/shelves/<shelf>/books/<UUID>/entities/<UUID>.md (= the
+//    body markdown is potentially large; = the @Model main row
+//    stays small for index queries).
+//
+//  The body is a FILE, at
+//  <.ws>/shelves/<shelf>/books/<UUID>/entities/<UUID>.md, and no
+//  production code writes this class (= no production code passes
+//  a modelContainer to the store that owns the file tier), = so it
+//  holds no rows. docs/model-contract.md carries the liveness table
+//  and the fact table (= who owns an entity's body).
 //
 //  The body is loaded via WSBody / the FileSystemEntityStore on
 //  demand. The descriptor (= what the LLM sees) holds a 200-char

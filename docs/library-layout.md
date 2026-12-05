@@ -38,7 +38,6 @@ the user picks it, and the bookmark is the only record of where.
   Info.plist                     package marker + schema version
   Icon                           Finder custom icon for the package
   WenshuStore.store              SwiftData store (the warehouse)
-  chat.sqlite                    chat history
   shelves/
     <shelf-uuid>/
       shelf.json                 shelf metadata
@@ -50,11 +49,15 @@ the user picks it, and the bookmark is the only record of where.
           outlines/              per-book folder
           chapters/              per-book folder
           drafts/                per-book folder
+          ideas/                 per-book folder
           sessions/              per-book folder
+          entities/              per-book folder
           kanban.json            board
           todo.json              todo list
           chapters.json          chapter index
           outlines.json          outline index
+          entities.json          entity index
+          drafts.json            draft index
   reference-library/
     library.json                 reference-library metadata
     raw/                         layer: imported source material
@@ -220,12 +223,11 @@ record.
 | `Info.plist` | package marker (`CFBundlePackageType` = `WSPC`) + `WSSchemaVersion` + `WSPCreatedAt` | yes | `Sources/WenshuApp/Features/Library/Service/LibraryInfo.swift`; `LibraryMigrator.isAlreadyCurrentSchema()` | `LibraryOnboardingView.createWenshuWorkspace(at:)` (`Sources/WenshuApp/Shared/UI/LibraryRootView.swift`); `LibraryBootstrapper.writeDefaultInfoPlist(to:)`; `LibraryMigrator.writeOrUpdateSchemaVersion()` |
 | `Icon` | the Finder custom icon for the package | no (= a Finder artifact, not app data) | Finder | `LibraryOnboardingView.createWenshuWorkspace(at:)` (= `NSWorkspace.setIcon`) |
 | `WenshuStore.store` | the SwiftData warehouse store | yes | `Sources/WenshuData/Sources/WenshuData/Container.swift` (`makeContainerForWarehouse(_:)`) | the same container factory |
-| `chat.sqlite` | chat history | yes | `Sources/WenshuApp/App/WenshuAppDelegate.swift` | the same delegate (= the file is placed inside the warehouse) |
 | `shelves/` | the book container | yes | `FileSystemLibraryStore.loadShelves()`; `BookStore+SidebarInline.bookDirectory(bookId:)` | `LibraryBootstrapper.ensureValidStructure()`; `LibraryMigrator.moveBooksToDefaultShelf(from:)`; `LibraryOnboardingView.createWenshuWorkspace(at:)` |
 | `shelves/<shelf-uuid>/shelf.json` | shelf metadata | yes | `FileSystemLibraryStore.loadShelves()` | `FileSystemLibraryStore.saveShelf(_:)`; `LibraryMigrator.moveBooksToDefaultShelf(from:)` |
 | `shelves/<shelf-uuid>/books/<book-uuid>/` | the book container | yes | `FileSystemLibraryStore.loadBooks(shelfId:)`; `BookStore+SidebarInline.bookDirectory(bookId:)` | `SidebarServiceMutation.createBook(input:)`; `FileSystemLibraryStore.saveBook(_:)` |
 | `shelves/<shelf-uuid>/books/<book-uuid>/book.json` | book metadata | yes | `FileSystemLibraryStore.loadBooks(shelfId:)` | `SidebarServiceMutation.createBook(input:)`; `LibraryMigrator.seedDefaultHelpDoc(in:fm:)` |
-| `.../world/` `characters/` `outlines/` `chapters/` `drafts/` `sessions/` | the standard per-book folders | yes | `Sources/WenshuApp/Features/Library/Model/BookFolderCatalog.swift` (= the SSOT for the folder set and their names) | `LibraryBootstrapper.ensurePerBookStructure()`; `LibraryMigrator.seedDefaultHelpDoc(in:fm:)`; `SidebarServiceMutation.createBook(input:)` |
+| `.../world/` `characters/` `outlines/` `chapters/` `drafts/` `ideas/` `sessions/` | the standard per-book folders | yes | `Sources/WenshuApp/Features/Library/Model/BookFolderCatalog.swift` (= the SSOT for the folder set and their names) | `LibraryBootstrapper.ensurePerBookStructure()`; `LibraryMigrator.seedDefaultHelpDoc(in:fm:)`; `SidebarServiceMutation.createBook(input:)` |
 | `.../kanban.json` | board items for the book scope | yes | `Sources/WenshuApp/Features/Library/Service/BookKanbanStore.swift` (scope `.book`) | `LibraryBootstrapper.ensurePerBookStructure()`; `LibraryMigrator.seedDefaultHelpDoc(in:fm:)`; `SidebarServiceMutation.createBook(input:)` |
 | `.../todo.json` | todo items for the book scope | yes (= written, but the todo surface persists through SwiftData) | written by the three creators above; no reader in the app (`Sources/WenshuData/Sources/WenshuData/Repositories/WSTodoRepository.swift` is the todo store, and it is SwiftData-backed) | the three creators above |
 | `.../chapters.json` | the chapter index for the book | yes | `Sources/WenshuApp/Features/Library/Service/FileSystemChapterStore.swift`; `Sources/WenshuApp/Features/Library/Service/BookExportEngine.swift` | `LibraryMigrator.seedDefaultHelpDoc(in:fm:)`; `Sources/WenshuApp/Features/Agent/Service/BookChapterTool.swift` |
@@ -237,7 +239,7 @@ record.
 | `reference-library/entities/` | layer: extracted entities | yes | the same | the same |
 | `reference-library/<layer>/<layer>.json` | the layer index | yes | `FileSystemReferenceStore.loadReferencesFromFileSystem(referenceLibraryRoot:layer:)` | `FileSystemReferenceStore.writeIndexToFileSystem(_:at:layer:)` |
 | `reference-library/<layer>/<uuid>.md` | the layer's body copy | no (= a second copy; see trap 1) | `FileSystemReferenceStore.loadReferenceBody(id:)` (fallback) | `FileSystemReferenceStore.saveReferenceToFileSystem(reference:bodyMarkdown:referenceLibraryRoot:)` and its `replace` / `upsert` siblings |
-| `references/<uuid>.md` | the canonical reference body | yes | `FileSystemReferenceStore.loadReferenceBody(id:)`; the editor via `referenceUUIDFromReferencePath(_:)` | the editor's `EditorPersistence.save` (= the store's own writer for this path is on its SwiftData branch, which the app never takes) |
+| `references/<uuid>.md` | the canonical reference body | yes | `FileSystemReferenceStore.loadReferenceBody(id:)`; the editor via `referenceUUIDFromReferencePath(_:)` | `ReferenceBodyStore.write` (= the store's one truth writer, = = which the agent's and the importer's paths reach); the editor's own `EditorPersistence.save` writes this path directly |
 | `assets/covers/<card-key>/` | card cover art | yes | `Sources/WenshuApp/Features/Cover/Model/CardCoverService.swift` (`coversRoot`, `directory(forKey:)`) | the same service, on first cover write |
 | `cache/` | scratch space | no | `Sources/WenshuApp/Features/Chat/Service/LiveChatRepository.swift` (`copyChatUpload(sourceURL:intoLibraryAt:)` writes `cache/chat-uploads/`) | `LibraryBootstrapper.ensureValidStructure()`; `LibraryMigrator.migrateIfNeeded()` |
 | `.import-cache/` + `import-cache.json` | import idempotency sidecar | yes | `Sources/WenshuApp/Features/Agent/Service/ImportTargets.swift` (`cacheRoot`); `Sources/WenshuApp/Features/Agent/Service/ImportService.swift` | the import service |
@@ -344,11 +346,22 @@ deletion.
 ## What this document does not cover
 
 - **The SwiftData store's contents.** `WenshuStore.store` holds the
-  `@Model` rows (books, references, entities, todos). This file records
-  the directory layout, not the schema.
+  app's own state (= the conversation, the todo list, the memory, the
+  session list). It holds NO book document, = = so the rows for a
+  book, a reference, an entity and a chapter are empty. This file
+  records the directory layout, not the schema, = = and
+  `docs/model-contract.md` records the schema's liveness.
 - **Application Support.** The scroll memory
   (`Sources/WenshuApp/Features/Editor/Store/EditorScrollMemory.swift`)
   and the provider-key file live outside the `.ws`, under Application
   Support.
 - **The build's own `Sources/` tree.** Only the on-disk `.ws` layout is
   in scope here.
+
+## Where the model's semantics live
+
+This file answers "where does a file live". = The other half of the
+question (= = "who owns this fact", = = "what arbitrates a write
+conflict", = = "which model declarations survive in production") is
+answered by `docs/model-contract.md`, = = and the reason that document
+exists is `docs/adr/0041-the-model-contract-names-one-owner-per-fact.md`.

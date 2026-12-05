@@ -7,10 +7,15 @@
 //  (= see OOB.md #2026-10-05). SwiftData migration; = commit 2 of #8.
 //
 //  the product pattern: Reference's free-form body
-//  markdown lives inline in the WSReference.body field (= replaces
-//  the per-layer .md file on disk); the metadata fields (= title,
-//  source, url, layer, category, tags, etc.) live as typed
-//  columns. SwiftData stores the entire reference in a single row.
+//  markdown is a FILE, at <.ws>/references/<uuid>.md, and the
+//  metadata fields (= title, source, url, layer, category, tags,
+//  etc.) live as typed columns. This class is the SwiftData
+//  declaration of that reference, and no production code writes it
+//  (= no production code passes a modelContainer to the store that
+//  owns the file tier), = so it holds no rows.
+//  docs/model-contract.md carries the liveness table and the fact
+//  table (= who owns a reference's truth, and what arbitrates a
+//  write).
 
 import Foundation
 import SwiftData
