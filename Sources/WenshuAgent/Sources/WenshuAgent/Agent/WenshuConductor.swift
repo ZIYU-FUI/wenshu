@@ -222,13 +222,19 @@ public actor WenshuConductor {
             // registry's instance is the generic one.
             let providerTools = await toolProvider?() ?? [:]
             let effectiveTools = tools.merging(providerTools) { scoped, _ in scoped }
-            // The turn's session and book are bound around the turn, so a
-            // tool the model calls learns which chat asked for it and
-            // which book that chat was reading (= the tool protocol
-            // carries only its input string).
+            // The turn's session, book and writer's role are bound
+            // around the turn, so a tool the model calls learns which
+            // chat asked for it, which book that chat was reading, and
+            // who is writing (= the tool protocol carries only its
+            // input string).
+            //
+            // = = The role here is the MAIN agent's (= `main`), = = and
+            // = = a sub-agent's turn binds its own slug (= = the
+            // = = sub-agent runner does that).
             let result = try await TurnScope.withScope(
                 sessionID: sessionId,
-                bookID: bookID
+                bookID: bookID,
+                writerRole: TurnScope.mainWriterRole
             ) {
                 try await loop.runTurn(
                     userMessage: userMessage,

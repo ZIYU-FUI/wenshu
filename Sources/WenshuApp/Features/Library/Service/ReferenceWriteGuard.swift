@@ -84,6 +84,7 @@
 
 import CryptoKit
 import Foundation
+import WenshuAgent
 
 /// The write record: = who wrote the truth, = and the hash of the
 /// text that writer left there.
@@ -98,6 +99,15 @@ struct ReferenceWriteRecord: Codable, Equatable {
 
     let owner: Owner
     let hash: String
+
+    /// The role of the writer that left the text (= the main agent's
+    /// slug, = = or a sub-agent's role slug).
+    ///
+    /// = = Nil = the writer named no role (= = a record written before
+    /// = = the role travelled, = = or a write from a path that does
+    /// = = not know who writes). = = The record still answers the
+    /// = = owner's question, = = so an old record reads as it did.
+    let writerRole: String?
 }
 
 /// The second-writer rule, = and the gate that enforces it.
@@ -112,6 +122,29 @@ enum ReferenceWriteGuard {
         /// The truth holds text the user wrote. = The agent may only
         /// ADD to it, = never replace it.
         case user
+    }
+
+    /// The answer to "who holds the truth, = and which of them?".
+    ///
+    /// = = The role is the writer's OWN, = = so the guard can tell two
+    /// = = agents apart (= = the main agent and a sub-agent, = = or two
+    /// = = sub-agents). = = Before the role travelled, = = every agent
+    /// = = was one actor to this guard.
+    struct Owner: Equatable {
+        /// The writer's role slug (= the main agent's, = = or a
+        /// sub-agent's). Nil = the writer named no role (= a record
+        /// written before the role travelled, = = or a write from a path
+        /// that does not know who writes).
+        var role: String?
+    }
+
+    /// The guard's answer: = whose text the truth holds, = = and which
+    /// role wrote it.
+    struct Held: Equatable {
+        /// Whose text it is (= the user or an agent).
+        var ownership: Ownership
+        /// The role that wrote it (= nil when nobody named one).
+        var writerRole: String?
     }
 
     // MARK: - Where the record lives
@@ -161,6 +194,7 @@ enum ReferenceWriteGuard {
         id: UUID,
         layer: ReferenceLayer,
         bodyMarkdown: String,
+        writerRole: String? = nil,
         referenceLibraryRoot: URL
     ) throws -> Ownership {
         let truth = ReferenceBodyStore.truthURL(
@@ -175,11 +209,11 @@ enum ReferenceWriteGuard {
         let currentTruth = try? String(contentsOf: truth, encoding: .utf8)
         let mirrorBody = try? String(contentsOf: mirror, encoding: .utf8)
 
-        let ownership: Ownership
+        let held: Held
         let current: String
         if let currentTruth {
             current = currentTruth
-            ownership = resolveOwnership(
+            held = resolveOwnership(
                 current: currentTruth,
                 mirrorBody: mirrorBody,
                 id: id,
@@ -192,22 +226,46 @@ enum ReferenceWriteGuard {
             // read only when the truth is absent). = **⇒ So this is
             // not a conflict, = and the write lands.**
             current = mirrorBody ?? ""
-            ownership = .agent
+            held = Held(ownership: .agent, writerRole: nil)
         } else {
             // Nothing on disk = there is nothing to destroy. (= the
             // first write of a new document.)
             return .agent
         }
 
-        if ownership == .user && !addsTo(current: current, proposed: bodyMarkdown) {
+        if held.ownership == .user && !addsTo(current: current, proposed: bodyMarkdown) {
             // The truth holds the user's text and this write would
             // replace it. = The user's write wins.
             throw ReferenceStoreError.userOwnsTheTruth(id: id)
         }
-        return ownership
+
+        // **⇒ THE ROLE'S REFUSAL.** = The truth holds one agent's
+        // text, = and a DIFFERENT agent's write would replace it.
+        // = Before the role travelled, = every agent was one actor
+        // here, = = so this was invisible. = **⇒ Now it is not.**
+        //
+        // = = The main agent is NOT refused: = = it is the one that
+        // = = dispatched the sub-agent, = = and the sub-agent's text
+        // = = is the main agent's own work in progress. = = A SUB-AGENT
+        // = = is refused: = = a researcher and a librarian writing the
+        // = = same document are two writers, = = not one.
+        if held.ownership == .agent,
+           let ownerRole = held.writerRole,
+           let writerRole,
+           ownerRole != writerRole,
+           writerRole != TurnScope.mainWriterRole,
+           !addsTo(current: current, proposed: bodyMarkdown)
+        {
+            throw ReferenceStoreError.anotherAgentOwnsTheTruth(
+                id: id,
+                ownerRole: ownerRole,
+                writerRole: writerRole
+            )
+        }
+        return held.ownership
     }
 
-    /// Whose text the truth holds.
+    /// Whose text the truth holds, = = and which role wrote it.
     ///
     /// = The record is the witness when there is one (= both writers
     /// record themselves), = and the corpus copy is the witness when
@@ -217,15 +275,20 @@ enum ReferenceWriteGuard {
         mirrorBody: String?,
         id: UUID,
         referenceLibraryRoot: URL
-    ) -> Ownership {
+    ) -> Held {
         switch readRecord(id: id, referenceLibraryRoot: referenceLibraryRoot) {
         case let .some(record):
-            guard record.owner == .agent else { return .user }
+            guard record.owner == .agent else {
+                return Held(ownership: .user, writerRole: nil)
+            }
             // The agent owns the text only while the truth still
             // holds what it wrote. (= an edit made outside the app
             // = = the truth changed under the agent = = the agent
             // cannot prove what is there.)
-            return record.hash == hash(current) ? .agent : .user
+            guard record.hash == hash(current) else {
+                return Held(ownership: .user, writerRole: nil)
+            }
+            return Held(ownership: .agent, writerRole: record.writerRole)
         case .none:
             // No record = a document written before this rule. = The
             // corpus copy is the only witness. = A truth that holds
@@ -233,9 +296,11 @@ enum ReferenceWriteGuard {
             guard let mirrorBody else {
                 // No corpus copy = no witness at all. = An unknown
                 // owner is not the agent's to overwrite.
-                return .user
+                return Held(ownership: .user, writerRole: nil)
             }
-            return normalized(mirrorBody) == normalized(current) ? .agent : .user
+            let ownership: Ownership =
+                normalized(mirrorBody) == normalized(current) ? .agent : .user
+            return Held(ownership: ownership, writerRole: nil)
         }
     }
 
@@ -257,11 +322,16 @@ enum ReferenceWriteGuard {
         id: UUID,
         bodyMarkdown: String,
         ownership: Ownership,
+        writerRole: String? = nil,
         referenceLibraryRoot: URL
     ) -> Bool {
         let owner: ReferenceWriteRecord.Owner = (ownership == .user) ? .user : .agent
         return writeRecord(
-            ReferenceWriteRecord(owner: owner, hash: hash(bodyMarkdown)),
+            ReferenceWriteRecord(
+                owner: owner,
+                hash: hash(bodyMarkdown),
+                writerRole: writerRole
+            ),
             id: id,
             referenceLibraryRoot: referenceLibraryRoot
         )
@@ -296,7 +366,11 @@ enum ReferenceWriteGuard {
         )
         let onDisk = try? String(contentsOf: truth, encoding: .utf8)
         return writeRecord(
-            ReferenceWriteRecord(owner: .user, hash: hash(onDisk ?? bodyMarkdown)),
+            ReferenceWriteRecord(
+                owner: .user,
+                hash: hash(onDisk ?? bodyMarkdown),
+                writerRole: nil
+            ),
             id: id,
             referenceLibraryRoot: referenceLibraryRoot
         )

@@ -170,12 +170,12 @@ enum ReferenceCorpusOwnership {
             ),
             encoding: .utf8
         )
-        let ownership = ReferenceWriteGuard.resolveOwnership(
+        let held = ReferenceWriteGuard.resolveOwnership(
             current: truth,
             mirrorBody: mirror,
             id: reference.id,
             referenceLibraryRoot: referenceLibraryRoot
         )
-        return ownership == .agent ? .agent : .user
+        return held.ownership == .agent ? .agent : .user
     }
 }

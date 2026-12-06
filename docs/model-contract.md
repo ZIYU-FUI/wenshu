@@ -141,6 +141,28 @@ MEASURED, = and these are the three gaps the later issues close.
 path (= "an agent").** = Issue 002 gives that actor a role, = and the guard a
 vocabulary that can tell two of them apart.
 
+### What issue 002 closed (= the three gaps above)
+
+1. **The role reaches the write path.** = `TurnScope` carries a writer's role beside
+   the session and the book (`TurnScope.currentWriterRole`), = and the reference write
+   path reads it at the one chokepoint every agent write passes
+   (`ReferenceBodyStore.write`). = The record names it beside the owner
+   (`ReferenceWriteRecord.writerRole`), = and an old record (= no role) still reads as
+   it did.
+2. **A sub-agent inherits the scope.** = `SubAgentRunner.runRealSubAgent` binds the
+   scope around its turn (= the delegation's own session and book, = = plus its role
+   slug), = so a sub-agent's tool call carries all three.
+3. **The shared singleton needs no caller identity.** = The role travels on the turn's
+   scope, = = and the tool executor dispatches inside the bound task (= a task group
+   inherits it), = = so the actor's own object stays a singleton.
+
+**⇒ AND THE GUARD NOW TELLS TWO AGENTS APART.** = The reference family's rule gained
+one case: = a sub-agent's write that would REPLACE another agent's text is refused
+(= `ReferenceStoreError.anotherAgentOwnsTheTruth`), = = and the main agent is not
+refused (= it dispatched the sub-agent, = = so the sub-agent's text is its own work in
+progress). = The user's write still wins over every agent, = and an ADDITIVE write
+still lands (= so a second agent can extend what the first wrote).
+
 ## 4. Who arbitrates a write conflict
 
 One family arbitrates, = and it does so with a sidecar beside the fact.

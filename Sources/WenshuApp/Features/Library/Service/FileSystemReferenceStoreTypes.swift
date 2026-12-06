@@ -176,6 +176,20 @@ enum ReferenceStoreError: Error, LocalizedError {
     /// case is what that rule throws when it says no.
     case userOwnsTheTruth(id: UUID)
 
+    /// The truth holds one agent's text, = and another agent's write
+    /// would replace it.
+    ///
+    /// **⇒ The first writer's text is not the second writer's to
+    /// overwrite.** = The write is refused, = and the refusal is
+    /// REPORTED (= the caller sees this error = and the LLM hears what
+    /// to do next).
+    ///
+    /// = = The rule and its witness live in `ReferenceWriteGuard`; = =
+    /// this case is what that rule throws when it says no. = = It
+    /// = = carries both roles, = = because the reader needs to know
+    /// = = whose text it is and who wanted to replace it.
+    case anotherAgentOwnsTheTruth(id: UUID, ownerRole: String, writerRole: String)
+
     var errorDescription: String? {
         switch self {
         case let .referenceAlreadyExists(id):
@@ -190,6 +204,8 @@ enum ReferenceStoreError: Error, LocalizedError {
             return "This library store cannot report whether the corpus could be read."
         case let .userOwnsTheTruth(id):
             return "Reference \(id.uuidString) holds text the user wrote in the editor, so the agent's write was refused and the user's text was not overwritten. Use extend with a new section title to add to the document, or ask the user what to do with it."
+        case let .anotherAgentOwnsTheTruth(id, ownerRole, writerRole):
+            return "Reference \(id.uuidString) holds text the \(ownerRole) agent wrote, so the \(writerRole) agent's write was refused and that text was not overwritten. Use extend with a new section title to add to the document, or ask the user what to do with it."
         }
     }
 }

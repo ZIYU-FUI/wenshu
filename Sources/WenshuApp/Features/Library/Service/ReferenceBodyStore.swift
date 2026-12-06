@@ -47,6 +47,7 @@
 //
 
 import Foundation
+import WenshuAgent
 
 /// Where a reference's body lives.
 enum ReferenceBodyStore {
@@ -146,10 +147,18 @@ enum ReferenceBodyStore {
         bodyMarkdown: String,
         referenceLibraryRoot: URL
     ) throws {
+        // **⇒ THE WRITER'S ROLE IS READ HERE.** = This is the one
+        // chokepoint every agent path reaches, = = so reading the role
+        // here names the writer for every path (= = the librarian's
+        // create / update / extend / upsert, = = and a sub-agent's
+        // write). = The role travels on the turn's scope, = = so the
+        // writer is whoever the turn belongs to.
+        let writerRole = TurnScope.currentWriterRole
         let ownership = try ReferenceWriteGuard.assertWritable(
             id: id,
             layer: layer,
             bodyMarkdown: bodyMarkdown,
+            writerRole: writerRole,
             referenceLibraryRoot: referenceLibraryRoot
         )
         let truth = truthURL(id: id, referenceLibraryRoot: referenceLibraryRoot)
@@ -185,6 +194,7 @@ enum ReferenceBodyStore {
             id: id,
             bodyMarkdown: bodyMarkdown,
             ownership: ownership,
+            writerRole: writerRole,
             referenceLibraryRoot: referenceLibraryRoot
         )
 

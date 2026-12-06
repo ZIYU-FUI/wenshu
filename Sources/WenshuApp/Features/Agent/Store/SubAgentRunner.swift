@@ -1,6 +1,7 @@
 // SubAgentRunner.swift
 import Foundation
 import WenshuAgent
+import WenshuData
 
 /// Typed errors for the SubAgentRunner (= the hermes `_execute_child` row 11).
 enum SubAgentRunnerError: Error, Equatable {
@@ -285,7 +286,8 @@ final class SubAgentRunner {
                 summary = try await runRealSubAgent(
                     handleID: liveHandle.id,
                     agentName: identityName,
-                    task: liveHandle.userMessage
+                    task: liveHandle.userMessage,
+                    scope: liveHandle.scope
                 )
             }
         } catch let error as SubAgentRunnerError {
@@ -416,7 +418,8 @@ final class SubAgentRunner {
     private func runRealSubAgent(
         handleID: String,
         agentName: SubAgentIdentity.Name,
-        task: String
+        task: String,
+        scope: AgentScope?
     ) async throws -> String {
         let systemPrompt = SubAgentIdentity.systemPrompt(name: agentName)
 
@@ -427,12 +430,12 @@ final class SubAgentRunner {
         // SubAgentIdentity.systemPrompt also enforces "MUST NOT" restrictions in
         // prose, but the tool list is the hard machine-checked boundary).
         let toolNames = SubAgentIdentity.tools(name: agentName)
-        var tools: [String: any Tool] = [:]
-        var toolSchemas: [ToolRegistrySchema] = []
+        var resolvedTools: [String: any Tool] = [:]
+        var resolvedSchemas: [ToolRegistrySchema] = []
         if let registry = resolvedToolRegistry {
             for name in toolNames {
                 if let handler = await registry.getHandler(name: name) {
-                    tools[name] = handler
+                    resolvedTools[name] = handler
                 }
                 // Tools without a registered handler are silently skipped (= the
                 // model is told, through `toolSchemas`, only about the tools that
@@ -441,8 +444,15 @@ final class SubAgentRunner {
                 // (= rather than injecting a stub handler, the schema is
                 // omitted).
             }
-            toolSchemas = await registry.getDefinitions(toolNames: Set(toolNames))
+            resolvedSchemas = await registry.getDefinitions(toolNames: Set(toolNames))
         }
+
+        // = = The two collections are READ by the turn, = = and the turn
+        // = = runs inside a Sendable closure, = = so they are frozen
+        // = = into constants here (= = a `var` cannot cross that
+        // = = boundary).
+        let tools = resolvedTools
+        let toolSchemas = resolvedSchemas
 
         // Build the sub-agent's ConversationLoop (= independent context, = own
         // turn history). The loop is a fresh actor per sub-agent invocation (= no
@@ -459,24 +469,38 @@ final class SubAgentRunner {
         // registry is captured in a local first: the callback runs outside the
         // runner's isolation, so it may not reach back into the runner's own
         // state.
+        //
+        // = = THE TURN RUNS INSIDE A SCOPE. = = A sub-agent that
+        // = = inherits nothing cannot name its writer: = = the write
+        // = = path would see the sub-agent as the main agent, = = and the
+        // = = guard that arbitrates a write could not tell two agents
+        // = = apart. = = The scope carries the session and the book the
+        // = = delegation was created in (= = its own scope, = = written
+        // = = at creation), = = plus THIS sub-agent's role slug (= = the
+        // = = writer's identity).
         let outputRegistry = registry
         let result: ConversationResult
         do {
-            result = try await loop.runTurn(
-                userMessage: task,
-                systemMessage: systemPrompt,
-                tools: tools,
-                taskId: handleID,
-                maxAttempts: 1,
-                streamCallback: { block in
-                    switch block {
-                    case let .text(text):
-                        await outputRegistry.appendOutput(handleID: handleID, text: text)
-                    case let .toolUse(_, toolName, input):
-                        // The card names the tool the sub-agent is calling
-                        // right now (= Hermes' sub-agent row does), so the
-                        // name is recorded as the block arrives.
-                        await outputRegistry.recordCurrentTool(handleID: handleID, tool: toolName)
+            result = try await TurnScope.withScope(
+                sessionID: scope?.sessionID.rawValue ?? handleID,
+                bookID: scope?.bookID?.rawValue,
+                writerRole: agentName.rawValue
+            ) {
+                try await loop.runTurn(
+                    userMessage: task,
+                    systemMessage: systemPrompt,
+                    tools: tools,
+                    taskId: handleID,
+                    maxAttempts: 1,
+                    streamCallback: { block in
+                        switch block {
+                        case let .text(text):
+                            await outputRegistry.appendOutput(handleID: handleID, text: text)
+                        case let .toolUse(_, toolName, input):
+                            // The card names the tool the sub-agent is calling
+                            // right now (= Hermes' sub-agent row does), so the
+                            // name is recorded as the block arrives.
+                            await outputRegistry.recordCurrentTool(handleID: handleID, tool: toolName)
                         // The activity line says what the call was about:
                         // the tool's name alone does not say WHICH file
                         // the agent is reading (= and the argument is
@@ -500,6 +524,7 @@ final class SubAgentRunner {
                 },
                 toolSchemas: toolSchemas
             )
+            }
         } catch {
             throw SubAgentRunnerError.subAgentLLMFailed(
                 handleID: handleID,
