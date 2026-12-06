@@ -316,7 +316,7 @@ source.
 | "Mirrors `books` table from WenshuWorkspace.swift" | `Sources/WenshuData/Sources/WenshuData/WSBook.swift:5` |
 | "SwiftData benefits from explicit representation" | `Sources/WenshuData/Sources/WenshuData/WSBookShelf.swift:5-7` |
 | "the LEGACY cover row" | `Sources/WenshuData/Sources/WenshuData/WSCardCover.swift:5-6` |
-| "Persistence (SwiftData canonical)" | `AGENTS.md` section 4 heading = = **NOT THIS TICKET** (section 10.1 = boss OOB only) = = REPORTED |
+| "Persistence (SwiftData canonical)" | `AGENTS.md` section 4 heading = = **RETIRED** (the heading now reads "Persistence (two tiers)", = = and rule 4.7 names the split; = = the boss approved the edit, = = and section 10.1 makes that file the boss's alone) |
 
 Each replacement comment states what the file tier is and where the bytes live. = No
 comment may name a ticket, = a round, = a boss, = a date, = or a version.

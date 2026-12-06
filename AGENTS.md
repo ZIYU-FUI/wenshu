@@ -83,18 +83,19 @@ SSOT for every contributor and agent on /Volumes/ANAN/Engineering/wenshu.
 | 3.6 | Per-book structure: shelves/<shelf-uuid>/books/<book-uuid>/ with 7 standard folders (world / characters / outlines / chapters / drafts / ideas / sessions). Per-book JSON at the book-dir root: book / chapters / entities / outlines / kanban / todo / drafts. shelf.json per shelf; reference-library/library.json. | BookFolderCatalog.swift |
 | 3.7 | Reference-library: ONE instance per .ws at reference-library/, with 2 layers (raw / entities) plus library.json metadata. The user CAN rename and delete individual references (the library root is not user-deletable). | Features/Library/Model/Reference.swift; FileSystemReferenceStore.swift; AppleSidebarView.swift. |
 
-## §4 Persistence (SwiftData canonical)
+## §4 Persistence (two tiers)
 
-> One store = one ModelContainer. 21 @Model classes. No duplication.
+> Two tiers, one owner per fact. SwiftData holds the APP's own state; the FILE tier holds the USER's documents.
 
 | #   | Fact | Reference |
 | --- | ---- | --------- |
 | 4.1 | Two accessors, one container: `WSPersistenceContainer.shared` (Application Support, lazily built) and `WSPersistenceContainer.current` (the warehouse container when one is active, else `shared`). New callers use `current`. | Sources/WenshuData/Sources/WenshuData/Container.swift. |
 | 4.2 | 21 @Model classes in Schema([...]), grouped across WS*.swift files (not one class per file). | Sources/WenshuData/Sources/WenshuData/Container.swift. |
-| 4.3 | 7 domain repositories (memory / chat / todo / kanban / link / providerKey / preference) wrap 10 of the 21 models; the other 11 are read directly off the container. Each exposes a `.shared` singleton; WSRepositoryContainer bundles all 7. | Sources/WenshuData/Sources/WenshuData/Repositories/WSRepositoryContainer.swift. |
+| 4.3 | 7 domain repositories (memory / chat / todo / kanban / link / providerKey / preference) wrap 10 of the 21 models. Each exposes a `.shared` singleton; WSRepositoryContainer bundles all 7. The other 11 are NOT read off the container in production: 3 (WSBook / WSBookShelf / WSCardCover) have no production constructor at all, and 4 (WSChapter / WSEntity / WSBody / WSReference) are constructed only inside a `guard let context = modelContext` branch, = = so 7 of the 21 schema classes are shell rows. | Sources/WenshuData/Sources/WenshuData/Repositories/WSRepositoryContainer.swift; docs/model-contract.md section 6. |
 | 4.4 | Migration: ModelsSchemaV1 (VersionedSchema). Additive changes need no plan; a non-additive one (rename, type change, cardinality flip) requires a declared next version. | Sources/WenshuData/Sources/WenshuData/ModelsSchema.swift. |
 | 4.5 | Cross-isolation Sendable: @Model classes Sendable by SwiftData inference. Background writes via ModelActor or @MainActor repos, never a detached task on the context. | wenshu-swift-standards.md §4. |
 | 4.6 | Search: the app's own corpus answers (`ReferenceLibrarySearch.search` + `TokenOverlapRanking`), and the retrieval-quality harness measures those functions (it CALLS them, = it does not re-declare them). The system index is written, not read: its entry carries title + contentDescription + textContent + keywords, and the question reaches it as a question (`CSUserQuery`). NO GRDB / NO FTS5. | Features/Library/Service/CSSearchableIndexSearch.swift, Features/Library/Service/ReferenceLibrarySearch.swift. |
+| 4.7 | TWO TIERS, one owner per fact. The app's own state (chat / memory / todo / kanban / link / preferences / provider keys / the layout tree) lives in SwiftData rows; the USER's documents (a book / its chapters / its entities / its references / their bodies) live in FILES under the .ws library. `docs/model-contract.md` names which fact has which owner and is the SSOT for that map; `docs/library-layout.md` is the SSOT for the paths. | docs/model-contract.md; docs/library-layout.md. |
 
 ## §5 Third-party library policy
 
