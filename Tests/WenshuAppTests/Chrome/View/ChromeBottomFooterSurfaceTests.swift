@@ -100,29 +100,37 @@ struct ChromeBottomFooterSurfaceTests {
 
     // MARK: - The surfaces
 
-    /// The shared footer paints the app's own CHROME MATERIAL for a
-    /// window-edge bar, and no opaque colour.
+    /// The shared footer's window-edge bar paints NO surface of its own,
+    /// so the window's own ground reaches it.
     ///
-    /// This is the fact the whole window-edge contract rests on: the
-    /// window is TRANSLUCENT (= one behind-window material at the root),
-    /// so a MATERIAL paints whatever is BEHIND the window, = = and the
-    /// desktop reaches the band the way it reaches every other surface
-    /// in the app (= = the 2026-12-07 RULING = = (see OOB.md #2026-12-07))
+    /// ⇒ ⇒ ⇒ THIS IS THE MEASURED CONTRACT (= = the over-magenta probe,
+    /// = = the app's own composited screenshot over a saturated magenta
+    /// ground): = = a surface of its own covered the ground and read
+    /// `(65,65,66)`, = = and no surface of its own read `(251,26,249)` (= =
+    /// the ground itself). = = ⇒ ⇒ ⇒ AND THE REASON A SURFACE OF ITS OWN
+    /// FAILS IS MEASURED TOO: = = on the real screen the ground just above
+    /// the bar read `(42,44,61)` (= = blue), = = the bar with a
+    /// behind-window surface read `(36,35,42)` and with the chrome
+    /// material `(33,33,38)` (= = both neutral), = = and the SAME
+    /// material placed higher in the SAME window read `(48,47,69)` (= =
+    /// blue): = = so at the window's BOTTOM EDGE a behind-window surface
+    /// resolves against the desktop's darkest strip, = = and the material
+    /// was never the variable.
     ///
-    /// WHY THIS IS A SOURCE FACT AND NOT A RENDERED ONE: an offscreen
-    /// render paints a MATERIAL as an OPAQUE FALLBACK (= the window has
-    /// no real desktop behind it), = = so the rendered pixels cannot
-    /// read a behind-window material's transmission at all.
-    @Test("The window-edge surface is the app's chrome material, not an opaque colour")
-    func theWindowEdgeSurfaceIsTheAppsChromeMaterial() throws {
+    /// WHY THIS IS A SOURCE FACT AND NOT A RENDERED ONE: a bar that
+    /// paints no surface of its own is transparent, = = and the rendered
+    /// fact of it is a separate test (= = the over-magenta one), = = so
+    /// here the source names WHICH surface the branch wears.
+    @Test("The window-edge surface is the window's own ground, not a surface of its own")
+    func theWindowEdgeSurfaceIsTheWindowsOwnGround() throws {
         let windowEdge = try windowEdgeBranch()
 
         #expect(
-            windowEdge.contains("ChromeBottomFooterMaterial.chrome"),
+            windowEdge.contains("ChromeBottomFooterMaterial.windowGround"),
             """
-            The shared footer's window-edge surface does not paint the app's own chrome \
-            material (= = the material a chrome band wears), so the desktop behind the \
-            window cannot reach the band.
+            The shared footer's window-edge branch does not wear the window's own \
+            ground, so the bar paints a surface of its own (= = a plate) over the \
+            layer that carries the desktop.
             """
         )
         #expect(
@@ -135,33 +143,33 @@ struct ChromeBottomFooterSurfaceTests {
         )
     }
 
-    /// The chrome material is the system's own BEHIND-WINDOW one.
+    /// The window-edge bar's surface is the GROUND, = = and the ground
+    /// is what carries the desktop.
     ///
-    /// ⇒ ⇒ ⇒ AND IT IS THE SYSTEM'S OWN MATERIAL (= = `Material.bar`),
-    /// = = not a project-local shape style, = = so the band wears the
-    /// system's chrome and the system's vibrancy.
-    @Test("The chrome material is the system's own behind-window material")
-    func theChromeMaterialIsTheSystemsBehindWindowMaterial() throws {
+    /// ⇒ ⇒ ⇒ AND IT IS NOT A HAND-DRAWN FILL: = = a fill of its own is
+    /// exactly the plate the measurement ruled out, = = so the branch
+    /// paints nothing and the window's own ground shows through.
+    @Test("The window-edge surface paints no surface of its own")
+    func theWindowEdgeSurfacePaintsNoSurfaceOfItsOwn() throws {
         let code = try footerCode()
-        guard let start = code.range(of: "static var chrome: some View") else {
-            Issue.record("The shared footer's chrome material is gone.")
+        guard let start = code.range(of: "static var windowGround: some View") else {
+            Issue.record("The shared footer's window-ground surface is gone.")
             return
         }
         let branch = String(code[start.upperBound...].prefix(200))
 
         #expect(
-            branch.contains(".fill(.bar)"),
+            branch.contains("EmptyView()"),
             """
-            The chrome material does not fill with the system's own chrome material \
-            (= = `Material.bar`), so the band wears a hand-drawn fill instead of the \
-            system's chrome.
+            The window-edge surface draws something of its own, so the bar paints a \
+            plate over the window's ground (= = the layer that carries the desktop).
             """
         )
         #expect(
-            !branch.contains("Color("),
+            !branch.contains(".fill("),
             """
-            The chrome material paints a hand-written colour, so the desktop behind the \
-            window cannot reach the band.
+            The window-edge surface fills with a shape style, so the bar paints a \
+            plate over the window's ground.
             """
         )
     }

@@ -246,21 +246,44 @@ struct ChromeBottomFooterRenderedTests {
 
     // MARK: - The rendered facts
 
-    /// The bar's surface follows the appearance.
+    /// The window-edge bar SHOWS THE GROUND BEHIND IT.
     ///
-    /// One appearance = one value, = and the light and dark appearances
-    /// each resolve to their own (= the bar follows the theme).
-    @Test("The bar's surface follows the appearance")
+    /// ⇒ ⇒ ⇒ THIS IS THE CONTRACT THE MEASUREMENT SETTLED: = = the bar
+    /// paints no surface of its own, = = so the ground reaches it, = = and
+    /// the ground is the layer that already carries the desktop's tint.
+    /// = = ⇒ ⇒ ⇒ ⇒ AND IT IS THE ONE TRANSMISSION AN OFFSCREEN RENDER
+    /// CAN SEE: = = the bar is TRANSPARENT (= = it has no surface to
+    /// composite), = = so the ground behind it shows through = = whereas a
+    /// behind-window material's transmission needs the real screen.
+    ///
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ TWO GROUNDS, = = TWO READINGS: = = a surface of its own
+    /// reads the SAME over both (= = it covers the ground), = = and the
+    /// window's ground reads DIFFERENTLY over each (= = it shows through).
+    @Test("The window-edge bar shows the ground behind it")
     @MainActor
-    func theBarSurfaceFollowsTheAppearance() throws {
-        let light = try #require(barSurface(appearance: .aqua), "the bar did not render in light")
-        let dark = try #require(barSurface(appearance: .darkAqua), "the bar did not render in dark")
+    func theWindowEdgeBarShowsTheGroundBehindIt() throws {
+        let overMagenta = try surfaceOver(
+            ground: NSColor(srgbRed: 0.9, green: 0.1, blue: 0.3, alpha: 1),
+            surface: .windowEdge
+        )
+        let overGreen = try surfaceOver(
+            ground: NSColor(srgbRed: 0.1, green: 0.7, blue: 0.2, alpha: 1),
+            surface: .windowEdge
+        )
 
         #expect(
-            light != dark,
+            overMagenta != overGreen,
             """
-            The bar paints \(light) in light and \(dark) in dark: the surface does \
-            not follow the appearance.
+            The window-edge bar reads \(overMagenta) over a magenta ground and \
+            \(overGreen) over a green one: it paints a surface of its own instead of \
+            showing the ground, so the desktop can never reach it.
+            """
+        )
+        #expect(
+            overMagenta.r > overMagenta.b,
+            """
+            The window-edge bar over a magenta ground reads \(overMagenta): the ground \
+            does not show through it.
             """
         )
     }

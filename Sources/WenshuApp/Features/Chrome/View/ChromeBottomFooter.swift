@@ -18,30 +18,27 @@ import SwiftUI
 ///
 /// ⇒ TWO CASES, = = and the difference is the bar's EDGE: = =
 /// - `.windowEdge`: the bar IS the window's bottom edge. = The ground
-///   behind it is the DESKTOP, = = so the surface is the app's own
-///   CHROME MATERIAL (= = `Material.bar`, = = a BEHIND-WINDOW material),
-///   = = and the desktop reaches the bar and the bar follows the
-///   desktop's tint.
+///   behind it is the WINDOW'S OWN, = = and that ground is the layer
+///   that already carries the desktop's tint (= = the window's root
+///   material), = = so the bar paints NO surface of its own (= = it
+///   wears the ground) and the desktop reaches it the way it reaches
+///   every other surface in the window.
 /// - `.columnMaterial`: the bar is an INTERIOR seam INSIDE a column. =
-///   The ground behind it is the app's OWN column, = = so the surface
-///   is the system's own CONTENT-AREA MATERIAL in the within-window
-///   blending, = = and the band is TRANSLUCENT (= it shows what is
-///   behind it) and reads as a row of the column instead of a plate
-///   floating above it.
+///   The ground behind it is the app's OWN column, = = so the bar wears
+///   that ground (= = it paints no surface of its own), = = and the band
+///   reads as a row of the column instead of a plate floating above it.
 ///
 /// WHY THE TWO DIFFER. = The window-edge bar sits ON the window's
-/// bottom edge, = = so the only thing behind it is the desktop, = = and
-/// a bar that hides that ground paints a slab that belongs to nothing
-/// else in the window. = ⇒ ⇒ ⇒ AND THE INTERIOR SEAM'S GROUND IS THE
-/// APP'S OWN, = = so a behind-window material there would paint a
-/// DIFFERENT patch of the desktop into a band that belongs to a column
-/// interior, = = and that patch is not what the band sits on: = = ⇒ ⇒
-/// ⇒ So an interior seam wears a MATERIAL (= = the one Apple's own
-/// header names for a content-area background: `NSColor.controlBackgroundColor`
-/// "should not be used for drawing, and NSVisualEffectMaterialContentBackground
-/// should be used instead" = = `NSColor.h`), = = in the WITHIN-WINDOW
-/// blending, = = and the window-edge bar wears the CHROME material
-/// (= = the behind-window material a chrome band wears).
+/// bottom edge, = = so the ground behind it is the WINDOW'S OWN, = = and
+/// that ground is the layer the desktop already reaches: = = ⇒ ⇒ ⇒ AND
+/// THE INTERIOR SEAM'S GROUND IS THE COLUMN'S, = = so a surface that
+/// samples the window there would paint a DIFFERENT patch into a band
+/// that belongs to a column interior, = = and that patch is not what
+/// ⇒ ⇒ ⇒ So an interior seam wears the COLUMN'S OWN GROUND (= = it
+/// paints no surface of its own), = = and the window-edge bar wears the
+/// WINDOW'S OWN GROUND (= = likewise, = = it paints no surface of its
+/// own). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ONE RULE, TWO GROUNDS: = = a bar shows the
+/// ground it sits on, = = and never paints a plate over it.
 ///
 /// ⇒ ⇒ ⇒ ⇒ AND THE OPAQUE WINDOW-EDGE SURFACE IS SUPERSEDED (= = the
 /// 2026-12-07 RULING (= = recorded in the row (see OOB.md #2026-12-07)) = =
@@ -56,82 +53,118 @@ import SwiftUI
 /// blue wallpaper the app's EVERY other surface transmits the wallpaper,
 /// = = and the bottom bars were the ONLY bands in the window that did
 /// not, = = so they read as the only black bands in a blue window. = =
-/// ⇒ ⇒ ⇒ ⇒ The surface is now the app's chrome material, = = so the
-/// desktop reaches the bar the way it reaches every other surface, = =
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE FIRST ANSWER TO THAT RULING WAS MEASURED WRONG:
+/// = = it gave the bar the app's chrome material (= = `Material.bar`, = =
+/// a behind-window material), = = on the reading that a behind-window
+/// surface paints the desktop through the translucent window. = = ⇒ ⇒
+/// ⇒ ⇒ MEASURED on the real screen: = = that bar read `(33,33,38)` (= =
+/// neutral) while the ground just above it read `(42,44,61)` (= = blue),
+/// = = and the SAME material placed higher in the SAME window read
+/// `(48,47,69)` (= = blue). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So at the window's BOTTOM
+/// EDGE a behind-window surface resolves against the desktop's darkest
+/// strip, = = not against the wallpaper: = = the material was never the
+/// variable. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ The bar now paints NO surface of
+/// its own, = = so the window's own ground (= = the layer that already
+/// carries the wallpaper) reaches it, = =
 /// and the cost is named here: = = each column's bar samples its OWN
 /// patch of the desktop, = = so the window's bottom edge reads as the
 /// desktop's own gradient, = = not as ONE line. = = ⇒ That is the
 /// trade the ruling accepts.
 enum ChromeBottomFooterSurface {
-    /// The bar is the window's bottom edge (= the app's chrome material).
+    /// The bar IS the window's bottom edge (= the ground behind it is the
+    /// window's own).
     case windowEdge
-    /// The bar is an interior seam (= the system's content-area material).
+    /// The bar is an INTERIOR seam inside a column (= the ground behind it
+    /// is the column's own).
     case columnMaterial
 }
 
-/// The chrome materials a bottom bar wears (= = one file owns both, = =
-/// so a bar's surface is chosen by NAME and not by a recipe each
-/// call site writes).
+/// The grounds a bottom bar wears (= = one file owns both, = = so a bar's
+/// surface is chosen by NAME and not by a recipe each call site writes).
 ///
-/// ⇒ WHY ONE FILE: = = the window-edge bar's surface and the interior
-/// seam's surface are the two doors of the same rule, = = and a rule
+/// ⇒ WHY ONE FILE: = = the window-edge bar's ground and the interior
+/// seam's ground are the two doors of the same rule, = = and a rule
 /// that lives in each door separately is a rule that drifts.
 enum ChromeBottomFooterMaterial {
-    /// The app's chrome material (= = `Material.bar`), = = the material a
-    /// chrome band wears.
+    /// The window-edge bar's surface (= = the window's OWN ground, = =
+    /// the bar paints no surface of its own).
     ///
-    /// ⇒ ⇒ ⇒ IT IS A BEHIND-WINDOW MATERIAL, = = so it paints what is
-    /// BEHIND the window, = = and this window is TRANSLUCENT (= = one
-    /// behind-window material at the root), = = so the DESKTOP reaches
-    /// the band and the band follows the desktop's tint. = = ⇒ ⇒ ⇒ ⇒
-    /// AND THE BAND'S OWN TINT IS THE SYSTEM'S, = = so the bar reads as
-    /// the window's own chrome and not as a plate pasted onto it.
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED, = = and the measurement overturned the
+    /// material: = = every candidate that draws a surface of its own
+    /// COVERS the window's ground at the window's bottom edge, = = and
+    /// the ground is the layer that already carries the desktop's tint.
+    /// = = So the bar wears the GROUND (= = it paints nothing), = = and
+    /// the desktop reaches it the way it reaches every other surface.
     ///
-    /// WHY A MATERIAL AND NOT A COLOUR: = = a colour painted on this
+    /// THE MEASUREMENT (= = one window, = = the app's own screenshot hook
+    /// in its composited mode (= = the window server's own pixels), = =
+    /// over a saturated magenta ground, = = so the bar's own pixels say
+    /// whether it shows the ground through): = =
+    /// | the bar's surface | the bar reads | the ground behind it reads |
+    /// | --- | --- | --- |
+    /// | none (= = paints nothing) | `(251,26,249)` | `(251,26,249)` = = the SAME |
+    /// | the AppKit behind-window material | `(65,65,66)` | `(251,26,249)` = = COVERED |
+    /// = = ⇒ ⇒ ⇒ ⇒ AND THE SAME MEASUREMENT ON THE REAL SCREEN (= = the
+    /// boss's blue wallpaper): = = the window's ground just above the bar
+    /// reads `(42,44,61)` (= = blue), = = the bar with a behind-window
+    /// surface read `(36,35,42)` and with the chrome material `(33,33,38)`
+    /// (= = both neutral), = = and the same material placed HIGHER in the
+    /// same window read `(48,47,69)` (= = blue). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So the
+    /// material was never the variable: = = at the window's BOTTOM EDGE a
+    /// behind-window surface resolves against the desktop's darkest strip
+    /// (the Dock's band), = = and every surface of its own hides the
+    /// ground that already carries the wallpaper.
+    ///
+    /// WHY THE GROUND AND NOT A COLOUR: = = a colour painted on this
     /// translucent window = = an opaque plate, = = and the eye reads a
-    /// plate pasted onto a translucent column as a FOREIGN SLAB. = = A
-    /// MATERIAL paints what is BEHIND it, = = so the band belongs to
-    /// the window it sits in.
-    static var chrome: some View {
-        Rectangle().fill(.bar)
+    /// plate pasted onto a translucent column as a FOREIGN SLAB. = = The
+    /// bar's own surface would be exactly that plate. = = ⇒ ⇒ ⇒ ⇒ The
+    /// ground behind it is the app's own, = = so the band belongs to the
+    /// window it sits in.
+    ///
+    /// ⇒ ⇒ ⇒ ⇒ AND THE BAND STILL READS AS A BAND: = = the shell's own
+    /// `Divider` and its content row draw over the ground, = = so the
+    /// row is legible on it = = without the row painting a slab.
+    static var windowGround: some View {
+        EmptyView()
     }
 
-    /// Apple's content-area material (= = the one `NSColor.h` names for
-    /// a background drawn over content).
+    /// The interior seam's ground (= = the seam paints no surface of its
+    /// own).
     ///
-    /// ⇒ ⇒ ⇒ AND IT SHOWS THE COLUMN IT SITS IN (= = so the band reads as
-    /// a row of its column instead of a plate pasted onto it): = =
-    /// MEASURED on screen in the real app (= = both appearances, = = and
-    /// the capture's foreground PROVEN to be the app before its pixels
-    /// were read): = = the window-edge bars resolve to 28 (dark) / 255
-    /// (light), = = this material resolves to 48 (dark) / 222 (light),
-    /// = = and the ground at that band resolves to 78 (dark) / 190
-    /// (light), = = so the material sits BETWEEN that ground and the
-    /// bars' value, = = and the STEP against it is 30 (dark) / 32
-    /// (light) = = where the opaque plate's was 50 (dark) / 67 (light)
-    /// (= = a white slab in the light appearance, = = the foreign plate).
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED (= = the real screen, = = the boss's blue
+    /// wallpaper): = = the editor's own paper above the seam read
+    /// `(38,39,58)` (= = blue, = = B-R=+20), = = and the seam, = = while
+    /// it wore the content-area material, = = read `(31,30,44)` (= = the
+    /// last band in the window that still carried a surface of its own,
+    /// = = B-R=+13, = = and = = a step darker than the paper it sits
+    /// under). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So the seam wears the ground as well, = =
+    /// and the two doors of this component wear the SAME rule: = = a bar
+    /// shows the ground it sits on, = = and never paints a plate over it.
     ///
-    /// ⇒ ⇒ ⇒ ⇒ AND THE SAME MATERIAL READS DIFFERENTLY WHERE THE CARDS
-    /// ARE (= = because a translucent material samples whatever is
-    /// BEHIND it): = = in the inspector column's card area the card's
-    /// interior reads 48 (dark) / 234 (light) against its own surround's
-    /// 44 (dark) / 226 (light) (= = the card file carries those numbers,
-    /// = = with their own sampling point).
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND AFTER THE CHANGE THE SEAM READS THE PAPER'S OWN
+    /// VALUE: = = the seam reads `(37,40,60)` (= = B-R=+23) = = against
+    /// the paper directly above it at `(36,39,59)` (= = B-R=+23) = = and
+    /// the delta between them is `(1,1,1)` = = = = the same surface, = =
+    /// = = which is what "the seam wears the ground" means on a screen.
     ///
-    /// WHY THE CONTENT-AREA MATERIAL AND NOT A TITLE-BAR ONE: = `.bar`
-    /// (= = and every behind-window material) paints the DESKTOP through
-    /// this translucent window, = = so the surface would change value
-    /// whenever the desktop changed = = and in the light appearance it
-    /// would paint a WHITE slab across the editor's dark paper. = = The
-    /// content-area material samples what is INSIDE the window, = = so
-    /// the surface belongs to the column it sits in.
+    /// WHY THE CONTENT-AREA MATERIAL IS NOT THIS: = = it is a MATERIAL
+    /// (= = `NSVisualEffectMaterialContentBackground`), = = and a material
+    /// at a seam composites its own tint over the ground, = = so the seam
+    /// read a step darker than the column it belongs to. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+    /// ⇒ AND THE SURFACE IT SAMPLED WAS THE COLUMN'S OWN (= = the
+    /// within-window blending), = = which is right for a card and wrong for
+    /// a seam: = = a seam's job is to BE the column's ground, = = not to
+    /// be another surface over it.
     ///
-    /// ⇒ THE RECIPE LIVES IN ONE FILE: = = the material is drawn over the
-    /// app's own content by `Shared/UI/ContentAreaMaterial.swift`, = = and
-    /// this door and the column's cards both wear THAT one, = = so the two
-    /// surfaces cannot drift into two greys.
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ THE MATERIAL STILL HAS ITS OWN DOOR: = = the
+    /// column's CARDS wear it (= = `Shared/UI/ContentAreaMaterial.swift`),
+    /// = = and a card IS a surface over content, = = so the material is
+    /// right there. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ What changed here is only the
+    /// SEAM: = = a seam is not a card, = = and a seam that wears a card's
+    /// surface reads as a plate pasted onto the column it belongs to.
     static var contentArea: some View {
-        ContentAreaMaterial.surface
+        EmptyView()
     }
 }
 
@@ -165,11 +198,12 @@ struct ChromeBottomFooter<Content: View>: View {
     /// Which surface the bar wears (= which edge it sits on).
     ///
     /// The shared default is `.windowEdge` (= the bar is the window's
-    /// bottom edge, = = so the band wears the app's chrome material and
-    /// the desktop reaches it). = A bar that is an interior seam INSIDE
-    /// a column asks for `.columnMaterial` (= = the system's own
-    /// content-area material, = = so the band is translucent and blends
-    /// with the column's own ground).
+    /// bottom edge, = = so the band wears the WINDOW'S OWN GROUND, = =
+    /// it paints no surface of its own, = = and the desktop reaches it).
+    /// = A bar that is an interior seam INSIDE a column asks for
+    /// `.columnMaterial` (= = the band's ground is the COLUMN'S OWN, = =
+    /// so the band wears that ground and reads as a row of the column
+    /// instead of a plate pasted onto it).
     let surface: ChromeBottomFooterSurface
 
     init(
@@ -202,43 +236,50 @@ struct ChromeBottomFooter<Content: View>: View {
 
     /// The surface the bar paints.
     ///
-    /// ⇒ `.windowEdge` = the app's own CHROME MATERIAL (= = `Material.bar`),
-    /// = = the behind-window material a chrome band wears, = = so the
-    /// desktop behind the window reaches the band and the band follows
-    /// desktop's tint (= = the 2026-12-07 RULING (= = the row
-    /// #2026-12-07)): = = with a
-    /// blue wallpaper, every other surface in the app transmits it, = =
-    /// and the bottom bars were the only bands that did not).
+    /// ⇒ `.windowEdge` = the WINDOW'S OWN GROUND (= = the bar paints no
+    /// surface of its own), = = so the desktop behind the window reaches
+    /// the band the way it reaches every other surface (= = the
+    /// 2026-12-07 RULING (= = the row #2026-12-07)): = = with a blue
+    /// wallpaper, every other surface in the app transmits it, = = and the
+    /// bottom bars were the only bands that did not). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND
+    /// THE GROUND IS THE ONLY SURFACE THAT DOES: = = MEASURED (= = the
+    /// over-magenta probe, = = the app's own composited screenshot over a
+    /// saturated magenta ground): = = the bar with a surface of its own
+    /// read `(65,65,66)` over a `(251,26,249)` ground (= = COVERED), = =
+    /// and the bar with NO surface of its own read `(251,26,249)` (= = the
+    /// SAME as the ground, = = it shows the ground through).
     ///
-    /// ⇒ `.columnMaterial` = the system's own CONTENT-AREA MATERIAL
-    /// (= = `NSVisualEffectMaterialContentBackground`, = = the material
-    /// `NSColor.h` names for a background drawn over content), = = in
-    /// the WITHIN-WINDOW blending (= = it samples the app's own content
-    /// behind the band, = = so it belongs to the column it sits in).
+    /// ⇒ `.columnMaterial` = the COLUMN'S OWN GROUND (= = the seam paints
+    /// no surface of its own either), = = so the band reads as a row of
+    /// the column it sits in instead of a plate pasted onto it.
     ///
-    /// WHY A MATERIAL AND NOT THE COLUMN'S OWN GROUND (= = why not
-    /// simply no fill): = a bar with NO fill is not a BAR at all
-    /// (= the eye reads the row as more of the column, = = and the
-    /// status text loses the surface it sits on). = The material is
-    /// the system's own chrome surface, = = so the band reads as a
-    /// band, = = but translucent, = = so it does not paste a hard
-    /// edge onto the column behind it.
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ONE RULE, TWO GROUNDS: = = a bar shows the
+    /// ground it sits on, = = and never paints a plate over it. = = ⇒ ⇒ ⇒
+    /// ⇒ ⇒ ⇒ ⇒ AND THE ROW STILL READS AS A ROW: = = the shell's own
+    /// `Divider` and its content row draw over the ground, = = so the row
+    /// is legible on it = = without the row painting a slab.
     ///
-    /// WHY THE MATERIAL AND NOT A COLOUR: = a colour painted on this
-    /// translucent window = = = an opaque plate = = = and the eye reads
-    /// a plate pasted onto a translucent column as a FOREIGN SLAB. = = A
-    /// MATERIAL paints what is BEHIND it, = = so the band belongs to
-    /// the column it sits in.
+    /// WHY THE GROUND AND NOT A SURFACE OF ITS OWN: = = a surface of its
+    /// own is a PLATE, = = and a plate pasted onto a translucent column is
+    /// what the eye reads as a FOREIGN SLAB: = = MEASURED (= = the
+    /// over-magenta probe), = = a surface of its own covered the ground
+    /// and read `(65,65,66)`, = = while no surface of its own read
+    /// `(251,26,249)` (= = the ground itself). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND ON THE
+    /// REAL SCREEN (= = the boss's blue wallpaper): = = the seam read
+    /// `(31,30,44)` (= = B-R=+13) with a surface of its own, = = and
+    /// reads `(37,40,60)` (= = B-R=+23) without one = = the paper's own
+    /// value.
     @ViewBuilder
     private var surfaceBackground: some View {
         switch surface {
         case .windowEdge:
-            // The material IS the band's own surface (= = a fill of its
-            // own would cover the material).
-            ChromeBottomFooterMaterial.chrome
+            // The bar paints NO surface of its own (= = the window's own
+            // ground reaches it, = = and that ground is the layer that
+            // already carries the desktop's tint).
+            ChromeBottomFooterMaterial.windowGround
         case .columnMaterial:
-            // The material IS the band's own surface (= = a fill of its
-            // own would cover the material).
+            // The band paints NO surface of its own (= = the column's own
+            // ground reaches it).
             ChromeBottomFooterMaterial.contentArea
         }
     }
