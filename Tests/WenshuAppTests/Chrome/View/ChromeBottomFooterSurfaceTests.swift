@@ -20,8 +20,8 @@
 // its own is a PLATE, = = and a plate pasted onto a translucent column is
 // what the eye reads as a FOREIGN SLAB.
 //
-// WHY THE GROUND AND NOT A MATERIAL (= = the 2026-12-07 RULING (= = (see
-// OOB.md #2026-12-07)): the bar wore the system's own OPAQUE control
+// WHY THE GROUND AND NOT A MATERIAL (= = the 2026-12-07 RULING
+// (see OOB.md #2026-12-07)): the bar wore the system's own OPAQUE control
 // background, = = so every column's bar resolved to ONE value and the
 // window's bottom edge read as ONE line. = = MEASURED (then): the
 // window-edge bars resolved to 28 (dark) / 255 (light). = = ⇒ That reason
