@@ -10,35 +10,34 @@
 //
 // THE MEASUREMENTS, and where each one came from:
 //
-// = = THE INTERIOR SEAM'S TRANSMISSION, = = MEASURED over a KNOWN
-// saturated ground (= = magenta) in a REAL on-screen window, = = in ONE
-// probe window whose rows each carry their own marker strip (= = so a
-// row's number cannot be read off its neighbour): = = that material
-// resolves to (79,33,79) (= = the magenta coming through it), = = where
-// an opaque control background over the same ground resolves to
-// (28,28,28) (= = no magenta at all). = = So the band really does
-// TRANSMIT the column behind it, and it takes that column from INSIDE
-// the window (= = so the desktop never reaches it).
+// = = THE GROUND REACHING A BAR, = = MEASURED over a KNOWN saturated
+// ground (= = magenta) in the app's OWN composited capture: = = a bar
+// with NO surface of its own reads (251,26,249) (= = the ground
+// itself), = = and a bar with a surface of its own reads (65,65,66)
+// (= = it covers the ground). = = ⇒ ⇒ ⇒ ⇒ THAT IS THE ONE
+// TRANSMISSION AN OFFSCREEN RENDER CAN SEE: = = the bar is TRANSPARENT
+// (= = it has no surface to composite), = = so the ground behind it
+// shows through, = = whereas a behind-window material's transmission
+// needs the real screen.
 //
-// = = AND THE WINDOW-EDGE BARS' OWN VALUES, = = MEASURED in the REAL
-// APP, = = on screen, = = in both appearances, = = and each capture's
-// foreground PROVEN to be the app before its pixels were read: = = the
-// window-edge bars resolved to 28 (dark) / 255 (light) when they wore
-// the system's own OPAQUE control background, = = and the interior
-// seam's material resolves to 48 (dark) / 222 (light), = = so the band
-// sits BETWEEN this column's own ground (= = 78 dark / 190 light) and
-// the bars' value, = = its step against that ground is 30 (dark) / 32
-// (light) = = where the opaque plate's was 50 (dark) / 67 (light).
+// ⇒ ⇒ ⇒ ⇒ ⇒ AND ON THE REAL SCREEN (= = the boss's blue wallpaper):
+// = = the window's ground just above the bar read (42,44,61) (= = blue),
+// = = the bar with a behind-window surface read (36,35,42) and with the
+// chrome material (33,33,38) (= = both neutral), = = and the SAME
+// material placed HIGHER in the SAME window read (48,47,69) (= = blue).
+// = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So at the window's BOTTOM EDGE a
+// behind-window surface resolves against the desktop's darkest strip,
+// = = and the material was never the variable: = = every surface of its
+// own hides the ground that already carries the wallpaper.
 //
-// ⇒ ⇒ ⇒ AND THE WINDOW-EDGE BARS' OWN VALUE NOW IS THE SYSTEM'S OWN
-// CHROME MATERIAL (= = `Material.bar`), = = whose pixels the app's own
-// screenshot hook CANNOT show: = = an offscreen render paints a
-// MATERIAL as an OPAQUE FALLBACK (= = the window has no real desktop
-// behind it), = = so the rendered pixels read the SAME for that
-// material and for an opaque fill. = ⇒ ⇒ ⇒ ⇒ THAT IS WHY THE
-// WINDOW-EDGE SURFACE IS ASSERTED FROM ITS OWN SOURCE (= = in the
-// sibling file), = = and why the transmission that a render CAN see
-// (= = the interior seam's) is measured HERE.
+// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE AFTER (= = the same screen, = = the same
+// app): = = the sidebar's bottom bar reads (47,45,64) against its own
+// ground (46,45,61); = = the right column's bar reads (41,45,62)
+// against (42,45,62); = = the window's bottom bar reads (37,38,57);
+// = = and the editor's status seam reads (37,40,60) against the editor
+// paper's (36,39,59). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ Each bar against the
+// ground under it differs by 1-3 per channel, = = which is what "the
+// bar wears the ground" means on a screen.
 //
 // ⇒ ⇒ ⇒ ⇒ AND THE REAL PROOF THAT THE DESKTOP REACHES THE BARS IS THE
 // APP'S OWN WINDOW ON THE USER'S SCREEN (= = AGENTS.md 7.7: = = the boss
@@ -111,77 +110,6 @@ struct ChromeBottomFooterRenderedTests {
         window.orderOut(nil)
         let scale = Double(rep.pixelsHigh) / Double(bounds.height)
         return CGFloat(paintedRows) / scale
-    }
-
-    /// The colour the bar's surface paints, read from the rendered
-    /// pixels of a bar with no glyph in it.
-    ///
-    /// The ground behind the bar is painted first, = so a pixel that
-    /// differs from it is a pixel the bar drew on.
-    @MainActor
-    private func paintedSurface(
-        of view: some View,
-        appearance: NSAppearance.Name
-    ) -> (r: Int, g: Int, b: Int)? {
-        let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
-        let window = NSWindow(
-            contentRect: host.frame,
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.backgroundColor = .magenta
-        window.appearance = NSAppearance(named: appearance)
-        window.contentView = host
-        window.orderFront(nil)
-        host.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
-        host.layoutSubtreeIfNeeded()
-
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            window.orderOut(nil)
-            return nil
-        }
-        rep.size = host.bounds.size
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        NSColor.magenta.setFill()
-        host.bounds.fill()
-        NSGraphicsContext.restoreGraphicsState()
-        host.cacheDisplay(in: host.bounds, to: rep)
-
-        var counts: [String: Int] = [:]
-        var colors: [String: (r: Int, g: Int, b: Int)] = [:]
-        for x in stride(from: 10, to: 190, by: 4) {
-            for y in stride(from: 10, to: 90, by: 4) {
-                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                let key = "\(Int(c.redComponent * 255)),\(Int(c.greenComponent * 255)),\(Int(c.blueComponent * 255))"
-                counts[key, default: 0] += 1
-                colors[key] = (
-                    Int(c.redComponent * 255),
-                    Int(c.greenComponent * 255),
-                    Int(c.blueComponent * 255)
-                )
-            }
-        }
-        window.orderOut(nil)
-        guard let modal = counts.max(by: { $0.value < $1.value })?.key else { return nil }
-        return colors[modal]
-    }
-
-    /// The bar's surface, with no glyph in the row to read.
-    @MainActor
-    private func barSurface(
-        appearance: NSAppearance.Name,
-        surface: ChromeBottomFooterSurface = .windowEdge
-    ) -> (r: Int, g: Int, b: Int)? {
-        paintedSurface(
-            of: ChromeBottomFooter(surface: surface) {
-                Color.clear
-            },
-            appearance: appearance
-        )
     }
 
     /// The colour the bar's surface paints when the window behind it

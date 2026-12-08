@@ -8,38 +8,48 @@
 // satisfy a naive whole-file search), = = and the RUNTIME facts (= = what
 // the bar paints) live in the sibling (`ChromeBottomFooterRenderedTests.swift`).
 //
-// TWO SURFACES, = = and the difference is the bar's EDGE: = =
-// - a WINDOW-EDGE bar (= the window's bottom edge) wears the APP'S OWN
-//   CHROME MATERIAL (= = `Material.bar`, = = a behind-window material),
-//   = = so the desktop behind the window reaches the band and the band
-//   follows the desktop's tint.
+// ONE RULE, TWO GROUNDS: = = a bar shows the ground it sits on, = = and
+// never paints a plate over it. = = The difference between the two cases
+// is the bar's EDGE, = = and only the ground differs:
+// - a WINDOW-EDGE bar (= the window's bottom edge) wears the WINDOW'S OWN
+//   GROUND (= = the layer that already carries the desktop's tint).
 // - an INTERIOR SEAM bar (= a zone's bottom edge, = with another zone
-//   below it) wears the system's own CONTENT-AREA MATERIAL in the
-//   within-window blending, = = so the band is TRANSLUCENT and reads as
-//   a row of its column instead of a plate pasted onto it.
+//   below it) wears the COLUMN'S OWN GROUND.
 //
-// WHY THE WINDOW-EDGE SURFACE IS A MATERIAL NOW (= = the
-// 2026-12-07 RULING (= = (see OOB.md #2026-12-07)): the bar wore the
-// system's own OPAQUE control background, = = so every column's bar
-// resolved to ONE value and the window's bottom edge read as ONE line.
-// = = MEASURED (then): the window-edge bars resolved to 28 (dark) / 255
-// (light). = = ⇒ That reason died with the dark desktop it was measured
-// on: = = with a blue wallpaper every other surface in the app
-// transmits the wallpaper, = = and the bottom bars were the ONLY bands
-// in the window that did not, = = so they read as the only black bands
-// in a blue window. = = ⇒ The desktop reaches the bar the way it
-// reaches every other surface now. = = AND THE COST IS NAMED: each
-// column's bar samples its OWN patch of the desktop, = = so the
-// window's bottom edge reads as the desktop's own gradient, = = not as
-// ONE line.
+// ⇒ ⇒ ⇒ AND NEITHER DOOR PAINTS A SURFACE OF ITS OWN: = = a surface of
+// its own is a PLATE, = = and a plate pasted onto a translucent column is
+// what the eye reads as a FOREIGN SLAB.
 //
-// WHY THE INTERIOR SEAM WEARS A DIFFERENT MATERIAL: the ground behind
-// an interior seam is the app's OWN ground (= the same one the column's
-// body shows), = = so a behind-window material there would paint a
-// DIFFERENT patch of the desktop into a band that belongs to a column
-// interior. = = The content-area material samples what is INSIDE the
-// window, = = in the within-window blending, = = so the band is a BAND
-// that shows the column through it.
+// WHY THE GROUND AND NOT A MATERIAL (= = the 2026-12-07 RULING (= = (see
+// OOB.md #2026-12-07)): the bar wore the system's own OPAQUE control
+// background, = = so every column's bar resolved to ONE value and the
+// window's bottom edge read as ONE line. = = MEASURED (then): the
+// window-edge bars resolved to 28 (dark) / 255 (light). = = ⇒ That reason
+// died with the dark desktop it was measured on: = = with a blue
+// wallpaper every other surface in the app transmits the wallpaper, = =
+// and the bottom bars were the ONLY bands in the window that did not, = =
+// so they read as the only black bands in a blue window.
+//
+// ⇒ ⇒ ⇒ ⇒ AND THE FIRST ANSWER TO THAT RULING WAS MEASURED WRONG: = = it
+// gave the bar the app's chrome material (= = `Material.bar`, = = a
+// behind-window material), = = and on the real screen that bar read
+// `(33,33,38)` (= = neutral) while the ground just above it read
+// `(42,44,61)` (= = blue), = = and the SAME material placed HIGHER in the
+// SAME window read `(48,47,69)` (= = blue). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So at
+// the window's BOTTOM EDGE a behind-window surface resolves against the
+// desktop's darkest strip (= = the Dock's band), = = and the material was
+// never the variable: = = every surface of its own hides the ground that
+// already carries the wallpaper.
+//
+// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE COST IS NAMED: = = each column's bar wears its
+// OWN patch of the ground, = = so the window's bottom edge reads as the
+// ground's own gradient, = = not as ONE line.
+//
+// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE INTERIOR SEAM IS NOT AN EXCEPTION: = = its
+// ground is the column's own, = = and a material there would composite
+// its own tint over that column (= = which is how the seam came to read
+// `(31,30,44)` against the editor paper's `(38,39,58)`), = = so the seam
+// wears the ground too.
 //
 // WHICH FACTS ARE MEASURED AND WHICH ARE READ:
 //  - The surface itself is a SOURCE fact (= which layer paints what),
@@ -174,6 +184,52 @@ struct ChromeBottomFooterSurfaceTests {
         )
     }
 
+    /// The interior seam's surface paints no surface of its own.
+    ///
+    /// ⇒ ⇒ ⇒ AND THIS IS THE DOOR'S OWN BODY, = = not just the branch
+    /// that names it: = = the surface fact beside it asserts that the
+    /// branch ROUTES to `ChromeBottomFooterMaterial.contentArea`, = = and
+    /// this one asserts what that door RETURNS, = = because a door that
+    /// still returned a material would pass the routing fact untouched.
+    /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED (= = a mutation arm on this tree alone, = =
+    /// in a detached scratch worktree at the same sha): = = restoring
+    /// `contentArea` to `ContentAreaMaterial.surface` (= = the base's
+    /// value, = = the seam wearing a material again) left EVERY suite in
+    /// the tree green (= = 54 tests in 7 suites), = = because nothing
+    /// held the door. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ This fact is what holds it.
+    @Test("The interior seam's surface paints no surface of its own")
+    func theInteriorSeamSurfacePaintsNoSurfaceOfItsOwn() throws {
+        let code = try footerCode()
+        guard let start = code.range(of: "static var contentArea: some View") else {
+            Issue.record("The shared footer's interior-seam surface is gone.")
+            return
+        }
+        let branch = String(code[start.upperBound...].prefix(200))
+
+        #expect(
+            branch.contains("EmptyView()"),
+            """
+            The interior seam's surface draws something of its own, so the seam paints a \
+            plate over the column it belongs to (= = the seam read (31,30,44) against the \
+            editor paper's (38,39,58)).
+            """
+        )
+        #expect(
+            !branch.contains(".fill("),
+            """
+            The interior seam's surface fills with a shape style, so the seam paints a \
+            plate over the column it belongs to.
+            """
+        )
+        #expect(
+            !branch.contains("ContentAreaMaterial.surface"),
+            """
+            The interior seam's surface wears the content-area material again, so the seam \
+            composites a tint over the column instead of wearing the column's ground.
+            """
+        )
+    }
+
     /// An interior seam's bar wears its column's ground.
     ///
     /// The two cases are the component's own, = and the source names
@@ -231,13 +287,13 @@ struct ChromeBottomFooterSurfaceTests {
     /// The editor zone sits ABOVE the chat zone in the detail column,
     /// = = so the editor zone's bottom edge is a seam between two
     /// zones, = = and NOT the window's bottom edge. = = A bar there
-    /// that wears the window-edge's chrome material would paint a
-    /// DIFFERENT patch of the desktop into a band that belongs to a
-    /// column interior, = = and that patch is not what the band sits
-    /// on. = = A bar with NO fill at all reads as no bar, = = so the
-    /// seam's surface is the system's own material.
-    @Test("The editor's status bar wears the interior seam's material")
-    func theEditorStatusBarWearsTheInteriorSeamsMaterial() throws {
+    /// that wears the window's own ground would paint the WINDOW's
+    /// ground into a band that belongs to a column interior, = = and
+    /// that ground is not what the band sits on. = = ⇒ ⇒ ⇒ ⇒ So the seam
+    /// asks for ITS OWN ground (= = the column's), = = and that door
+    /// paints nothing, = = so the column's ground reaches it.
+    @Test("The editor's status bar wears the interior seam's ground")
+    func theEditorStatusBarWearsTheInteriorSeamsGround() throws {
         let raw = try SourceLocator.read(
             "Sources/WenshuApp/Features/Editor/View/EditorStatusBarView.swift"
         )
@@ -269,8 +325,8 @@ struct ChromeBottomFooterSurfaceTests {
     /// comments stripped, = = because a comment beside the surface
     /// quotes the recipe and would satisfy a naive whole-file search),
     /// and the rendered measurements hold the geometry and the theme.
-    @Test("The interior seam's surface is the system's chrome material")
-    func theInteriorSeamSurfaceIsTheSystemsChromeMaterial() throws {
+    @Test("The interior seam's surface routes to the seam's own door")
+    func theInteriorSeamSurfaceRoutesToTheSeamsOwnDoor() throws {
         let code = try footerCode()
         guard let start = code.range(of: "case .columnMaterial:") else {
             Issue.record("The shared footer's interior-seam surface branch is gone.")
@@ -301,45 +357,49 @@ struct ChromeBottomFooterSurfaceTests {
         )
     }
 
-    /// The interior seam's material is the CONTENT-AREA one, = = in the
-    /// WITHIN-WINDOW blending.
+    /// The shared material has a home, = = and that home is the CARD.
     ///
-    /// ⇒ ⇒ ⇒ AND IT IS MEASURED, = = not asserted by name: = = the
-    /// material's own code names the AppKit material and the blending
-    /// mode (= = and the blending mode is the load-bearing half, = = for
-    /// the reason the window-edge surface is a behind-window material
-    /// and this one is not).
-    @Test("The interior seam's material samples the app, not the desktop")
-    func theInteriorSeamMaterialSamplesTheAppNotTheDesktop() throws {
-        // The RECIPE lives in the shared file (= one surface for the card
-        // and the band), so the recipe is read there.
-        let code = try code(of: "Sources/WenshuApp/Shared/UI/ContentAreaMaterial.swift")
-        guard let material = code.range(of: "view.material = ") else {
-            Issue.record("The interior seam's material no longer names its AppKit material.")
+    /// ⇒ ⇒ ⇒ THE MATERIAL IS NOT GONE: = = a CARD is a surface drawn
+    /// over content, = = so the card wears the content-area material in
+    /// the within-window blending (= = it samples the app's OWN content,
+    /// = = not the desktop). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ BUT A BAR IS NOT A CARD:
+    /// = = the seam wears the ground it sits on, = = and the material
+    /// stays where it belongs.
+    @Test("The shared material belongs to the card, = = and the seam wears the ground")
+    func theSharedMaterialBelongsToTheCardAndTheSeamWearsTheGround() throws {
+        let card = try code(of: "Sources/WenshuApp/Shared/UI/InspectorCard.swift")
+        #expect(
+            card.contains("ContentAreaMaterial.surface"),
+            """
+            The card no longer wears the shared material, = = so the content-area recipe \
+            has no home (= = and a card IS a surface over content, = = so it wants one).
+            """
+        )
+
+        let material = try code(of: "Sources/WenshuApp/Shared/UI/ContentAreaMaterial.swift")
+        guard let mat = material.range(of: "view.material = ") else {
+            Issue.record("The shared material no longer names its AppKit material.")
             return
         }
-        let materialLine = String(code[material.lowerBound...].prefix(60))
-        let blending = code.range(of: "view.blendingMode = ")
-
+        let materialLine = String(material[mat.lowerBound...].prefix(60))
         #expect(
             materialLine.contains(".underWindowBackground"),
             """
-            The interior seam's material is not the under-window material (= = the layer \
-            under the window's own content), so the band stops showing the column \
-            through it.
+            The shared material is not the under-window material (= = the layer under the \
+            window's own content), so the card stops showing the column through it.
             """
         )
-        guard let blending else {
-            Issue.record("The interior seam's material no longer names its blending mode.")
+        guard let blending = material.range(of: "view.blendingMode = ") else {
+            Issue.record("The shared material no longer names its blending mode.")
             return
         }
-        let blendingLine = String(code[blending.lowerBound...].prefix(60))
+        let blendingLine = String(material[blending.lowerBound...].prefix(60))
         #expect(
             blendingLine.contains(".withinWindow"),
             """
-            The interior seam's material blends BEHIND THE WINDOW (= = it samples the \
-            desktop), so the band changes value whenever the desktop changes = = and in \
-            the light appearance it paints a white slab across the editor's dark paper.
+            The shared material blends BEHIND THE WINDOW (= = it samples the desktop), so \
+            the card changes value whenever the desktop changes = = and in the light \
+            appearance it paints a white slab across the editor's dark paper.
             """
         )
     }

@@ -63,8 +63,8 @@ struct InspectorCardTests {
         )
         #expect(card.contains("ContentAreaMaterial.surface"),
                 "the card must wear the shared material")
-        #expect(footer.contains("ContentAreaMaterial.surface"),
-                "the bottom bar must wear the SAME shared material (= a rule that lives in each door separately is a rule that drifts)")
+        #expect(!footer.contains("ContentAreaMaterial.surface"),
+                "the bottom bar paints NO surface of its own (= it wears the ground it sits on), = = so it must not wear the card's material (= a card IS a surface over content, = = and a bar is not)")
         #expect(!card.contains("NSVisualEffectView"),
                 "the card must not carry its own material recipe (= the shared file owns it)")
         #expect(!footer.contains("NSVisualEffectView"),
