@@ -218,14 +218,14 @@ struct ChromeBottomFooterRenderedTests {
 
     /// The interior seam's band TRANSMITS the column behind it.
     ///
-    /// Two different grounds, = two renders of the same bar. = The
-    /// interior seam's material samples what is INSIDE the window, = =
-    /// so its reading changes with the ground under it. = ⇒ ⇒ ⇒ AND
-    /// THIS IS THE ONE TRANSMISSION AN OFFSCREEN RENDER CAN SEE: = = the
-    /// material is an AppKit view that samples the window's own
-    /// content, = = and a behind-window material's transmission (= = the
-    /// window-edge surface's) = = is NOT visible here at all (= = an
-    /// offscreen render paints it as an opaque fallback).
+    /// Two different grounds, = two renders of the same bar. = A bar
+    /// that paints NO surface of its own shows the ground behind it
+    /// through, = = so its reading changes with the ground under it.
+    /// = ⇒ ⇒ ⇒ AND THIS IS THE ONE TRANSMISSION AN OFFSCREEN RENDER CAN
+    /// SEE: = = the bar is TRANSPARENT (= = it has no surface to
+    /// composite), = = so the ground behind it shows through, = =
+    /// whereas a behind-window material's transmission needs the real
+    /// screen (= = an offscreen render paints it as an opaque fallback).
     @Test("The interior seam's surface carries the column behind it")
     @MainActor
     func theInteriorSeamSurfaceCarriesTheColumnBehindIt() throws {

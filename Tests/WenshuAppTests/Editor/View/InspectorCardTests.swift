@@ -32,7 +32,7 @@ struct InspectorCardTests {
         let url = SourceLocator.url("Sources/WenshuApp/Shared/UI/InspectorCard.swift")
         let content = try String(contentsOf: url, encoding: .utf8)
         #expect(content.contains("ContentAreaMaterial.surface"),
-                "the shared card must wear the app's own content-area material (= the surface the column's bottom bar wears)")
+                "the shared card must wear the app's own content-area material (= = the surface the column's CARDS wear, = = and the bottom bar wears the ground instead)")
         #expect(!content.contains(".glassEffect("),
                 "the shared card must not wear a glass surface (= a glass surface's value tracks the wallpaper behind the window, = so the card's tone changed with the desktop rather than with the app)")
         #expect(!content.contains(".regularMaterial"),

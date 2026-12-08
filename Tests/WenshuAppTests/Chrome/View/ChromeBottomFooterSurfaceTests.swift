@@ -192,11 +192,11 @@ struct ChromeBottomFooterSurfaceTests {
     /// this one asserts what that door RETURNS, = = because a door that
     /// still returned a material would pass the routing fact untouched.
     /// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED (= = a mutation arm on this tree alone, = =
-    /// in a detached scratch worktree at the same sha): = = restoring
-    /// `contentArea` to `ContentAreaMaterial.surface` (= = the base's
-    /// value, = = the seam wearing a material again) left EVERY suite in
-    /// the tree green (= = 54 tests in 7 suites), = = because nothing
-    /// held the door. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ This fact is what holds it.
+    /// in a detached scratch worktree, = = the sha PINNED as an argument):
+    /// = = restoring `contentArea` to `ContentAreaMaterial.surface` (= =
+    /// the base's value) left EVERY suite GREEN at `479eafc087` (= = 54
+    /// tests in 7 suites, = = nothing held the door THEN) and RED at this
+    /// tip (= = 55 tests in 7 suites, 3 issues), = = so this fact holds it.
     @Test("The interior seam's surface paints no surface of its own")
     func theInteriorSeamSurfacePaintsNoSurfaceOfItsOwn() throws {
         let code = try footerCode()
@@ -282,7 +282,7 @@ struct ChromeBottomFooterSurfaceTests {
     }
 
     /// The editor's status bar is an interior seam, = = so it wears
-    /// the interior seam's material.
+    /// the interior seam's OWN GROUND (= = the column's).
     ///
     /// The editor zone sits ABOVE the chat zone in the detail column,
     /// = = so the editor zone's bottom edge is a seam between two
@@ -308,14 +308,14 @@ struct ChromeBottomFooterSurfaceTests {
         )
     }
 
-    /// The interior seam's bar wears the system's chrome MATERIAL.
+    /// The interior seam's bar wears the COLUMN's OWN GROUND.
     ///
     /// ⇒ ⇒ ⇒ AND THIS IS THE MIRROR OF THE FACT ABOVE, = = and it is
-    /// what makes the two surfaces ONE decision instead of two: = = the
-    /// window-edge bar wears the app's chrome material (= so the desktop
+    /// what makes the two doors ONE decision instead of two: = = the
+    /// window-edge bar wears the WINDOW's own ground (= so the desktop
     /// reaches it, = = and the band belongs to the window), = = and the
-    /// interior seam's bar wears the system's own content-area material
-    /// (= so the band is translucent, = = and it belongs to its column).
+    /// interior seam's bar wears the COLUMN's own ground (= so it belongs
+    /// to its column). = = Neither door paints a surface of its own.
     ///
     /// WHY THIS IS A SOURCE FACT AND NOT A RENDERED ONE: = an
     /// offscreen render paints a MATERIAL as an OPAQUE FALLBACK (= the
