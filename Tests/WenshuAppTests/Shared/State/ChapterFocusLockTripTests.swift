@@ -144,11 +144,22 @@ struct ChapterFocusLockTripTests {
         let chapterID = UUID()
         let bookID = UUID()
         let body = "## Chapter One\n\nThe old sentence.\n"
-        try body.write(
-            to: chapters.appendingPathComponent("\(chapterID.uuidString).md"),
-            atomically: true,
-            encoding: .utf8
-        )
+        let bodyURL = chapters.appendingPathComponent("\(chapterID.uuidString).md")
+        // **⇒ THE BODY CARRIES THE AGENT'S WITNESS.** = = The chapter
+        // family's guard arbitrates over the write record, = = and a
+        // body with no record reads as the user's (= the safe answer
+        // for a body nobody can vouch for). = = So the fixture seeds
+        // the body the way the family writes one: = = the bytes land
+        // first, = = and the record names the writer. = = A body left
+        // unwitnessed would make this suite measure the guard instead
+        // of the lock.
+        try ChapterWriteGuard.writeBody(
+            bodyURL: bodyURL,
+            proposedBody: body,
+            shape: .replacing
+        ) {
+            try body.write(to: bodyURL, atomically: true, encoding: .utf8)
+        }
 
         let document = Document(
             id: chapterID,

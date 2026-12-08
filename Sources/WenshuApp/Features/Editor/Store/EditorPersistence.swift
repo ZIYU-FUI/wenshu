@@ -241,7 +241,7 @@ enum EditorPersistence {
             let written: Bool
             var failureReason = ""
             do {
-                try tab.draft.write(to: url, atomically: true, encoding: .utf8)
+                try DraftPersistence.persist(text: tab.draft, to: url)
                 written = true
             } catch {
                 written = false

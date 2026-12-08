@@ -79,77 +79,8 @@ extension BookChapterTool {
         )
     }()
 
-    // MARK: - Static FileSystem helpers (actor-safe; = the actor
-    // can't instantiate the @MainActor-isolated FileSystemChapterStore struct, so the
-    // CRUD methods above call these static helpers (= FileManager + JSONEncoder
-    // are thread-safe).
-
-    /// Write a NEW chapter to the legacy FileSystem path (.md file +
-    /// chapters.json index update).
-    static func saveFileSystemChapter(
-        chapter: Document,
-        bodyMarkdown: String,
-        chaptersDirectory: URL
-    ) throws {
-        try Self.ensureChaptersDirectoryExists(at: chaptersDirectory)
-        var chapter = chapter
-        chapter.category = .chapter
-
-        let chapterURL = chaptersDirectory
-            .appendingPathComponent("\(chapter.id.uuidString).md")
-        if FileManager.default.fileExists(atPath: chapterURL.path) {
-            throw BookChapterError.entryNotFound(id: chapter.id)
-        }
-        try Self.atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
-    }
-
-    /// Replace an EXISTING chapter (.md body + index row update).
-    static func writeFileSystemChapter(
-        chapter: Document,
-        bodyMarkdown: String,
-        chaptersDirectory: URL
-    ) throws {
-        try Self.ensureChaptersDirectoryExists(at: chaptersDirectory)
-        var chapter = chapter
-        chapter.category = .chapter
-
-        let chapterURL = chaptersDirectory
-            .appendingPathComponent("\(chapter.id.uuidString).md")
-        guard FileManager.default.fileExists(atPath: chapterURL.path) else {
-            throw BookChapterError.entryNotFound(id: chapter.id)
-        }
-        try Self.atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
-    }
-
-    /// Delete a chapter (.md body remove).
-    static func deleteFileSystemChapter(
-        id: UUID,
-        chaptersDirectory: URL
-    ) throws {
-        let chapterURL = chaptersDirectory
-            .appendingPathComponent("\(id.uuidString).md")
-        if FileManager.default.fileExists(atPath: chapterURL.path) {
-            try FileManager.default.removeItem(at: chapterURL)
-        }
-    }
-
-    private static func ensureChaptersDirectoryExists(at url: URL) throws {
-        if !FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        }
-    }
-
-    private static func atomicWrite(_ data: Data, to url: URL) throws {
-        let tmpURL = url.appendingPathExtension("tmp")
-        try data.write(to: tmpURL, options: .atomic)
-        if FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
-        }
-        try FileManager.default.moveItem(at: tmpURL, to: url)
-        let fd = open(url.path, O_RDONLY)
-        if fd >= 0 {
-            fsync(fd)
-            close(fd)
-        }
-    }
+    // The chapter body's file-system helpers live in
+    // `BookChapterFileSystem.swift` (= the actor's own extension), = =
+    // so there is ONE writer of a chapter body in this tree, = and
+    // that writer asks the chapter family's second-writer rule.
     }

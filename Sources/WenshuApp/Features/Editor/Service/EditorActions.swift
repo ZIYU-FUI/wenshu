@@ -227,6 +227,16 @@ enum DraftPersistence {
     /// alert / log).
     static func persist(text: String, to url: URL) throws {
         try text.write(to: url, atomically: true, encoding: .utf8)
+        // **⇒ THE USER'S WRITE RECORDS THE USER.** = The body now
+        // holds the user's text, = and the record is the witness that
+        // names the writer = = so the next agent write of this body is
+        // held to the rule (= the agent may add to the user's text, =
+        // and may not replace it).
+        //
+        // **⇒ AND ONLY A CHAPTER BODY CARRIES A RECORD.** = The
+        // proposed path of a new document is not a book's body, = and
+        // no other writer can contend for it.
+        ChapterWriteGuard.recordUserWrite(bodyURL: url, bodyMarkdown: text)
     }
 }
 

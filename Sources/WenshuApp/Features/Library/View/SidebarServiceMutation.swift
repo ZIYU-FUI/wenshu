@@ -450,6 +450,14 @@ extension SidebarService {
         let updatedBody = Self.rewriteH1(in: body, from: oldTitle, to: trimmed)
         try? FileManager.default.removeItem(at: url)
         try updatedBody.write(to: newURL, atomically: true, encoding: .utf8)
+        // **⇒ THE RECORD FOLLOWS THE BODY.** = The rename moves the
+        // body to a new file name, = and the record is keyed by that
+        // name, = so the record of the name the body left goes with
+        // the file it left, = and the body now holds the user's text
+        // (= the rename rewrote its heading), = so the new name
+        // records the user.
+        ChapterWriteGuard.removeRecord(bodyURL: url)
+        ChapterWriteGuard.recordUserWrite(bodyURL: newURL, bodyMarkdown: updatedBody)
         sidebarLogger.info("[wenshu.bookdoc] renamed: \(url.lastPathComponent) -> \(newURL.lastPathComponent)")
         LibraryChangeNotifier.notifyLibraryChanged()
     }
@@ -480,6 +488,10 @@ extension SidebarService {
             throw MutationError.bookNotFound
         }
         try FileManager.default.removeItem(at: url)
+        // **⇒ The record goes with the body.** = A record whose body
+        // is gone would name a writer for a body nobody holds, = and
+        // the next write of that name would ask it.
+        ChapterWriteGuard.removeRecord(bodyURL: url)
         sidebarLogger.info("[wenshu.bookdoc] deleted: \(url.lastPathComponent)")
         // A cover is a CHILD of its document: the picture and the clip
         // exist to depict this .md file, so a file that is gone leaves

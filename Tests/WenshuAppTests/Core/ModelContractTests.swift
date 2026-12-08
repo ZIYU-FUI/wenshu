@@ -7,7 +7,7 @@
 //  suite checks each of them:
 //
 //  1. THE WRITER TABLE: = = the files that write a truth path are
-//     the 22 the contract names, = = and no others. = = A file that
+//     the 23 the contract names, = = and no others. = = A file that
 //     starts writing a truth path without a contract row is a second
 //     owner of a fact, = = and a second owner is the defect this
 //     contract exists to prevent.
@@ -50,6 +50,7 @@ struct ModelContractTests {
         "Sources/WenshuApp/Features/Editor/Store/EditorPersistence.swift",
         "Sources/WenshuApp/Features/Library/Service/BookExportEngine.swift",
         "Sources/WenshuApp/Features/Library/Service/ChapterExportEngine.swift",
+        "Sources/WenshuApp/Features/Library/Service/ChapterWriteGuard.swift",
         "Sources/WenshuApp/Features/Library/Service/EntityMigration.swift",
         "Sources/WenshuApp/Features/Library/Service/FileSystemChapterStore.swift",
         "Sources/WenshuApp/Features/Library/Service/FileSystemEntityStore.swift",

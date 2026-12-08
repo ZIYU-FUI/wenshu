@@ -49,7 +49,20 @@ extension BookChapterActor {
         if FileManager.default.fileExists(atPath: chapterURL.path) {
             throw BookChapterError.entryNotFound(id: chapter.id)
         }
-        try atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        // **⇒ THE SECOND-WRITER RULE IS ASKED HERE.** = A new body has
+        // nothing to destroy, = and the guard answers that = = so every
+        // agent write of a chapter body passes the one gate.
+        //
+        // **⇒ AND THE ORDER IS THE GUARD'S.** = The gate answers, = =
+        // the body lands, = = and the record names the writer = = and
+        // the index row below is the projection of that record.
+        let recorded = try ChapterWriteGuard.writeBody(
+            bodyURL: chapterURL,
+            proposedBody: bodyMarkdown,
+            shape: .replacing
+        ) {
+            try atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        }
 
         // Append to the chapters.json index (= the legacy list path callers read via
         // loadChaptersFromFileSystem).
@@ -59,10 +72,17 @@ extension BookChapterActor {
             indexURL: indexURL
         )) ?? []
         current.append(chapter)
-        try writeIndex(current, to: indexURL)
+        if recorded {
+            try writeIndex(current, to: indexURL)
+        }
     }
 
     /// Replace an EXISTING chapter (.md body + index row update).
+    ///
+    /// **⇒ The SECOND-WRITER RULE IS ASKED HERE.** = A whole-body
+    /// write proposes a body for the path, = so it lands when the
+    /// writer holds the body or when it adds to it, = and it is refused
+    /// when the body holds text the writer does not own.
     static func writeFileSystemChapter(
         chapter: Document,
         bodyMarkdown: String,
@@ -79,7 +99,13 @@ extension BookChapterActor {
         guard FileManager.default.fileExists(atPath: chapterURL.path) else {
             throw BookChapterError.entryNotFound(id: chapter.id)
         }
-        try atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        let recorded = try ChapterWriteGuard.writeBody(
+            bodyURL: chapterURL,
+            proposedBody: bodyMarkdown,
+            shape: .replacing
+        ) {
+            try atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        }
 
         // Update the chapters.json index row.
         var current = (try? FileSystemChapterStore.loadChaptersFromFileSystem(
@@ -91,7 +117,9 @@ extension BookChapterActor {
             throw BookChapterError.entryNotFound(id: chapter.id)
         }
         current[idx] = chapter
-        try writeIndex(current, to: indexURL)
+        if recorded {
+            try writeIndex(current, to: indexURL)
+        }
     }
 
     /// Delete a chapter (.md body + index row remove).
@@ -106,6 +134,11 @@ extension BookChapterActor {
         if FileManager.default.fileExists(atPath: chapterURL.path) {
             try FileManager.default.removeItem(at: chapterURL)
         }
+
+        // **⇒ The record goes with the body.** = A record whose body
+        // is gone would name a writer for a body nobody holds, = and
+        // the next write of that path would ask it.
+        ChapterWriteGuard.removeRecord(bodyURL: chapterURL)
 
         // Remove from chapters.json index.
         var current = (try? FileSystemChapterStore.loadChaptersFromFileSystem(

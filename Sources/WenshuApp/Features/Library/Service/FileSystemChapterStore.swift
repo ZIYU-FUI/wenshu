@@ -460,15 +460,29 @@ struct FileSystemChapterStore: ChapterStoring {
         if FileManager.default.fileExists(atPath: chapterURL.path) {
             throw ChapterStoreError.chapterAlreadyExists(id: chapter.id)
         }
-        try AtomicFileWrite.write(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
-
+        // **⇒ THE SECOND-WRITER RULE IS ASKED HERE.** = A whole-body
+        // write proposes a body for the path, = so it lands when the
+        // writer holds the body or when it adds to it, = and it is
+        // refused when the body holds text the writer does not own.
+        //
+        // **⇒ AND THE ORDER IS THE GUARD'S.** = The gate answers, = =
+        // the body lands, = = and the record names the writer.
+        let recorded = try ChapterWriteGuard.writeBody(
+            bodyURL: chapterURL,
+            proposedBody: bodyMarkdown,
+            shape: .replacing
+        ) {
+            try AtomicFileWrite.write(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        }
         var current = (try? Self.loadChaptersFromFileSystem(
             bookDirectory: bookDirectory,
             chaptersDirectory: chaptersDirectory,
             indexURL: indexURL
         )) ?? []
         current.append(chapter)
-        try Self.writeFileSystemIndex(current, to: indexURL)
+        if recorded {
+            try Self.writeFileSystemIndex(current, to: indexURL)
+        }
     }
 
     nonisolated static func writeChapterToFileSystem(
@@ -492,7 +506,20 @@ struct FileSystemChapterStore: ChapterStoring {
         guard FileManager.default.fileExists(atPath: chapterURL.path) else {
             throw ChapterStoreError.chapterNotFound(id: chapter.id)
         }
-        try AtomicFileWrite.write(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        // **⇒ THE SECOND-WRITER RULE IS ASKED HERE.** = A whole-body
+        // write proposes a body for the path, = so it lands when the
+        // writer holds the body or when it adds to it, = and it is
+        // refused when the body holds text the writer does not own.
+        //
+        // **⇒ AND THE ORDER IS THE GUARD'S.** = The gate answers, = =
+        // the body lands, = = and the record names the writer.
+        let recorded = try ChapterWriteGuard.writeBody(
+            bodyURL: chapterURL,
+            proposedBody: bodyMarkdown,
+            shape: .replacing
+        ) {
+            try AtomicFileWrite.write(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        }
 
         var current = (try? Self.loadChaptersFromFileSystem(
             bookDirectory: bookDirectory,
@@ -503,7 +530,9 @@ struct FileSystemChapterStore: ChapterStoring {
             throw ChapterStoreError.chapterNotFound(id: chapter.id)
         }
         current[idx] = chapter
-        try Self.writeFileSystemIndex(current, to: indexURL)
+        if recorded {
+            try Self.writeFileSystemIndex(current, to: indexURL)
+        }
     }
 
     nonisolated static func deleteChapterFromFileSystem(
@@ -522,6 +551,10 @@ struct FileSystemChapterStore: ChapterStoring {
         if FileManager.default.fileExists(atPath: chapterURL.path) {
             try FileManager.default.removeItem(at: chapterURL)
         }
+        // **⇒ The record goes with the body.** = A record whose body
+        // is gone would name a writer for a body nobody holds, = and
+        // the next write of that path would ask it.
+        ChapterWriteGuard.removeRecord(bodyURL: chapterURL)
         var current = (try? Self.loadChaptersFromFileSystem(
             bookDirectory: bookDirectory,
             chaptersDirectory: chaptersDirectory,

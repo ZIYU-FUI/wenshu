@@ -159,6 +159,13 @@ actor EditChapterActor {
     /// Write a chapter to the legacy FileSystem .md + chapters.json
     /// path (= actor-safe helper; = FileManager + JSONEncoder are
     /// thread-safe).
+    ///
+    /// **⇒ The SECOND-WRITER RULE IS ASKED HERE.** = This is the
+    /// chokepoint every agent write of a chapter body reaches, = = so
+    /// asking here names the writer for every path. = The rule is the
+    /// chapter family's own (= `ChapterWriteGuard`): = the user's text
+    /// wins, = and an agent write that would replace text it does not
+    /// own is refused.
     static func writeFileSystemChapter(
         chapter: Document,
         bodyMarkdown: String,
@@ -182,7 +189,13 @@ actor EditChapterActor {
             wenshuLogger.info("[edit-chapter] writeFileSystemChapter FAIL: chapterURL missing")
             throw EditChapterError.chapterNotFound
         }
-        try Self.atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        let recorded = try ChapterWriteGuard.writeBody(
+            bodyURL: chapterURL,
+            proposedBody: bodyMarkdown,
+            shape: .span
+        ) {
+            try Self.atomicWrite(bodyMarkdown.data(using: .utf8) ?? Data(), to: chapterURL)
+        }
 
         var current = (try? FileSystemChapterStore.loadChaptersFromFileSystem(
             bookDirectory: bookDirectory,
@@ -193,7 +206,9 @@ actor EditChapterActor {
             throw EditChapterError.chapterNotFound
         }
         current[idx] = chapter
-        try Self.writeIndex(current, to: indexURL)
+        if recorded {
+            try Self.writeIndex(current, to: indexURL)
+        }
     }
 
     // (loadChaptersFromFileSystemStatic removed 2026-10-05 in
@@ -282,6 +297,13 @@ actor EditChapterActor {
             // The lock is the conductor's business (= it asks the user), = so
             // the typed error must reach it as a throw, = not as an envelope.
             throw error
+        } catch let error as ChapterWriteError {
+            // The second-writer rule's refusal is NAMED, = so the LLM
+            // reads what happened and what to do next.
+            return Self.encodeFailure(
+                reason: error.errorDescription ?? "chapter write refused",
+                errorKind: "chapter_write_refused"
+            )
         } catch {
             return Self.encodeFailure(reason: String(describing: error))
         }
