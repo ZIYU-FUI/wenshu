@@ -25,8 +25,9 @@
 //  LAYOUT).
 //
 //  The surface is the app's OWN content-area material (= the surface the
-//  column's bottom bar wears, = = the one that samples the app's own
-//  content behind it and never the desktop).
+//  column's CARDS wear, = = the one that samples the app's own content
+//  behind it and never the desktop). The column's bottom bar wears the
+//  ground instead.
 //
 //  ⇒ ⇒ ⇒ WHY A MATERIAL AND NOT THE GLASS SURFACE THE CARD WORE: = = the
 //  glass surface's value TRACKED THE WALLPAPER behind the window (= 255 on

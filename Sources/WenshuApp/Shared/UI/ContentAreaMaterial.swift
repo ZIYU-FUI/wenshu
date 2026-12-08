@@ -1,7 +1,7 @@
 // Shared/UI/ContentAreaMaterial.swift · WenshuApp
 //
-// The app's ONE content-area material (= the surface the column's
-// interior chrome and the column's cards wear).
+// The app's ONE content-area material (= the surface the column's CARDS
+// wear (= = and the column's bottom bar wears the ground instead).
 //
 // WHY IT IS AN APPKIT VIEW AND NOT A SWIFTUI `Material`: = SwiftUI's
 // `Material` family (= `.regularMaterial`, `.bar`, …) is a BEHIND-WINDOW
@@ -16,13 +16,13 @@
 // samples the app's OWN content behind the surface, = = so the surface
 // belongs to the column it sits in.
 //
-// WHY IT IS ONE FILE AND NOT A RECIPE PER CALL SITE: = the rule lives in
-// two doors (= the column's bottom bar, = and the column's cards), = and a
-// rule that lives in each door separately is a rule that drifts.
+// WHY IT IS ONE FILE AND NOT A RECIPE PER CALL SITE: = the material's
+// rule lives in ONE place (= = the card), = and a recipe that lives in
+// each door separately is a recipe that drifts.
 //
-// WHY IT LIVES IN SHARED: = the bottom bar is a feature's view and the
-// card is the column's shared view, = = and the surface they share is
-// neither feature's property.
+// WHY IT LIVES IN SHARED: = the card is the column's shared view, = =
+// and the material it wears is neither feature's property (= = the
+// bottom bar's door paints no surface of its own).
 import AppKit
 import SwiftUI
 

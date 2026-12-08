@@ -251,8 +251,8 @@ struct ChromeBottomFooterSurfaceTests {
     /// Every column's bottom bar renders through the shared component.
     ///
     /// The component owns the surface, = so a column that draws a
-    /// surface of its own would break the one surface every column's
-    /// bar shares.
+    /// surface of its own would break the one rule every column's bar
+    /// follows (= = each bar wears the ground it sits on).
     @Test("Every column's bottom bar renders through the shared component")
     func everyColumnBarRendersThroughTheSharedComponent() throws {
         let callSites = [
@@ -274,8 +274,8 @@ struct ChromeBottomFooterSurfaceTests {
                 !raw.contains("surface: .columnMaterial"),
                 """
                 \(path) renders a bar at the WINDOW's bottom edge, = = so it wears the \
-                window-edge surface (= = the chrome material, = = so the desktop reaches \
-                it), = = and not the interior seam's surface.
+                window-edge surface (= = the window's own ground, = = so the desktop \
+                reaches it), = = and not the interior seam's surface.
                 """
             )
         }
@@ -301,9 +301,9 @@ struct ChromeBottomFooterSurfaceTests {
             raw.contains("surface: .columnMaterial"),
             """
             The editor's status bar does not ask for the interior seam's surface, = = so \
-            it wears the window-edge's chrome material, = = and it paints a patch of the \
-            desktop into a band that belongs to the editor column instead of a translucent \
-            band.
+            it wears the window-edge's ground, = = and it paints the window's ground into \
+            a band that belongs to the editor column, = = and that band paints no surface \
+            of its own.
             """
         )
     }
@@ -337,22 +337,22 @@ struct ChromeBottomFooterSurfaceTests {
         #expect(
             branch.contains("ChromeBottomFooterMaterial.contentArea"),
             """
-            The interior seam's surface does not paint the system's own content-area \
-            material, so it is an opaque plate on the column instead of a translucent band.
+            The interior seam's surface paints no surface of its own, = = so the column's \
+            own ground reaches it, = = and the band is not a plate pasted onto the column.
             """
         )
         #expect(
             !branch.contains("controlBackgroundColor"),
             """
             The interior seam's surface paints the opaque control background, = = so the \
-            band is a solid plate pasted onto the column instead of a translucent band.
+            band is a solid plate pasted onto the column, = = not the column's own ground.
             """
         )
         #expect(
             !branch.contains("Color.clear\n"),
             """
-            The interior seam's surface has no material under it, = = so the band paints \
-            nothing at all and the row reads as more of the column instead of a bar.
+            The interior seam's surface has no material under it, = = so the band wears \
+            the column's own ground and reads as a row of the column.
             """
         )
     }

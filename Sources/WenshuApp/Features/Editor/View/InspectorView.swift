@@ -103,10 +103,10 @@ struct InspectorView: View {
         //
         // The bar is the SHARED chrome (= `ChromeBottomFooter` = the
         // same component every other column's bottom bar renders
-        // through, = the same height token, = the same hairline, = the
-        // same opaque surface), = and its content slot is EMPTY on
-        // purpose: = the bar is the row's shape, = not a placeholder
-        // for a feature.
+        // through, = the same height token, = the same hairline, = = and
+        // the ground of whichever edge the bar sits on), = and its content
+        // slot is EMPTY on purpose: = the bar is the row's shape, = not
+        // a placeholder for a feature.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ChromeBottomFooter {
                 // The slot keeps the row's height (= the shared footer's
