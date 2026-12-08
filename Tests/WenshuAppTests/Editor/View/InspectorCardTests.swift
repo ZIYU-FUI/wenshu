@@ -51,7 +51,7 @@ struct InspectorCardTests {
                 "the material must be in its active state (= the state the app's own chrome wears)")
     }
 
-    @Test("The material is ONE recipe (= the card and the bottom bar share it)")
+    @Test("The material is ONE recipe (= the card wears it, = = and the bottom bar wears the ground instead)")
     func theMaterialHasOneRecipe() throws {
         let card = try String(
             contentsOf: SourceLocator.url("Sources/WenshuApp/Shared/UI/InspectorCard.swift"),
