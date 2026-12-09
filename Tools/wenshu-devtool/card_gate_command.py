@@ -243,12 +243,24 @@ def _commands_in(text: str, pattern) -> list[str]:
 # = = = = is a command. = = = = = = = = = = = = = = = = = = = = = = = = = =
 # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = THE PROGRAM NAME MATCHES WHOLE, = = = NOT AS A SUBSTRING. = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = `test_pre_review_gate.py` is a card's OWN test suite, = = and a
+# = = = = substring match read it as the battery's program (= = "pre_review
+# = = = = _gate.py" inside "test_pre_review_gate.py"), = = = which is the
+# = = = = wrong answer twice: = = = the card's own suite is NOT a house
+# = = = = instrument, = = = and reporting it as one tells the reader to skip
+# = = = = a suite it must run. = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 HOUSE_INSTRUMENT = re.compile(
-    r"python3\s+(?:-m\s+)?[^\s\n]*"
+    r"python3\s+(?:-m\s+)?[^\s\n]*/"
     r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
     r"|pre_review_gate)\.py"
     r"(?:[^\n`]*)?"
-    r"|[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
+    r"|python3\s+(?:-m\s+)?[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
     re.I,
 )
 

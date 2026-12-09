@@ -220,6 +220,41 @@ def main() -> int:
         "",
     )
 
+    # CASE 9: a card's OWN test suite is NOT a house instrument. = The
+    # program name matches whole, = so "test_pre_review_gate.py" is not
+    # "pre_review_gate.py" inside it, = and reporting a card's own suite as
+    # a house instrument tells the reader to skip a suite it must run.
+    # (= `test_comment_lineage_gate.py` IS one, = = because the battery runs
+    # = = it; = = the case is about the card's OWN suites, = = which are the
+    # = = ones the battery does NOT run.)
+    own_suite = (
+        "## GATES\n\n"
+        "```\n"
+        "python3 Tools/wenshu-devtool/tests/test_pre_review_gate.py\n"
+        "python3 Tools/wenshu-devtool/tests/test_gate_width_gate.py\n"
+        "```\n"
+    )
+    case(
+        "a card's own test suite is NOT a house instrument",
+        cgc.house_instrument_commands(own_suite) == [],
+        f"{cgc.house_instrument_commands(own_suite)}",
+    )
+    real = (
+        "## GATES\n\n"
+        "```\n"
+        "python3 Tools/wenshu-devtool/pre_review_gate.py --base abc1234\n"
+        "python3 Tools/wenshu-devtool/tests/test_comment_lineage_gate.py\n"
+        "```\n"
+    )
+    case(
+        "the battery's own programs ARE house instruments",
+        sorted(
+            name for name, _ in gate.covered_by_battery(real, "abc1234")
+        )
+        == ["pre_review_gate.py", "test_comment_lineage_gate.py"],
+        f"{gate.covered_by_battery(real, 'abc1234')}",
+    )
+
     print(f"test_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 0 if all(PASSED) else 1
 
