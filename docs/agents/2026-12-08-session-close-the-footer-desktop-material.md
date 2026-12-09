@@ -33,7 +33,7 @@ the difference between them is only visible on a real screen.
 
 ## 2. THE SYMPTOM
 
-The boss's own screenshot, measured (`/Volumes/ANAN/.hermes/profiles/pocock/cache/documents/native-inputs/5e8c52b0…png`, 2756x1960):
+The boss's own screenshot, measured (= = card `t_58a3e526`'s attachment `dashboard_20261207_125430_e5610a53_image_480cfe.png`, 2756x1960, = = sha256 `5e8c52b0…`, = = durable at `/Volumes/ANAN/.hermes/kanban/boards/wenshu-par/attachments/t_58a3e526/`):
 
 | where | reads | B-R |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ different doors, one mistake:
 
 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE MEASUREMENT THAT SETTLED IT: = = the SAME
 behind-window material, in the SAME window, painted BLUE higher up
-(`(48,47,69)`, = = B-R +22) and NEUTRAL at the window's bottom edge
+(`(48,47,69)`, = = B-R +21) and NEUTRAL at the window's bottom edge
 (`(33,33,38)`, = = B-R +5). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ So the material was never
 the variable: = = at the window's BOTTOM EDGE a behind-window surface
 resolves against the desktop's darkest strip (= = the Dock's band), = = and
@@ -145,7 +145,7 @@ the same sha that `main` then moved to.
 
 | gate | result |
 | --- | --- |
-| `git rev-parse HEAD` | `a46c77a90e27fc8009c10b87638e3968c67ba215` |
+| the tree the gates ran in (= = `git rev-parse HEAD`, = = as the landing's own log `gate_t_60bea514_a1_1.log` prints it) | `a46c77a90e27fc8009c10b87638e3968c67ba215` |
 | `swift build --build-tests` | exit 0 |
 | the scope's seven suites | 55 tests in 7 suites passed |
 | `ci_change_gate.py --check formatting` | exit 0 (7 changed Swift files) |
@@ -223,9 +223,9 @@ that card's table did not describe the tree). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ �
 THE REVIEWER ALSO RE-MEASURED TWO OF THE IMPLEMENTER'S PUBLISHED FIGURES AND
 DID NOT REPRODUCE THEM: = = the whole-tree comment-paren census reads 139
 files at the base and 140 at the tip (= = not 132/133), = = and the
-failure-message census reads 4 of 19 messages naming a ground (= = not "5 of 7
-/ 4 of 7"). = = Neither moves the verdict; = = both are recorded here so the
-next reader does not inherit them.
+failure-message census reads 4 of 19 messages naming a column ground (= = the
+column's own ground or the column's ground; = = not "5 of 7 / 4 of 7"). = = Neither
+moves the verdict; = = both are recorded here so the next reader does not inherit them.
 
 ## 9. THE SCOPE, THE COMMITS, AND WHOSE THEY ARE
 
@@ -250,7 +250,7 @@ cleared it, = = and the server-side proof:
 
 | the requirement | the commit | the verdict | the server's answer |
 | --- | --- | --- | --- |
-| every bottom bar transmits the wallpaper's tint (= = the window-edge bar) | `479eafc087` (= = the door to `EmptyView()`) | `t_60bea514` = = `approved` at `a46c77a90e` | `git ls-remote origin refs/heads/main` = = `a46c77a90e27fc8009c10b87638e3968c67ba215` |
+| every bottom bar transmits the wallpaper's tint (= = the window-edge bar) | `479eafc087` (= = the door to `EmptyView()`) | `t_60bea514` = = `approved` at `a46c77a90e` | the landed sha is an ancestor of `main` on BOTH remotes (= = `git merge-base --is-ancestor a46c77a90e origin/main` exits 0, = = and the same for `old-origin/main`; = = the tips are not quoted, = = they move as other lanes land) |
 | the editor's own bar was the one that got missed (= = the interior seam) | `479eafc087` (= = the seam's door to `EmptyView()`) | `t_60bea514` = = `approved` at `a46c77a90e` | the same read-back (= = one landing, = = one sha) |
 | each door is held by a test that can fail (= = the three mutation arms) | `3d24614837` (= = the source facts, = = the split, = = the card's material) | `t_60bea514` = = `approved` at `a46c77a90e` | the same read-back |
 | the prose and the registers name the rule that holds | `ded7c1be37` + `a46c77a90e` | `t_3bd7ddae` = = `changes_requested` at `ded7c1be37`; = = `t_60bea514` = = `approved` at `a46c77a90e` | the same read-back |
@@ -258,7 +258,8 @@ cleared it, = = and the server-side proof:
 
 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND EVERY SHA IN THAT TABLE IS AN
 ANCESTOR OF `main` (= = `git merge-base --is-ancestor <sha> main` exits 0),
-= = and the two remotes answer the same sha when each is asked separately.
+= = and each remote carries it as an ancestor of its own `main` (= = the
+same command per remote; = = the tips are not quoted, = = they move).
 
 ## 10. HOW THE LANDING WAS DONE (= and why)
 
@@ -315,13 +316,13 @@ current. = = They are here so the next reader does not rediscover them.
 
 | the item | what it is | its state |
 | --- | --- | --- |
-| B2's open bracket | `ContentAreaMaterial.swift:3-4` leaves the outer `(` opened, = = so that file's comment-paren depth goes max 1 / final 0 at the base to max 2 / final +1 at the tip | TRACKED, = = unfixed on `main`; = = the one-token remedy is measured green at 89 LOC; = = fixing it moves `nfi.md:709`'s cell |
-| B7's remedy | the failure message at `ChromeBottomFooterSurfaceTests.swift:302-306` names the current good state (= = "that band paints no surface of its own") = = but names no ground | TRACKED, = = unfixed on `main`; = = round 3's prescription is the remedy; = = it moves the file to 433 LOC, = = so `nfi.md:579`'s cell moves with it |
+| B2's open bracket | `ContentAreaMaterial.swift:3-4` leaves the outer `(` opened, = = so that file's comment-paren depth goes max 1 / final 0 at the base to max 2 / final +1 at the tip | TRACKED, = = unfixed on `main`; = = the one-token remedy is measured green at 89 LOC (= = the file stays 89 lines, = = so `nfi.md:709`'s LOC cell stays 89); = = fixing it re-syncs that row's quoted clause (= = the row quotes the file's own comment) |
+| B7's remedy | the failure message at `ChromeBottomFooterSurfaceTests.swift:302-306` names the current good state (= = "that band paints no surface of its own") = = and names two grounds (= = the window-edge's ground and the window's ground) = = but names no ground of its own (= = the column's own ground appears 0 times in it) | TRACKED, = = unfixed on `main`; = = round 3's prescription is the remedy; = = it moves the file to 433 LOC, = = so `nfi.md:579`'s cell moves with it |
 
 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND NEITHER IS FIXED HERE ON PURPOSE: = = the lane's
 convergence limit names this pass as the last one, = = and the reviewer
-measured both as non-blocking; = = fixing them would also move two registry
-cells and would re-open the subject the four rounds just settled.
+measured both as non-blocking; = = fixing them would move one registry LOC cell
+and re-sync one registry row, = = and would re-open the subject the four rounds just settled.
 
 ## 13. THE DURABLE LESSONS (= and where they now live)
 
