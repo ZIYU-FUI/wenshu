@@ -350,6 +350,20 @@ if [ "$PREFLIGHT_ONLY" = "1" ]; then
   # = = = = = = = = = = = = = = server has left is not a rehearsal. = = = = =
   REHEARSAL_BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | head -1)"
   echo "the base the server sees: ${REHEARSAL_BASE_STATE:-UNKNOWN} (the local main: $(git -C "$REPO" rev-parse --short "$REHEARSAL_MAIN"))"
+  # = = = = = ⇒ ⇒ ⇒ ⇒ AND THE REHEARSAL OWES THE SAME ANSWER AS THE RUN. = =
+  # = = = = = MEASURED 2026-12-09 (this repo's own review): = = = = = the
+  # = = = = = rehearsal printed the base state and then said
+  # = = = = = "decision=PROCEED" with rc 0 on a STALE base, = = = = = while the
+  # = = = = = run refused the same tree with rc 71. = = = = = ⇒ ⇒ ⇒ ⇒ AND A
+  # = = = = = REHEARSAL THAT SAYS "PROCEED" WHERE THE RUN REFUSES IS A
+  # = = = = = REHEARSAL THAT PROMISES SOMETHING THE RUN WILL NOT DO. = = = = =
+  # = = = = = ⇒ ⇒ ⇒ ⇒ SO THE REHEARSAL REFUSES THE SAME BASE, = = = = = with
+  # = = = = = the same exit code, = = = = = and prints the same remedy.
+  if [ "$REHEARSAL_BASE_STATE" != "CURRENT" ]; then
+    python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
+    echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=REFUSE reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($REHEARSAL_BASE_STATE)"
+    exit 71
+  fi
   assert_lane_has_commits "$REHEARSAL_MAIN" "$BRANCH" "$CARD" || exit $?
   registry_rows_kept "$REHEARSAL_MAIN" "$(git -C "$REPO" rev-parse "$BRANCH")" "$CARD" || exit 26
   echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=PROCEED"
@@ -457,40 +471,70 @@ while [ $attempt -le $MAX_ATTEMPTS ]; do
   REPLAYED_SHA="$(git -C "$WT" rev-parse HEAD)"
   if [ "$REPLAYED_SHA" != "$REVIEWED_SHA" ]; then
     echo "--- the rebase rewrote the reviewed sha: $REVIEWED_SHA -> $REPLAYED_SHA"
-    SAME_CHANGE="$(python3 "$REPO/Scripts/landing_change_identity.py" "$REVIEWED_SHA" "$REPLAYED_SHA" "$EXPECTED_MAIN" 2>/dev/null)"
+    SAME_CHANGE="$(python3 "$REPO/Scripts/landing_change_identity.py" "$REVIEWED_SHA" "$REPLAYED_SHA" "$EXPECTED_MAIN" "$REPO" 2>/dev/null)"
     if [ -z "$SAME_CHANGE" ]; then SAME_CHANGE="UNKNOWN"; fi
     echo "--- the change's identity: $SAME_CHANGE"
+    # = = ⇒ ⇒ ⇒ ⇒ AND THE REPLAYED TIP IS NEVER WHAT LANDS. = = = = = = = =
+    # = = ⇒ MEASURED 2026-12-09 (the house's own table, = = = = = in
+    # = = ⇒ `landing-shape-is-measured.md`): = = = = = shape B (= = = = = = =
+    # = = ⇒ the branch is rebased onto main) = = = = = = = "the reviewed sha
+    # = = ⇒ is rewritten away", = = = = = = = and the gate's answer for it is
+    # = = ⇒ "NO REVIEW CARD names the sha" (= = = = = = = exit 3). = = = = =
+    # = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE HOUSE'S OWN PRECEDENT IS SHAPE A (= = = = = = =
+    # = = ⇒ main merges the branch, = = = = = = = so the reviewed sha becomes
+    # = = ⇒ the merge's SECOND PARENT and stays reachable from main). = = = =
+    # = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THE IDENTITY IS NOT A SHAPE CHOICE, = = = = =
+    # = = ⇒ = = IT IS THE QUESTION OF WHETHER ANYTHING MAY LAND AT ALL. = = =
+    # = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = ⇒ = = SAME = = = = = = = = = = the replay carried the reviewed
+    # = = ⇒ = = change, = = = = = = = = = = so a merge of the REVIEWED sha
+    # = = ⇒ = = carries a change the verdict governs. = = = = = = = = = = =
+    # = = ⇒ = = DIFFERENT = = = = = = = the replay DROPPED or ALTERED the
+    # = = ⇒ = = change (= = = = = = = the house's own counterexample: = = = =
+    # = = ⇒ = = = = a replay that drops a foreign merge out of the range
+    # = = ⇒ = = = = answers a different one), = = = = = = = = = = so NO shape
+    # = = ⇒ = = carries a covered change, = = = = = = = = = = and the scope
+    # = = ⇒ = = needs a NEW review round. = = = = = = = = = = = = = = = = =
+    # = = ⇒ = = UNKNOWN = = = = = = = = = the identity could not be read,
+    # = = ⇒ = = = = and an identity that cannot be read is not an identity
+    # = = ⇒ = = = = that matches. = = = = = = = = = = = = = = = = = = = = =
     if [ "$SAME_CHANGE" != "SAME" ]; then
-      # = = ⇒ ⇒ ⇒ ⇒ THE REPLAY DROPPED OR ALTERED THE CHANGE, = = = = = = =
-      # = = ⇒ so no verdict governs the replayed tip, = = = = = = = and the
-      # = = ⇒ landing takes the shape that KEEPS the reviewed sha. = = = = =
-      echo "--- the replay did not preserve the change's identity ($SAME_CHANGE): the landing takes shape A (= = main merges the branch)"
+      # = = ⇒ ⇒ ⇒ ⇒ NO VERDICT GOVERNS WHAT THE REPLAY CARRIED, = = = = =
+      # = = ⇒ so the landing refuses (= = = = = the house's own words: = = = =
+      # = = ⇒ "a change nobody reviewed must not land"). = = = = = = = = = =
+      echo "--- the replay did not preserve the change's identity ($SAME_CHANGE): no verdict governs it, so the landing refuses"
       git -C "$WT" rebase --abort 2>/dev/null || true
-      if ! land_in_shape_a "$CARD" "$BRANCH" "$EXPECTED_MAIN" "$REVIEWED_SHA"; then
-        echo "RESULT: SKIP ($CARD) reason=SHAPE_A_FAILED"; exit 30
-      fi
-      SHAPE_A_MERGE_SHA="$(cat "$LOGDIR/${CARD}_shape_a_sha")"
-      GATED_SHA="$REVIEWED_SHA"
-      registry_rows_kept "$EXPECTED_MAIN" "$GATED_SHA" "$CARD" || exit 26
-      PER_CMD_TIMEOUT=300 bash "$(dirname "$0")/gate_run.sh" "$WT" "${CARD}_a${attempt}" "$@"
-      grc=$?
-      if [ $grc -ne 0 ]; then echo "RESULT: SKIP ($CARD) reason=GATE_FAILED"; exit 40; fi
-      if ! git -C "$REPO" update-ref refs/heads/main "$SHAPE_A_MERGE_SHA" "$EXPECTED_MAIN" \
-           > "$LOGDIR/${CARD}_update_ref.log" 2>&1; then
-        echo "MAIN MOVED UNDER THIS LANDING: the compare-and-swap refused to move main"
-        cat "$LOGDIR/${CARD}_update_ref.log"
-        attempt=$((attempt + 1))
-        continue
-      fi
-      cat "$LOGDIR/${CARD}_update_ref.log"
-      LOCAL_SHA="$(git -C "$REPO" rev-parse main)"
-      echo "main moved by compare-and-swap (shape A): $EXPECTED_MAIN -> $LOCAL_SHA"
-      if [ "$(git -C "$REPO" log -1 --format=%P "$LOCAL_SHA" | awk '{print $2}')" != "$GATED_SHA" ]; then
-        echo "RESULT: SKIP ($CARD) reason=LANDED_DOES_NOT_CARRY_THE_REVIEWED_SHA"
-        exit 25
-      fi
-      break
+      echo "RESULT: SKIP ($CARD) reason=THE_REPLAY_CHANGED_THE_CHANGE ($SAME_CHANGE)"
+      exit 32
     fi
+    # = = ⇒ ⇒ ⇒ ⇒ THE REPLAY CARRIED THE REVIEWED CHANGE, = = = = = = =
+    # = = ⇒ so the landing takes the shape that KEEPS the reviewed sha. = =
+    echo "--- the replay preserved the change's identity: the landing takes shape A (= = main merges the branch, so the reviewed sha stays reachable)"
+    git -C "$WT" rebase --abort 2>/dev/null || true
+    if ! land_in_shape_a "$CARD" "$BRANCH" "$EXPECTED_MAIN" "$REVIEWED_SHA"; then
+      echo "RESULT: SKIP ($CARD) reason=SHAPE_A_FAILED"; exit 30
+    fi
+    SHAPE_A_MERGE_SHA="$(cat "$LOGDIR/${CARD}_shape_a_sha")"
+    GATED_SHA="$REVIEWED_SHA"
+    registry_rows_kept "$EXPECTED_MAIN" "$GATED_SHA" "$CARD" || exit 26
+    PER_CMD_TIMEOUT=300 bash "$(dirname "$0")/gate_run.sh" "$WT" "${CARD}_a${attempt}" "$@"
+    grc=$?
+    if [ $grc -ne 0 ]; then echo "RESULT: SKIP ($CARD) reason=GATE_FAILED"; exit 40; fi
+    if ! git -C "$REPO" update-ref refs/heads/main "$SHAPE_A_MERGE_SHA" "$EXPECTED_MAIN" \
+         > "$LOGDIR/${CARD}_update_ref.log" 2>&1; then
+      echo "MAIN MOVED UNDER THIS LANDING: the compare-and-swap refused to move main"
+      cat "$LOGDIR/${CARD}_update_ref.log"
+      attempt=$((attempt + 1))
+      continue
+    fi
+    cat "$LOGDIR/${CARD}_update_ref.log"
+    LOCAL_SHA="$(git -C "$REPO" rev-parse main)"
+    echo "main moved by compare-and-swap (shape A): $EXPECTED_MAIN -> $LOCAL_SHA"
+    if [ "$(git -C "$REPO" log -1 --format=%P "$LOCAL_SHA" | awk '{print $2}')" != "$GATED_SHA" ]; then
+      echo "RESULT: SKIP ($CARD) reason=LANDED_DOES_NOT_CARRY_THE_REVIEWED_SHA"
+      exit 25
+    fi
+    break
   fi
   assert_gated_tree_is_the_branch "$WT" "$BRANCH" "$CARD" || exit $?
   # = = ⇒ THIS IS THE SHA THE GATES ARE ABOUT TO RUN AGAINST, = = = = and it

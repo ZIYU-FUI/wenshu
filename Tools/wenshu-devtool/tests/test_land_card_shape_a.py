@@ -47,6 +47,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent.parent
 LAND_SCRIPT = REPO / "Scripts" / "land_card.sh"
 BASE_READER = LAND_SCRIPT.parent.parent / "Scripts" / "landing_base.py"
+IDENTITY_READER = LAND_SCRIPT.parent.parent / "Scripts" / "landing_change_identity.py"
+DEVTOOL = LAND_SCRIPT.parent.parent / "Tools" / "wenshu-devtool"
 GATE_SCRIPT = REPO / "Scripts" / "gate_run.sh"
 
 PASSED: list[bool] = []
@@ -130,7 +132,128 @@ def make_moved_main_fixture(tmp: Path) -> tuple[Path, Path, Path]:
     return remote, shared, worktree
 
 
-def install_scripts(shared: Path) -> None:
+def make_two_scope_fixture(
+    tmp: Path, identity_answer: str | None = None
+) -> tuple[Path, dict[str, dict[str, str]]]:
+    """ONE repository, ONE remote, ONE `main`, and TWO card branches.
+
+    = = = WHY THIS SHAPE, AND NOT TWO REPOSITORIES. = = The property under
+    = = = test is that the ORDER of two landings must not decide whether a
+    = = = verdict survives. = = Two scopes of ONE repository share ONE `main`
+    = = = and ONE server: = = = the first landing moves `main` and PUSHES it,
+    = = = = so the second landing's base is the first one's merge. = = = ⇒ ⇒ ⇒
+    = = = ⇒ AND TWO SCOPES WITH TWO REMOTES MEASURE SOMETHING ELSE: = = = =
+    = = = = the second scope's server would still hold its OWN old tip, = = =
+    = = = = so the base reader answers DIVERGED (= = = = = the state that
+    = = = = = means "this landing has no base"), = = = = and that refusal is
+    = = = = RIGHT (= = = = = = = = the two repositories really have diverged).
+    = = = = = MEASURED 2026-12-09: = = = = = the first fixture gave two
+    = = = = = remotes, = = = = = the second scope was refused with
+    = = = = = "THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP (DIVERGED)", = = = = = and
+    = = = = = the fixture's conclusion ("shape A does not survive a second
+    = = = = = scope") was an artefact of the fixture. = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND
+    = = = = = THE REAL SHAPE MEASURED WITH THE HOUSE'S OWN SCRIPT: = = = = =
+    = = = = = one repository, = = = = = two card branches, = = = = = either
+    = = = = = order, = = = = = both landings succeed, = = = = = and BOTH
+    = = = = = reviewed shas stay reachable from `main`.
+    """
+    remote = tmp / "remote.git"
+    shared = tmp / "shared"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(shared)], check=True)
+    git(shared, "config", "user.name", "t")
+    git(shared, "config", "user.email", "t@t")
+    (shared / "file.txt").write_text("one\n", encoding="utf-8")
+    git(shared, "add", "file.txt")
+    git(shared, "commit", "-qm", "base")
+    git(shared, "remote", "add", "origin", str(remote))
+    git(shared, "push", "-q", "-u", "origin", "main")
+    cards: dict[str, dict[str, str]] = {}
+    for card in ("t_card_a", "t_card_b"):
+        worktree = shared / ".worktrees" / card
+        worktree.parent.mkdir(parents=True, exist_ok=True)
+        branch = "wt/" + card
+        subprocess.run(
+            ["git", "-C", str(shared), "worktree", "add", "-q", "-b", branch, str(worktree), "main"],
+            check=True,
+        )
+        (worktree / f"{card}.txt").write_text(f"{card}'s scope\n", encoding="utf-8")
+        git(worktree, "add", "-A")
+        git(worktree, "commit", "-qm", f"{card}'s scope")
+        cards[card] = {
+            "branch": branch,
+            "worktree": str(worktree),
+            "reviewed": git(worktree, "rev-parse", "HEAD"),
+        }
+    install_scripts(shared, identity_answer=identity_answer)
+    return shared, cards
+
+
+def make_unfetched_server_fixture(tmp: Path) -> tuple[Path, Path]:
+    """A local repo whose `origin` holds a tip the local repo never fetched.
+
+    = = = WHY THE SERVER IS A SECOND CLONE. = = = The local repo cannot push
+    = = = a tip it does not have, = = = so the tip that is missing locally must
+    = = = come from elsewhere: = = = = = = = = = = = = = = = a second clone
+    = = = pushes to the same bare remote, = = = = = = = = and the local repo
+    = = = never fetches it. = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ THAT IS THE
+    = = = = = = = = = = = = = = = = STATE THE READER GOT WRONG: = = = = = = =
+    = = = = = = = = = = = = = = = = the server's tip is not a local object, = =
+    = = = = = = = = = = = = = = = so `merge-base --is-ancestor` cannot answer,
+    = = = = = = = = = = = = = = = and the reader printed DIVERGED (= = = = =
+    = = = = = = = = = = = = = = = the ONE state that names NO remedy).
+    """
+    remote = tmp / "remote.git"
+    shared = tmp / "shared"
+    server = tmp / "server"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(shared)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(server)], check=True)
+    for d in (shared, server):
+        git(d, "config", "user.name", "t")
+        git(d, "config", "user.email", "t@t")
+    (shared / "file.txt").write_text("one\n", encoding="utf-8")
+    git(shared, "add", "-A")
+    git(shared, "commit", "-qm", "base")
+    git(shared, "remote", "add", "origin", str(remote))
+    git(shared, "push", "-q", "-u", "origin", "main")
+    git(server, "remote", "add", "origin", str(remote))
+    git(server, "fetch", "-q", "origin", "main")
+    git(server, "checkout", "-q", "-B", "main", "origin/main")
+    (server / "server.txt").write_text("the server's work\n", encoding="utf-8")
+    git(server, "add", "-A")
+    git(server, "commit", "-qm", "the server's work")
+    git(server, "push", "-q", "origin", "main")
+    worktree = shared / ".worktrees" / "t_card"
+    worktree.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["git", "-C", str(shared), "worktree", "add", "-q", "-b", "wt/t_card", str(worktree), "main"],
+        check=True,
+    )
+    (worktree / "card.txt").write_text("the card's work\n", encoding="utf-8")
+    git(worktree, "add", "-A")
+    git(worktree, "commit", "-qm", "the card's work")
+    install_scripts(shared)
+    return shared, remote
+
+
+def install_scripts(shared: Path, identity_answer: str | None = None) -> None:
+    """Install the tree's own scripts into the fixture.
+
+    `identity_answer` REPLACES the identity reader with a stub that answers
+    that word (= = = SAME, = = = DIFFERENT, = = = or UNKNOWN). = = = ⇒ ⇒ ⇒
+    AND THAT IS THE POINT: = = = = = = = = = = = = = = = = = = = = = = = =
+    the identity branch must be LOAD-BEARING in this suite, = = = = = = = =
+    = = = = = = = = and a suite that cannot tell "SAME" from "DIFFERENT"
+    = = = = = = = = = = = = = = = = = = = = = = = proves nothing about it. = =
+    = = = = = = = = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED 2026-12-09
+    = = = = = = = = = = = = = = = = = = = = = = = (the review lane): = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = the mutation "the identity
+    = = = = = = = = = = = = = = = = = = = = = = = always says SAME" stayed GREEN
+    = = = = = = = = = = = = = = = = = = = = = = = at 10/10, = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = so the branch was NOT
+    = = = = = = = = = = = = = = = = = = = = = = = load-bearing. = = = = = = = =
+    """
     scripts = shared / "Scripts"
     scripts.mkdir(exist_ok=True)
     shutil.copy(LAND_SCRIPT, scripts / "land_card.sh")
@@ -139,15 +262,68 @@ def install_scripts(shared: Path) -> None:
     # = = = = = = = = = = = = = = = = a landing that calls a reader the
     # = = = = = = = = = = = = = = = = fixture does not hold measures nothing.
     shutil.copy(BASE_READER, scripts / "landing_base.py")
+    # = = = = = = ⇒ ⇒ ⇒ AND THE IDENTITY READER, = = = = = = = = = = = = = =
+    # = = = = = = = because the landing CALLS it (= = = = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = = = and a fixture that does not hold
+    # = = = = = = = = = = = = = = = = = it measures nothing: = = = = = = = = =
+    # = = = = = = = = = = = = = = = = the call fails, = = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = the stdout is empty, = = = = = = = = =
+    # = = = = = = = = = = = = = = = = and the landing reads the empty answer
+    # = = = = = = = = = = = = = = = = as UNKNOWN. = = = = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ AND A FIXTURE THAT CANNOT
+    # = = = = = = = = = = = = = = = = REACH THE IDENTITY BRANCH IS A
+    # = = = = = = = = = = = = = = = = FIXTURE THAT PROVES NOTHING ABOUT IT.
+    if identity_answer is None:
+        shutil.copy(IDENTITY_READER, scripts / "landing_change_identity.py")
+    else:
+        # = = = ⇒ ⇒ ⇒ THE STUB ANSWERS ONE WORD, = = = = = = = = = = = = = =
+        # = = = and it is the STUB that is under the suite's control (= = = =
+        # = = = = so the case can ask "what does the landing do when the
+        # = = = = identity is DIFFERENT?", = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = which the REAL reader
+        # = = = = = = = = = = = = = = = = = = = = = = = cannot be made to do
+        # = = = = = = = = = = = = = = = = = = = = = = = on demand).
+        (scripts / "landing_change_identity.py").write_text(
+            "#!/usr/bin/env python3\n"
+            f'print("{identity_answer}")\n',
+            encoding="utf-8",
+        )
+    # = = = = = = ⇒ ⇒ ⇒ AND THE READER THE IDENTITY READER IMPORTS, = = = =
+    # = = = = = = = = = = = = = = = = = because it asks `review_gate` (= = =
+    # = = = = = = = = = = = = = = = = = the house's own reader) for the
+    # = = = = = = = = = = = = = = = = change's identity, = = = = = = = = =
+    # = = = = = = = = = = = = = = = = and `review_gate` imports TWO sibling
+    # = = = = = = = = = = = = = = = = modules (= = = `product_lines` = = =
+    # = = = = = = = = = = = = = = = and `ticket_tier`) = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ SO THE FIXTURE HOLDS THE
+    # = = = = = = = = = = = = = = = = WHOLE CHAIN, = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = at the path the reader looks in (= =
+    # = = = = = = = = = = = = = = = = `Scripts/../Tools/wenshu-devtool`).
+    devtool = shared / "Tools" / "wenshu-devtool"
+    devtool.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(DEVTOOL, devtool, dirs_exist_ok=True)
     os.chmod(scripts / "land_card.sh", 0o755)
     os.chmod(scripts / "gate_run.sh", 0o755)
     (scripts / "merge-preflight.sh").write_text(STUB_PREFLIGHT, encoding="utf-8")
 
 
-def land(shared: Path, gate_cmd: str) -> tuple[int, str]:
+def land(
+    shared: Path,
+    gate_cmd: str,
+    worktree: Path | None = None,
+    card: str = "t_card",
+    branch: str = "wt/t_card",
+) -> tuple[int, str]:
     env = {**os.environ, "LOGDIR": str(shared / ".gate-logs")}
+    # = = = ⇒ ⇒ ⇒ AND THE CARD'S OWN WORKSPACE IS NAMED, = = = = = = = = = =
+    # = = = ⇒ because the landing reads the worktree by the CARD's path (= =
+    # = = ⇒ = = = = the house's own rule: = = = = = = = = = = = = = = = = = =
+    # = = = ⇒ = = = = = "the card's own `workspace_path` is the authority"). = =
+    # = = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    if worktree is not None:
+        env["CARD_WORKSPACE"] = str(worktree)
     out = subprocess.run(
-        ["bash", str(shared / "Scripts" / "land_card.sh"), "t_card", "wt/t_card", gate_cmd],
+        ["bash", str(shared / "Scripts" / "land_card.sh"), card, branch, gate_cmd],
         capture_output=True,
         text=True,
         cwd=str(shared),
@@ -230,6 +406,192 @@ def main() -> int:
         case(
             "the local main was NOT moved by the refused landing",
             git(shared, "rev-parse", "main") == main_before,
+        )
+
+        print("case 5: two scopes land in EITHER order (= = = and both verdicts stay reachable)")
+        # = = = = = = = ⇒ THE ORDER OF TWO LANDINGS MUST NOT DECIDE WHETHER A
+        # = = = = = = = = = = = = = = = = = = = = = = = VERDICT SURVIVES. = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = MEASURED 2026-12-09 with the
+        # = = = = = = = = = = = = = = = = = = = = = = = house's OWN script: = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = ONE repository, = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = TWO card branches, = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = EITHER order: = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = both landings succeed, = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = and BOTH reviewed shas stay
+        # = = = = = = = = = = = = = = = = = = = = = = = reachable from `main`. = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE FIRST
+        # = = = = = = = = = = = = = = = = = = = = = = = FIXTURE (= = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = TWO REMOTES) MEASURED
+        # = = = = = = = = = = = = = = = = = = = = = = = SOMETHING ELSE: = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = the second scope's server held
+        # = = = = = = = = = = = = = = = = = = = = = = = its OWN old tip, = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = so the base reader answered
+        # = = = = = = = = = = = = = = = = = = = = = = = DIVERGED, = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = and that refusal is RIGHT: = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = two repositories with two
+        # = = = = = = = = = = = = = = = = = = = = = = remotes HAVE diverged. = = = = = =
+        for order in (("t_card_a", "t_card_b"), ("t_card_b", "t_card_a")):
+            scope_shared, cards = make_two_scope_fixture(tmp / f"two-scopes-{order[0]}")
+            outs: dict[str, tuple[int, str]] = {}
+            for card in order:
+                outs[card] = land(
+                    scope_shared,
+                    "true",
+                    worktree=Path(cards[card]["worktree"]),
+                    card=card,
+                    branch=cards[card]["branch"],
+                )
+            case(
+                f"the first scope's landing succeeded (= = = {order[0]} landed first)",
+                outs[order[0]][0] == 0,
+                outs[order[0]][1].strip().splitlines()[-1][:110],
+            )
+            case(
+                f"the second scope's landing succeeded (= = = {order[0]} landed first)",
+                outs[order[1]][0] == 0,
+                outs[order[1]][1].strip().splitlines()[-1][:110],
+            )
+            # = = = ⇒ ⇒ ⇒ AND THE VERDICT OF EACH SCOPE IS STILL REACHABLE
+            # = = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            for card in order:
+                case(
+                    f"{card}'s reviewed sha stays reachable from main (= = = {order[0]} landed first)",
+                    subprocess.run(
+                        [
+                            "git",
+                            "-C",
+                            str(scope_shared),
+                            "merge-base",
+                            "--is-ancestor",
+                            cards[card]["reviewed"],
+                            "main",
+                        ]
+                    ).returncode
+                    == 0,
+                )
+
+
+        print("case 6: an identity that is NOT SAME refuses the landing (= = = and the branch is load-bearing)")
+        # = = = ⇒ ⇒ ⇒ AND THE IDENTITY BRANCH MUST BE LOAD-BEARING. = = = = =
+        # = = = ⇒ MEASURED 2026-12-09 (the review lane, on card t_0b486ad9): =
+        # = = = ⇒ the mutation "the identity always says SAME" stayed GREEN at
+        # = = = ⇒ 10/10, = = = ⇒ so the suite could not tell SAME from
+        # = = = ⇒ DIFFERENT, = = = ⇒ and the branch it guarded was NOT proved.
+        # = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE FIXTURE MAKES THE READER'S ANSWER A VARIABLE
+        # = = = ⇒ ⇒ ⇒ = ⇒ = = = and the case asks what the landing DOES with
+        # = = = ⇒ ⇒ ⇒ = ⇒ = = = each answer. = = = ⇒ ⇒ ⇒ = ⇒ = = = = = = = = =
+        for answer, expect_refusal in (("DIFFERENT", True), ("UNKNOWN", True), ("SAME", False)):
+            ident_shared, ident_cards = make_two_scope_fixture(
+                tmp / f"identity-{answer}", identity_answer=answer
+            )
+            # = = = the SECOND scope's landing is the one whose replay rewrote
+            # = = = the reviewed sha (= = = so the identity is asked at all)
+            first, second = "t_card_a", "t_card_b"
+            land(
+                ident_shared,
+                "true",
+                worktree=Path(ident_cards[first]["worktree"]),
+                card=first,
+                branch=ident_cards[first]["branch"],
+            )
+            code_ident, out_ident = land(
+                ident_shared,
+                "true",
+                worktree=Path(ident_cards[second]["worktree"]),
+                card=second,
+                branch=ident_cards[second]["branch"],
+            )
+            refused = code_ident != 0 and "THE_REPLAY_CHANGED_THE_CHANGE" in out_ident
+            verdict = "refuses" if expect_refusal else "lands"
+            case(
+                f"an identity of {answer} {verdict} the landing (= = = the replayed change is the reviewed one, or it is not)",
+                refused == expect_refusal,
+                out_ident.strip().splitlines()[-1][:110] if out_ident.strip() else "",
+            )
+            case(
+                f"an identity of {answer} leaves the reviewed sha {'IN' if not expect_refusal else 'OUT of'} main (= = = a refused landing lands nothing)",
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(ident_shared),
+                        "merge-base",
+                        "--is-ancestor",
+                        ident_cards[second]["reviewed"],
+                        "main",
+                    ]
+                ).returncode
+                == (0 if not expect_refusal else 1),
+            )
+
+        print("case 7: a server tip the local repo has NOT fetched (= = = and the rehearsal agrees with the run)")
+        # = = = ⇒ ⇒ ⇒ AND THE STATE THAT NAMES A REMEDY MUST BE THE STATE THE
+        # = = = ⇒ TREE IS IN. = = = ⇒ MEASURED 2026-12-09 (the review lane, on
+        # = = = ⇒ card t_0b486ad9): = = = ⇒ the reader answered DIVERGED (= = =
+        # = = = ⇒ = the ONE state that names NO remedy) for a tree that was
+        # = = = ⇒ merely STALE, = = = ⇒ and it named no fast-forward fix.
+        # = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE READER FETCHES THE OBJECT FIRST, = = = ⇒ ⇒ =
+        # = = = ⇒ into a PRIVATE ref (= = = = = and not `main`, = = = = = and
+        # = = = ⇒ ⇒ not the tracking ref), = = = ⇒ ⇒ = = = = and the ancestry
+        # = = = ⇒ ⇒ = = = = is read against it, = = = ⇒ ⇒ = = = = and the ref
+        # = = = ⇒ ⇒ = = = = is deleted afterwards.
+        unfetched, unfetched_remote = make_unfetched_server_fixture(tmp / "unfetched")
+        tip = git(unfetched_remote, "rev-parse", "refs/heads/main")
+        is_local = subprocess.run(
+            ["git", "-C", str(unfetched), "cat-file", "-e", f"{tip}^{{commit}}"],
+            capture_output=True,
+        ).returncode == 0
+        case("the server's tip is NOT a local object (= = = the fixture's premise)", not is_local)
+        r = subprocess.run(
+            ["python3", str(unfetched / "Scripts" / "landing_base.py"), "--repo", str(unfetched)],
+            capture_output=True, text=True,
+        )
+        case(
+            "the reader answers STALE (= = = not DIVERGED, = = = which names no remedy)",
+            r.stdout.splitlines()[0] == "STALE",
+            r.stdout.splitlines()[0] if r.stdout.strip() else "",
+        )
+        case("the reader names the fast-forward fix", "fast_forward:" in r.stdout)
+        refs = subprocess.run(
+            ["git", "-C", str(unfetched), "for-each-ref", "--format=%(refname)"],
+            capture_output=True, text=True,
+        ).stdout
+        case(
+            "the reader leaves NO private ref behind (= = = a reader that leaves a ref is a writer)",
+            "refs/landing-base/server-tip" not in refs,
+        )
+        # = = = ⇒ ⇒ ⇒ AND THE REHEARSAL OWES THE SAME ANSWER AS THE RUN. = = = =
+        # = = = ⇒ MEASURED 2026-12-09 (the review lane, on card t_0b486ad9):
+        # = = = ⇒ = the rehearsal printed "decision=PROCEED" with rc 0 on a
+        # = = = ⇒ STALE base, = = = ⇒ while the run refused the same tree with
+        # = = = ⇒ rc 71. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE REHEARSAL REFUSES THE SAME
+        # = = = ⇒ BASE, = = = ⇒ with the same exit code.
+        unfetched_wt = unfetched / ".worktrees" / "t_card"
+        env = {**os.environ, "LOGDIR": str(unfetched / ".gate-logs")}
+        reh = subprocess.run(
+            [
+                "bash",
+                str(unfetched / "Scripts" / "land_card.sh"),
+                "--preflight-only",
+                "t_card",
+                "wt/t_card",
+                "true",
+            ],
+            capture_output=True, text=True, cwd=str(unfetched), env=env,
+        )
+        run = subprocess.run(
+            ["bash", str(unfetched / "Scripts" / "land_card.sh"), "t_card", "wt/t_card", "true"],
+            capture_output=True, text=True, cwd=str(unfetched), env=env,
+        )
+        case(
+            "the rehearsal refuses the stale base (= = = it must not say PROCEED)",
+            reh.returncode == 71 and "REFUSE" in reh.stdout,
+            f"rc={reh.returncode}",
+        )
+        case(
+            "the run refuses the same tree with the same code (= = = the two agree)",
+            run.returncode == 71 and "NOT_THE_SERVER_TIP" in run.stdout,
+            f"rc={run.returncode}",
         )
 
     failed = PASSED.count(False)

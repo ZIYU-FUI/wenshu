@@ -43,12 +43,41 @@ def main(argv: list[str]) -> int:
     except Exception:
         print("UNKNOWN")
         return 0
+    # = = ⇒ ⇒ ⇒ ⇒ AND THE READER READS THE REPOSITORY THE CALLER NAMED, = =
+    # = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = ⇒ MEASURED 2026-12-09: = = = = = = = = = = = = = = = = = = = = =
+    # = = ⇒ `review_gate` runs its git commands WITHOUT a repository (= = =
+    # = = ⇒ = = = = = = `git merge-base` with no `-C`), = = = = = = = = = =
+    # = = ⇒ so they read the WORKING DIRECTORY's repository, = = = = = = = =
+    # = = ⇒ = = = = = = = = = = = and the landing's own working directory is
+    # = = ⇒ = = = = = = = = = = = = = = = not the repository's root (= = = =
+    # = = ⇒ = = = = = = = = = = = = = = = the card's worktree). = = = = =
+    # = = ⇒ = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE READER ANSWERED
+    # = = ⇒ = = = = = = = = = = = = = = = "UNKNOWN" for a tree whose change
+    # = = ⇒ = = = = = = = = = = = = = = = it could have read, = = = = = = =
+    # = = ⇒ = = = = = = = = = = = = = = and an UNKNOWN identity is a
+    # = = ⇒ = = = = = = = = = = = = = = REFUSAL. = = = = = = = = = = = = =
+    # = = ⇒ = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE REPOSITORY IS
+    # = = ⇒ = = = = = = = = = = = = = = PASSED IN, = = = = = = = = = = =
+    # = = ⇒ = = = = = = = = = = = = = = and every git command runs THERE.
+    repo = argv[4] if len(argv) > 4 else os.getcwd()
+    if not os.path.isdir(os.path.join(repo, ".git")) and not os.path.isfile(
+        os.path.join(repo, ".git")
+    ):
+        repo = os.path.dirname(here)
+    previous = os.getcwd()
     try:
+        os.chdir(repo)
         first = review_gate.change_id(reviewed, main_sha)
         second = review_gate.change_id(replayed, main_sha)
     except Exception:
         print("UNKNOWN")
         return 0
+    finally:
+        try:
+            os.chdir(previous)
+        except OSError:
+            pass
     if first is None or second is None:
         print("UNKNOWN")
         return 0
