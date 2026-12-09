@@ -111,22 +111,47 @@ def sh(command: str, cwd: str = REPO, timeout: int = 3600) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr)
 
 
-def covered_by_battery(body: str) -> list[tuple[str, str]]:
+def covered_by_battery(body: str, base: str | None = None) -> list[tuple[str, str]]:
     """The house instruments the card names, = and the battery that runs them.
 
     A card names a program in its GATES section. = If that program is one of
     the house's own instruments, = then the battery ALREADY runs it, = and
     the card's line is a second run of a measurement the battery makes.
 
+    ⇒ ⇒ ⇒ BUT ONLY OVER THE SAME WINDOW. = = = A card that names
+    `ci_change_gate.py --base main` and a battery running `--base <the sha
+    under review>` are measuring TWO DIFFERENT WINDOWS, = = and the card's
+    line is then the ONLY measurement of the card's window. = = So the
+    coverage is by (program, base), = = and a different base is not
+    covered.
+
     Returns (program, what the battery runs it for) pairs, = in the order
     the card names them, = each once.
     """
     seen: list[tuple[str, str]] = []
     for command in card_gate_command.house_instrument_commands(body or ""):
+        if base is not None and not _same_base(command, base):
+            continue
         for program in HOUSE_INSTRUMENT_PROGRAMS:
             if program in command and program not in [name for name, _ in seen]:
                 seen.append((program, INSTRUMENT_COVERS.get(program, "the house's gates")))
     return seen
+
+
+def _same_base(command: str, base: str | None) -> bool:
+    """Does this command measure against the same base the battery measures?
+
+    A command that names no base (= `verify-dead.py`, = which reads the
+    tree and not a diff) measures the same tree the battery measures, = =
+    so it is covered. = A command that names a base names a WINDOW, = = and
+    the window is part of the measurement.
+    """
+    if not base:
+        return True
+    match = re.search(r"--base\s+(\S+)", command or "")
+    if not match:
+        return True
+    return match.group(1).strip("'\"") == base
 
 
 def house_command(base: str) -> list[str]:
@@ -146,7 +171,7 @@ def run_card(card_path: str, base: str | None, filters: list[str]) -> int:
     """
     body = open(card_path, encoding="utf-8").read()
 
-    covered = covered_by_battery(body)
+    covered = covered_by_battery(body, base)
     if covered:
         print("gate: the card names house instruments the battery already runs:")
         for program, covers in covered:
@@ -209,12 +234,17 @@ def print_instruments() -> int:
     return 0
 
 
-def print_coverage(card_path: str) -> int:
-    """What this card would run, = and what the battery already covers."""
+def print_coverage(card_path: str, base: str | None = None) -> int:
+    """What this card would run, = and what the battery already covers.
+
+    The base is the window the battery measures against, = and a card that
+    names a house instrument over a DIFFERENT window is not covered by it:
+    = that line is the only measurement of that window, = so it runs.
+    """
     body = open(card_path, encoding="utf-8").read()
     filters, unparsed = card_gate_command.gate_filters(body)
     commands = card_gate_command.own_commands(body)
-    covered = covered_by_battery(body)
+    covered = covered_by_battery(body, base)
 
     print(f"=== the card's own gate ===")
     for name in filters:
@@ -290,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
     if card_path is None:
         print("gate: 'coverage' needs --card <the card body file>", file=sys.stderr)
         return 2
-    return print_coverage(card_path)
+    return print_coverage(card_path, _option(rest, "--base"))
 
 
 def _option(args: list[str], name: str) -> str | None:

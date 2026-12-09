@@ -247,7 +247,8 @@ HOUSE_INSTRUMENT = re.compile(
     r"python3\s+(?:-m\s+)?[^\s\n]*"
     r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
     r"|pre_review_gate)\.py"
-    r"|[^\s\n]*test_comment_lineage_gate\.py",
+    r"(?:[^\n`]*)?"
+    r"|[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
     re.I,
 )
 

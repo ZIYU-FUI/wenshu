@@ -158,6 +158,25 @@ def measure_tests(output):
     measured = max(swift_testing + xctest) if (swift_testing or xctest) else 0
     return measured, NO_MATCH in output
 
+def _same_base(command: str, base: str) -> bool:
+    """Does this command measure against the same base the gate measures?
+
+    A command that names no base (= `verify-dead.py`, = which reads the
+    tree and not a diff) measures the same tree the gate measures, = = so
+    it is covered. = A command that names a base names a WINDOW, = = and
+    the window is part of the measurement: = = the same program over two
+    bases is two measurements, = = and covering one with the other would
+    drop a window the card asked for.
+    """
+    if not base:
+        return True
+    match = re.search(r"--base\s+(\S+)", command or "")
+    if not match:
+        return True
+    named = match.group(1).strip("'\"")
+    return named == base
+
+
 def run_instruments(sh, base):
     """The two instruments that read the tree itself, run in order, each keeping its
     own result. They were once two assignments to the same `code, out` (= the second
@@ -257,11 +276,47 @@ def main():
         covered_commands = card_gate_command.house_instrument_commands(card_body)
         # = = = AND A COMMAND THAT IS BOTH A HOUSE INSTRUMENT AND THE CARD'S
         # = = = OWN GATE IS COVERED, = = = so it is not run twice. = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = BUT ONLY WHEN THE BASE MATCHES. = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = A card that names `ci_change_gate.py --base main` and this
+        # = = = battery running `--base <the sha under review>` are measuring
+        # = = = TWO DIFFERENT WINDOWS, = = = so the card's line is not
+        # = = = = covered, = = = and treating it as covered would DROP a
+        # = = = measurement the card asked for. = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
         for command in list(card_commands):
             if any(program in command for program in HOUSE_INSTRUMENT_PROGRAMS):
-                card_commands.remove(command)
-                if command not in covered_commands:
-                    covered_commands.append(command)
+                if _same_base(command, args.base):
+                    card_commands.remove(command)
+                    if command not in covered_commands:
+                        covered_commands.append(command)
+        # = = = AND A CARD THAT NAMES A HOUSE INSTRUMENT WITH A DIFFERENT
+        # = = = BASE IS REPORTED AS ITS OWN GATE, = = = so it still runs.
+        different_base = [
+            command
+            for command in covered_commands
+            if not _same_base(command, args.base)
+        ]
+        if different_base:
+            print("  the card names a house instrument at a DIFFERENT base:")
+            for command in different_base:
+                print(f"    {command}")
+                print(f"      = = this gate measures against {args.base}, = = so it runs")
+            covered_commands = [
+                command for command in covered_commands if command not in different_base
+            ]
+            # = = = AND IT RUNS. = = = = = = = = = = = = = = = = = = = = = =
+            # = = = The card asked for THAT window, = = = and the battery's
+            # = = = window is a different one, = = = so the card's line is
+            # = = = the only measurement of it. = = = = = = = = = = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            for command in different_base:
+                if command not in card_commands:
+                    card_commands.append(command)
         if covered_commands:
             print("  the card names house instruments this gate runs itself:")
             for command in covered_commands:

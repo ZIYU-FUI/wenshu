@@ -181,6 +181,45 @@ def main() -> int:
         "",
     )
 
+    # CASE 8: the coverage is by (program, base). = A card that names a
+    # house instrument over a DIFFERENT window is not covered by the
+    # battery, = because that window is the only measurement of it.
+    other_base = (
+        "## GATES\n\n"
+        "```\n"
+        "python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting\n"
+        "```\n"
+    )
+    same_base = (
+        "## GATES\n\n"
+        "```\n"
+        "python3 Tools/wenshu-devtool/ci_change_gate.py --base abc1234 --check formatting\n"
+        "```\n"
+    )
+    case(
+        "a house instrument over a DIFFERENT base is NOT covered",
+        gate.covered_by_battery(other_base, "abc1234") == [],
+        f"{gate.covered_by_battery(other_base, 'abc1234')}",
+    )
+    case(
+        "a house instrument over the SAME base IS covered",
+        [name for name, _ in gate.covered_by_battery(same_base, "abc1234")]
+        == ["ci_change_gate.py"],
+        f"{gate.covered_by_battery(same_base, 'abc1234')}",
+    )
+    case(
+        "a house instrument that names NO base reads the tree (= = covered)",
+        [
+            name
+            for name, _ in gate.covered_by_battery(
+                "## GATES\n\n```\npython3 Tools/wenshu-devtool/verify-dead.py\n```\n",
+                "abc1234",
+            )
+        ]
+        == ["verify-dead.py"],
+        "",
+    )
+
     print(f"test_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 0 if all(PASSED) else 1
 
