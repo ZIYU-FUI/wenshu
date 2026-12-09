@@ -347,6 +347,60 @@ python3 Tools/wenshu-devtool/pre_review_gate.py --base main \
     --filter '<the card's own suite>'
 ```
 
+**⇒ ⇒ ⇒ AND THE HOUSE'S GATES RUN ONCE. = = = `gate.py` is the ONE entry
+point, = = and it runs the battery above with the card's own gates inside it:
+
+```bash
+# the card's gates, measured once
+python3 Tools/wenshu-devtool/gate.py card --card <the card body file> \
+    --base <the sha under review>
+
+# what this card would run, and what the battery already covers
+python3 Tools/wenshu-devtool/gate.py coverage --card <the card body file> \
+    --base <the sha under review>
+
+# the house's measurements, as the battery names them
+python3 Tools/wenshu-devtool/gate.py instruments
+```
+
+A card's GATES section often ALSO names the house's instruments by hand
+(= = `ci_change_gate.py`, = = `comment_lineage.py`, = = `nfi-loc-check.py`,
+= = `verify-dead.py`, = = `pre_review_gate.py`), = = and running those again
+is a SECOND run of a measurement the battery already made. = = MEASURED (the
+review lane's own tool calls, = = 270 review sessions): = = 963 of 4213
+gate-bearing calls (= = 22%) were exact duplicates, = = and 93 of the 94
+sessions that ran the battery (= = 98%) also ran one of its own instruments
+by hand. = = The coverage is by (program, base): = = a house instrument over
+the SAME window is covered and does not run again, = = and one over a
+DIFFERENT window is the only measurement of that window, = = so it runs.
+
+`gate.py` carries the two rules the tvOS and iOS projects' gate tools
+carry: = = an unknown subcommand exits 2 (= = a typo never reads as
+green), = = and nothing measured is not a pass.
+
+**⇒ ⇒ ⇒ AND A DELIVERABLE GETS THREE REVIEW ROUNDS. = = = The cap is a
+gate, = = and the same check runs at the filing gate (= = = `ticket_tier.py
+--body`), = = = so a card that would spend a fourth round is refused before
+it is created:
+
+```bash
+python3 Tools/wenshu-devtool/review_round_gate.py --card <the card id>
+python3 Tools/wenshu-devtool/review_round_gate.py --check
+```
+
+A ROUND IS A TIP (= = the distinct shas), = = not a card (= = one round can
+carry several cards), = = and the branch alone is not the key (= = one branch
+carried 33 review cards for 33 different deliverables). = = The count comes
+from the card's OWN body when it names its earlier rounds (= = = "This is
+the FIFTH card for this document, = = = and the four before it are all
+ARCHIVED: = = = ..."), = = because that list IS the round count. = = The cap
+binds SURVIVORS, = = not new facts: = = a later round that finds a defect
+the fix itself introduced is a new fact, = = and it is charged as one. = =
+MEASURED (the board): = = 3 deliverables are over the cap (= = = 6, = = = 5
+and 5 rounds), = = = and the re-review cards carry 51.4% of the lane's wall
+clock; = = = the worst deliverable reached 12 rounds while the cap lived only
+in a skill file, = = = in prose a machine cannot read.
+
 Four rules, each of which can fail:
 
 1. **the tree must be committed** (`swift build --build-tests` reads HEAD,
