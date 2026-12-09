@@ -1,11 +1,12 @@
 # The flow's weight: what it was, and where the balance point is
 
-**The branch under review:** `wt/flow-slimming-2026-12-09` (= 22 commits on
-`a46c77a90e`, tip `aa47688f0b9661099f72b9eda68f281db0007e53`).
+**The branch under review:** `wt/flow-slimming-2026-12-09` (= = the flow scope's
+branch, = = its base is `a46c77a90e`).
 
-= = = = = = AND THE TIP IS A TIP, = = = and a tip moves: = = = the reader
-re-takes it with = = = `git rev-parse wt/flow-slimming-2026-12-09`, = = = and
-the number above was read at the commit that carries this line.
+= = = = = = AND THE TIP IS A TIP, = = = and a tip moves: = = = so this doc
+names NO sha, = = = and the reader re-takes the tip with
+= = = `git rev-parse wt/flow-slimming-2026-12-09`, = = = and every figure
+below was read at the commit that carries this line.
 
 ## The question
 
@@ -23,16 +24,40 @@ a pass.
 = = = The weight was never in the NUMBER of gates. = = = It was in paying
 for the same measurement twice, = = and in a rule nobody could execute.
 
-| | measured |
-| --- | --- |
-| The house's gates | 19 rows in AGENTS.md §7, = = 49 python programs + 16 shell scripts behind them |
-| The review lane's gate calls | 4213, = = of which 963 (= = 22%) were an EXACT duplicate (= = the same command, the same arguments, the same session) |
-| Sessions that ran the battery | 94, = = of which 93 (= = 98%) ALSO ran one of the battery's own instruments by hand (= = 297 extra invocations) |
-| Review cards | 1176, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) = = (= = the probe prints these four numbers: = = `review_cards`, = = `cards_naming_a_house_instrument`, = = `house_instrument_lines`, = = `house_instrument_lines_covered`) |
-| The tool calls | median 197 per review session, = = p90 351, = = max 737; = = terminal = 82% of all of them |
-| The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = on either lane, = = across all four log rotations; = = 0 of the review lane's cards names both axes |
-| The three-round cap | it lived only in `sdlc-review`'s prose; = = 3 deliverables went over it (= = 6, = = 5 and 5 rounds), = = and the worst reached 12 |
-| Review-lane runs with no verdict | 2198 of 4023 (= = 55%) ended in `rate_limited` |
+| | measured | re-taken by |
+| --- | --- | --- |
+| The house's gates | 20 rows in AGENTS.md §7, = = 51 python programs + 16 shell scripts behind them | the tree: = = `grep -c '^\| 7\.' AGENTS.md`, = = `ls Tools/wenshu-devtool/*.py \| wc -l`, = = `ls Scripts/*.sh \| wc -l` |
+| The review lane's gate calls | 1640, = = of which 71 (= = 4%) were an EXACT duplicate (= = the same command, the same arguments, the same session) | `probes/lane_gate_traffic.py` |
+| Sessions that ran the battery | 94, = = of which 88 (= = 94%) ALSO ran one of the battery's own instruments by hand (= = 668 extra invocations) | `probes/lane_gate_traffic.py` |
+| Review cards | 1176, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) | `probes/board_gate_traffic.py` |
+| The tool calls | median 61.5 per review session, = = p90 183, = = max 871; = = terminal = 76% of all of them | `probes/lane_gate_traffic.py` |
+| The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = across the review lane's own sessions | `probes/lane_gate_traffic.py` |
+| The three-round cap | it lived only in `sdlc-review`'s prose; = = the gate this change ships reads 186 deliverables over the cap, = = and the worst reached 21 rounds | `probes/lane_gate_traffic.py` (= = and the round gate's own key) |
+| Review-lane runs with no verdict | 1712 of 3335 (= = 51%) ended in `rate_limited` | `probes/lane_gate_traffic.py` |
+
+= = = AND EVERY FIGURE IN THAT TABLE IS WHAT A PROBE IN THIS TREE PRINTS. = =
+= = The lane's half is read by `Tools/wenshu-devtool/probes/lane_gate_traffic.py`
+= = (= = the review profile's own session database, = = and the board's own run
+rows), = = and the board's half by
+= = `Tools/wenshu-devtool/probes/board_gate_traffic.py`. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND
+THE READING IS DATED, = = because the lane keeps working (= = a board with 1176
+cards grows while the measurement runs), = = so the lane-side probe prints its
+own `measured_at`, = = and a re-run takes a LATER reading (= = = not a
+different measurement). = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE BOARD-SIDE FIGURES ARE THE
+TREE'S OWN AT THIS COMMIT: = = the probe reads the board, = = and the board's
+card set is what it is at this commit.
+
+⇒ ⇒ ⇒ ⇒ ⇒ AND THE SSOT'S OWN ROW 7.20 STILL PUBLISHES THE OLD READER'S
+COUNT, = = = = = (= = 3 deliverables over the cap, = = = = = the worst at 12
+rounds), = = = = = because the fix in this change makes the tree's own gate read
+the board differently (= = = = = 186 and 21). = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THAT
+DIFFERENCE IS REPORTED HERE, = = = = = not made silently: = = = = = the row is
+the SSOT's, = = = = = the SSOT is the boss's to change, = = = = = and a write to
+it needs the boss's own word (= = = = = = = = an attempt to correct it in this
+scope was REFUSED, = = = = = = = = = = and a refusal is an answer). = = = = = ⇒
+⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE ROW'S FIGURE IS THEREFORE A NAMED FINDING, = = = = = not a
+silent contradiction: = = = = = the tree's own gate is the instrument, = = = =
+= = and the row's number is the reading of an instrument this change replaces.
 
 = = = WHY THE MACHINE COULD NOT SEE THE DUPLICATE: = = = a card writes its
 gate commands inside a code fence, = = and the reader that decides "what
