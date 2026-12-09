@@ -288,7 +288,18 @@ def main():
         # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
         # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
         for command in list(card_commands):
-            if any(program in command for program in HOUSE_INSTRUMENT_PROGRAMS):
+            # = = = THE HOUSE'S OWN PROGRAM IS RECOGNISED BY THE READER
+            # = = = THAT RECOGNISES IT (= = = `names_a_house_instrument`),
+            # = = = NOT BY A SUBSTRING TEST. = = = = = = = = = = = = = = = =
+            # = = = MEASURED 2026-12-09 (the review lane's board-wide
+            # = = = measurement, = = = and this change's own card is one of
+            # = = = the 37): = = = the old test read "pre_review_gate.py" in
+            # = = = "tests/test_pre_review_gate.py" as true, = = = so a
+            # = = = card's OWN narrow suite was dropped (= = = never run) and
+            # = = = reported as "covered above, = = = and NOT run again" for
+            # = = = a program this battery does not run. = = = = = = = = = =
+            # = = = 37 card/command pairs board-wide, = = = over 37 cards. = =
+            if card_gate_command.names_a_house_instrument(command):
                 if _same_base(command, args.base):
                     card_commands.remove(command)
                     if command not in covered_commands:

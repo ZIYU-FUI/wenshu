@@ -255,14 +255,90 @@ def _commands_in(text: str, pattern) -> list[str]:
 # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = A COMMAND MAY WRAP ACROSS LINES, = = = AND THE RECOGNITION READER
+# = = = MUST SEE THE WHOLE COMMAND. = = = = = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09 (the review lane's board-wide measurement, = =
+# = = = and the change's own card is one of the 79): = = = 50 board cards
+# = = = write `python3 Tools/wenshu-devtool/ci_change_gate.py --base main
+# = = = --check` and put the flag's VALUE on the NEXT line, = = = and this
+# = = = reader's tail `(?:[^\n`]*)?` stopped AT the line break, = = = so the
+# = = = captured text was `... --check` (= = = the flag with no value), = =
+# = = = and running that exits 2 (= = = argparse: "argument --check: expected
+# = = = one argument"). = = = 22 distinct captured commands exit non-zero,
+# = = = = over 85 card-occurrences in 79 cards. = = = = = = = = = = = = = =
+# = = = ⇒ ⇒ ⇒ AND THE RECOGNITION VIEW'S TAIL MUST TOLERATE THE WRAP, = =
+# = = = = AND MUST STOP WHERE A COMMAND STOPS: = = = = = = = = = = = = = =
+# = = = = a backtick, = = or the end of a LINE THAT STARTS A NEW COMMAND. = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = The tail stops at a backtick and at a newline FOLLOWED BY A
+# = = = = non-indented token (= = = a new line of prose, = = = not a
+# = = = = continuation of the command). = = = = = = = = = = = = = = = = =
+# = = = = ⇒ ⇒ ⇒ AND THE WRAP IS NORMALISED TO ONE SPACE, = = = = = = = = =
+# = = = = = = = = because the captured text is what the battery RUNS, = = =
+# = = = = = = = = and a command with a newline in it is two commands.
+# = = = A WRAPPED COMMAND'S CONTINUATION IS ITS OWN TAIL, = = = NOT THE
+# = = = NEXT COMMAND. = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09: = = a card lists several gates, = = and the
+# = = = reader that captured the first one also captured the second (= =
+# = = = "verify-dead.py --ui-components bash …/test_nfi_registry.sh"), = =
+# = = = and running THAT measures two programs under one name. = = = = = =
+# = = = ⇒ ⇒ ⇒ ⇒ SO THE TAIL STOPS AT A TOKEN THAT STARTS A COMMAND. = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = The tail is normalised to one space before this rule reads it (= =
+# = = = the reader collapses a wrap), = = so the next command arrives after
+# = = = a space, = = not after a line break.
+_TAIL_STOPS = re.compile(r"\s+(?:python3|bash|swift|sh|pytest)\b")
+
+
 HOUSE_INSTRUMENT = re.compile(
     r"python3\s+(?:-m\s+)?[^\s\n]*/"
     r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
     r"|pre_review_gate)\.py"
     r"(?:[^\n`]*)?"
+    r"(?:\n[ \t]+[^\n`]*)?"
     r"|python3\s+(?:-m\s+)?[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
     re.I,
 )
+
+
+# = = = A CARD'S LINE READS "= = = the command, = = = THEN THE RESULT". = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09 (the review lane's board-wide measurement): = =
+# = = = a card writes its gate command and its OUTCOME on the same line, = =
+# = = = and the outcome is prose (= = "-> formatting: the change adds no
+# = = = unformatted line exit 0"). = = = = = = = = = = = = = = = = = = =
+# = = = ⇒ ⇒ ⇒ AND A WRAPPED COMMAND'S CONTINUATION IS NOT PROSE, = = = =
+# = = = = = so the two are told apart by the RESULT ARROW: = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = A continuation that carries the arrow (= = "->", = = "=>", = =
+# = = = = "→", = = "|") is the RESULT, = = and it is not part of the
+# = = = = command. = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = ⇒ ⇒ ⇒ ⇒ AND A CONTINUATION THAT IS PROSE WITHOUT AN ARROW IS
+# = = = = = ALSO NOT PART OF THE COMMAND (= = it ends in a full stop, = =
+# = = = = = or it names a file, = = or it reads as a sentence). = = = = = =
+_RESULT_ARROW = re.compile(r"(?:->|=>|→|\|)")
+
+
+def _is_command_text(text: str) -> bool:
+    """Is this captured text a COMMAND (= = and not the card's prose)?
+
+    The recognition reader captures the text after a house instrument's
+    name, = = and the card's line continues with the RESULT. = = So the
+    text is cut at the first result arrow, = = and then at the first
+    sentence end. = = What is left is the command.
+    """
+    cut = _TAIL_STOPS.split(text, 1)[0]
+    cut = _RESULT_ARROW.split(cut, 1)[0]
+    # = = a sentence end (= = a full stop followed by a space) ends the
+    # = = command too: = = "… exit 0." = = is the result, = = not a flag.
+    cut = re.split(r"\.\s", cut, 1)[0]
+    # = = AND A COMMENT IS NOT A FLAG. = = = = = = = = = = = = = = = = = =
+    # = = MEASURED 2026-12-09: = = a card writes its command and then a
+    # = = trailing comment on the same line (= = "--ui-components # must
+    # = = scan a non-zero file count"), = = and the comment is prose, = =
+    # = = not an argument. = = = = = = = = = = = = = = = = = = = = = = =
+    cut = re.split(r"\s#", cut, 1)[0]
+    return cut.strip()
 
 
 def house_instrument_commands(body: str) -> list[str]:
@@ -276,8 +352,46 @@ def house_instrument_commands(body: str) -> list[str]:
     Returned as the command TEXT, = so a reader can say WHICH command was
     the duplicate. = The battery owns what runs; = this only names what the
     card repeated.
+
+    The captured text is CUT AT THE CARD'S RESULT (= = the arrow that
+    separates a command from its outcome), = = so the command a reader
+    reports and the command a gate RUNS are the same text. = = MEASURED
+    2026-12-09: = = without this cut, = = 353 captures board-wide carried
+    the card's prose with them (= = "… --check formatting -> formatting:
+    the change adds no unformatted line exit 0"), = = and a gate that runs
+    that text measures nothing.
     """
-    return _commands_in(gate_scope(body or "") + "\n" + (body or ""), HOUSE_INSTRUMENT)
+    found = _commands_in(gate_scope(body or "") + "\n" + (body or ""), HOUSE_INSTRUMENT)
+    commands: list[str] = []
+    for command in found:
+        text = _is_command_text(command)
+        if text and text not in commands:
+            commands.append(text)
+    return commands
+
+
+def names_a_house_instrument(command: str) -> bool:
+    """Does this ONE command name a house instrument (= = the whole name)?
+
+    = = = MEASURED 2026-12-09 (the review lane's board-wide measurement, = =
+    = = and the change's own card is one of the 37): = = the battery's
+    = = removal loop decided this with a SUBSTRING test (= = "pre_review_gate.py"
+    = = in "tests/test_pre_review_gate.py"), = = so a card's OWN narrow suite
+    = = was read as the battery's program, = = = dropped, = = and never run:
+    = = = 37 card/command pairs board-wide (= = 25 x test_pre_review_gate.py,
+    = = = 12 x test_ci_change_gate.py), = = = and the battery printed "covered
+    = = = above, = = = and NOT run again" for a program it does not run. = = =
+
+    = = = ⇒ ⇒ ⇒ AND THE ANSWER MUST COME FROM THE SAME READER THAT
+    = = = RECOGNISES THE HOUSE'S INSTRUMENTS, = = = OR THE TWO VIEWS
+    = = = ANSWER DIFFERENTLY ABOUT THE SAME CARD. = = = ⇒ ⇒ ⇒ ⇒ SO THIS
+    = = = MATCHES THE PROGRAM NAME WHOLE, = = = BEHIND A PATH SEPARATOR, = =
+    = = = = exactly as `HOUSE_INSTRUMENT` does.
+    """
+    text = _is_command_text(command or "")
+    if not text:
+        return False
+    return bool(HOUSE_INSTRUMENT.match(text))
 
 
 def own_commands(body: str) -> list[str]:

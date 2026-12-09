@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import sys
 from pathlib import Path
 
@@ -52,6 +53,45 @@ spec = importlib.util.spec_from_file_location("pre_review_gate", TOOL)
 assert spec is not None and spec.loader is not None
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
+
+
+def _removal_loop_keeps(command: str) -> bool:
+    """Does the removal loop keep this command in the list it RUNS?
+
+    The loop is the battery's own code, = so the arm runs it against a card
+    whose GATES section names this command, = and reads whether the command
+    is still in the list the battery will run. = = The loop is reached
+    through `main()`, = so the arm runs `main()` and reads what it prints.
+    """
+    card = "## GATES\n\n- `" + command + "`\n"
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+        handle.write(card)
+        path = handle.name
+    real_sh, real_argv = vars(gate)["sh"], sys.argv
+    buf = io.StringIO()
+
+    def _stub(inner_command, cwd=None):
+        if inner_command == "git status --porcelain":
+            return 0, ""
+        return 0, "Build complete!"
+
+    try:
+        vars(gate)["sh"] = _stub
+        sys.argv = ["pre_review_gate.py", "--card", path, "--base", "HEAD~1"]
+        with contextlib.redirect_stdout(buf):
+            gate.main()
+    finally:
+        vars(gate)["sh"], sys.argv = real_sh, real_argv
+        os.unlink(path)
+    printed = buf.getvalue()
+    if "the card names house instruments this gate runs itself" in printed:
+        # = = = the loop called it covered (= = = dropped it), = = = and that
+        # = = = is the defect this arm holds open.
+        return False
+    return command in printed or "the card's own gate" in printed
+
 
 PASSED: list[bool] = []
 
@@ -300,6 +340,111 @@ def main() -> int:
         and shown.get("nfi-loc-check", "").endswith("exit 0")
         and "--- the comment-lineage battery" in printed,
         f"battery={shown.get('the comment-lineage battery')!r} loc={shown.get('nfi-loc-check')!r}",
+    )
+
+    # = = = THE REMOVAL LOOP MUST NOT DROP A CARD'S OWN NARROW SUITE. = = =
+    # = = = MEASURED 2026-12-09: = = = the loop's old test was a SUBSTRING
+    # = = = test (= = = "pre_review_gate.py" in "tests/test_pre_review_gate.py"),
+    # = = = so the card's OWN suite was dropped and never run, = = = and the
+    # = = = battery said "covered above" for a program it does not run. = = =
+    case(
+        "the removal loop keeps a card's OWN narrow suite (= = and does not call it a house instrument)",
+        not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/tests/test_pre_review_gate.py"
+        )
+        and not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/tests/test_ci_change_gate.py"
+        ),
+        "the reader must not read a card's own suite as the battery's program",
+    )
+    # = = = THE LOOP ITSELF, = = = NOT ONLY THE READER IT CALLS. = = = = = =
+    # = = = MEASURED 2026-12-09: = = = the loop dropped the card's own
+    # = = = suite and the battery said "covered above" for a program it does
+    # = = = not run, = = = so the suite was never measured. = = = = = = = = =
+    # = = = ⇒ ⇒ ⇒ AND THE ARM READS THE LOOP'S OWN EFFECT: = = = = = = = =
+    case(
+        "the removal loop does NOT drop a card's own suite from the commands it RUNS",
+        _removal_loop_keeps(
+            "python3 Tools/wenshu-devtool/tests/test_pre_review_gate.py"
+        ),
+        "the suite the card names must still be in the list the battery runs",
+    )
+    case(
+        "the reader still calls the battery's OWN programs house instruments",
+        all(
+            cgc.names_a_house_instrument(command)
+            for command in (
+                "python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting",
+                "python3 Tools/wenshu-devtool/comment_lineage.py --base main",
+                "python3 Tools/wenshu-devtool/nfi-loc-check.py --base main",
+                "python3 Tools/wenshu-devtool/verify-dead.py",
+                "python3 Tools/wenshu-devtool/merge-nfi-registry.py",
+                "python3 Tools/wenshu-devtool/pre_review_gate.py --base main",
+                "python3 Tools/wenshu-devtool/tests/test_comment_lineage_gate.py",
+            )
+        ),
+        "the battery's own programs must still be recognised",
+    )
+
+    # = = = A WRAPPED COMMAND IS CAPTURED WHOLE. = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09 (the review lane's board-wide measurement): =
+    # = = = 50 board cards write the command and put the flag's VALUE on the
+    # = = = next line, = = = and the reader stopped at the line break, = = = so
+    # = = = the captured text was "… --check" (= = = no value) and running it
+    # = = = exited 2. = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    case(
+        "a command WRAPPED across lines is captured with its flag's value",
+        cgc.house_instrument_commands(
+            "1. `python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check\n"
+            "   formatting` -> exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting"],
+        "the captured text must be the whole command",
+    )
+    case(
+        "a command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting` "
+            "-> formatting: the change adds no unformatted line exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting"],
+        "the result must be cut off",
+    )
+    case(
+        "a command's PROSE RESULT is not part of the command (= = and the prose has no comment and no full stop)",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components` "
+            "-> ui-components: 3 declarations checked, all alive exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "the prose after the arrow must not become the command's arguments",
+    )
+    case(
+        "a WRAPPED command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   -> nfi-loc-check: 1 row checked, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the arrow alone must end the command",
+    )
+    case(
+        "a command's TRAILING COMMENT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components "
+            "# must scan a non-zero file count, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a comment is prose, not an argument",
+    )
+    case(
+        "the NEXT command on a wrapped line is not part of this command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components\n"
+            "   bash Tools/wenshu-devtool/tests/test_nfi_registry.sh`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a second command must not be read as this one's arguments",
     )
 
     failed = PASSED.count(False)
