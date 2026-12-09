@@ -1512,7 +1512,24 @@ def round_cap_findings(card: dict) -> list[str]:
     = = = = "how many rounds has this deliverable spent"), = = = and this
     = = = = function asks it. = = = = = = = = = = = = = = = = = = = = = = =
     """
-    if str(card.get("assignee") or "") != "wenshu-review":
+    # = = = AND THE CAP IS CHARGED TO A CARD THAT SAYS IT IS A REVIEW CARD,
+    # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = not only to a card whose ASSIGNEE says so. = = = MEASURED
+    # 2026-12-09: = = = `ticket_tier.py --body <body>` = = = the shape every
+    # = = = author is told to run (= = = `.hermes.md`'s pre-flight) = = = takes
+    # = = = NO `--assignee`, = = = so the assignee was empty, = = = and the cap
+    # = = = was SILENT: = = = a draft naming three earlier rounds printed no
+    # = = = cap finding at all. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO A FOURTH ROUND WAS REFUSED
+    # = = = ONLY IF THE AUTHOR REMEMBERED A FLAG. = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE
+    # = = = CARD'S OWN TITLE SAYS WHAT KIND IT IS (= = = the review-kind
+    # = = = marker), = = = so
+    # = = = the KIND is the authority here, = = = and the assignee is the
+    # = = = fallback for a card with no title.
+    kind = card_type(card.get("body") or "", card.get("runs"), "")
+    declared = declared_type(str(card.get("title") or ""))
+    if declared:
+        kind = declared
+    if kind != "review" and str(card.get("assignee") or "") != "wenshu-review":
         return []
     try:
         import review_round_gate  # noqa: E402  (the one reader of the rounds)

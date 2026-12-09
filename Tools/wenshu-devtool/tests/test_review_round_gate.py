@@ -168,6 +168,70 @@ def main() -> int:
         f"named={gate.named_prior_cards(fresh)}",
     )
 
+    # CASE 8: the CLI and the filing gate read the SAME card the SAME way.
+    # = = = MEASURED 2026-12-09 (this board): the CLI read 0 rounds spent
+    # = = = for a card whose body named two earlier rounds, and the filing
+    # = = = gate read 2. = = = The two readers disagreed about one card, and
+    # = = = the suite below proved each reader answers its OWN question and
+    # = = = never that they agree.
+    named2_body = (
+        "## WHAT TO BUILD\n\n"
+        "A verdict on `eeee5555` (branch `wt/named2`). = = = This is the THIRD "
+        "card for this document, = = = and the two before it are `t_aaa11111` "
+        "(= = = one) and `t_bbb22222` (= = = two).\n\n"
+        "## GATES\n\n"
+        "swift test --filter 'Whatever'\n"
+    )
+    named2 = {
+        "id": "t_named2",
+        "title": "[T2][审核] the same deliverable, round 3",
+        "body": named2_body,
+        "assignee": "wenshu-review",
+        "created_at": 3000,
+    }
+    case(
+        "a card that names its earlier rounds is read from that",
+        gate.named_prior_cards(named2) == 2,
+        f"named={gate.named_prior_cards(named2)}",
+    )
+    # = = = AND THE CLI MUST READ THE SAME NUMBER THE FILING GATE READS.
+    # = = = The card's branch is its OWN (= = = a dispatcher-assigned
+    # = = = `project/...` branch), and its title is REWORDED from the earlier
+    # = = = rounds' titles, = = = so the board's `(branch, subject)` grouping
+    # = = = cannot find the earlier rounds (= = = the CLI read 0). = = = The
+    # = = = card's OWN body names them, and that is the authority.
+    cli_report = gate.report_card(named2, [named2])
+    case(
+        "the CLI reads the rounds the FILING GATE reads (= = = not 0)",
+        cli_report["rounds_spent"] == 2,
+        f"cli={cli_report['rounds_spent']} gate={gate.rounds_spent_for(named2)}",
+    )
+    case(
+        "and the two readers agree on the card they both read",
+        cli_report["rounds_spent"] == gate.rounds_spent_for(named2)[0],
+        f"cli={cli_report['rounds_spent']} gate={gate.rounds_spent_for(named2)[0]}",
+    )
+    case(
+        "and the CLI says the card is round 3 of 3 (= = = the cap's last)",
+        cli_report["next_round"] == 3 and not cli_report["over_cap"],
+        f"round={cli_report['next_round']}",
+    )
+    # = = = AND THE NAMED ROUNDS ARE A FLOOR: = = = a card that names FEWER
+    # = = = rounds than the board holds is read by the LARGER number.
+    floor_card = {
+        "id": "t_floor",
+        "title": "[T2][审核] the same deliverable, round 3",
+        "body": named2_body,
+        "assignee": "wenshu-review",
+        "created_at": 3000,
+    }
+    earlier = card("t_earlier", "[T2][审核] the band gives its whole row to the copy", "9999ffff", "wt/x", 1000)
+    case(
+        "the named rounds are a FLOOR (= = = the board's larger count wins)",
+        gate.report_card(floor_card, [earlier, floor_card])["rounds_spent"] == 2,
+        f"spent={gate.report_card(floor_card, [earlier, floor_card])['rounds_spent']}",
+    )
+
     print(f"test_review_round_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 0 if all(PASSED) else 1
 

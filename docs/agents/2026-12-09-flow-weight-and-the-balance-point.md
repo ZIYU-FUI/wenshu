@@ -1,7 +1,11 @@
 # The flow's weight: what it was, and where the balance point is
 
-**The branch under review:** `wt/flow-slimming-2026-12-09` (= 11 commits on
-`a46c77a90e`, tip `359cb736139be06f31d32f2abbb1b1838ccc18f7`).
+**The branch under review:** `wt/flow-slimming-2026-12-09` (= 22 commits on
+`a46c77a90e`, tip `aa47688f0b9661099f72b9eda68f281db0007e53`).
+
+= = = = = = AND THE TIP IS A TIP, = = = and a tip moves: = = = the reader
+re-takes it with = = = `git rev-parse wt/flow-slimming-2026-12-09`, = = = and
+the number above was read at the commit that carries this line.
 
 ## The question
 
@@ -24,7 +28,7 @@ for the same measurement twice, = = and in a rule nobody could execute.
 | The house's gates | 19 rows in AGENTS.md §7, = = 49 python programs + 16 shell scripts behind them |
 | The review lane's gate calls | 4213, = = of which 963 (= = 22%) were an EXACT duplicate (= = the same command, the same arguments, the same session) |
 | Sessions that ran the battery | 94, = = of which 93 (= = 98%) ALSO ran one of the battery's own instruments by hand (= = 297 extra invocations) |
-| Review cards | 1174, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) = = (= = the probe prints these four numbers: = = `review_cards`, = = `cards_naming_a_house_instrument`, = = `house_instrument_lines`, = = `house_instrument_lines_covered`) |
+| Review cards | 1176, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) = = (= = the probe prints these four numbers: = = `review_cards`, = = `cards_naming_a_house_instrument`, = = `house_instrument_lines`, = = `house_instrument_lines_covered`) |
 | The tool calls | median 197 per review session, = = p90 351, = = max 737; = = terminal = 82% of all of them |
 | The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = on either lane, = = across all four log rotations; = = 0 of the review lane's cards names both axes |
 | The three-round cap | it lived only in `sdlc-review`'s prose; = = 3 deliverables went over it (= = 6, = = 5 and 5 rounds), = = and the worst reached 12 |
@@ -66,7 +70,20 @@ the machine, = = and so the reviewer ran it by hand. = = = = = = = = = = =
    = = and the same check runs at the FILING gate (= = = `ticket_tier.py
    --body`), = = so a card that would spend a fourth round is refused before
    it is created. = = The count comes from the card's own body when it names
-   its earlier rounds.
+   its earlier rounds. = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE CLI READS THE ROUNDS THE
+   SAME WAY, = = = because a gate and its own CLI that disagree are
+   both wrong. = = = MEASURED 2026-12-09: = = = the CLI read 0 rounds
+   for a card whose body named two earlier rounds, = = = and the
+   filing gate read 2, = = = and 604 of the board's cards read a
+   different number from the two readers. = = = ⇒ ⇒ ⇒ ⇒ ⇒ THE
+   REASON IS THE GROUPING: = = = a round's card is filed with
+   `--project project`, = = = so the dispatcher gives every round a
+   branch of its own, = = = and the title is REWORDED between
+   rounds, = = = so the board's `(branch, subject)` key never matches
+   an earlier round's. = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE FILING GATE NO
+   LONGER NEEDS A FLAG: = = = the card's OWN title says what kind it
+   is, = = = and the assignee is only the fallback for a card with no
+   title.
 5. = = AGENTS.md 7.4 NOW SAYS WHAT THE HOUSE PERFORMS. = = The two
    delegations never ran, = = and the audit the row intends is already paid
    for twice over: = = the card's acceptance clauses are the SPEC axis, = =
@@ -84,8 +101,8 @@ number below):
 python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
 ```
 
-- review cards: = = 1174
-- separate gate invocations: = = 5066 -> 2584 (= = **49% fewer**)
+- review cards: = = 1176
+- separate gate invocations: = = 5068 -> 2586 (= = **49% fewer**)
   (= = `separate_before` = = = gate lines + house-instrument lines - the
   lines counted twice; = = `separate_after` = = = the cards' own commands the
   battery still runs + the house instruments it still runs for them)

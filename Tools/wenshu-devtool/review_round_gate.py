@@ -264,8 +264,34 @@ def count_for_card(card: dict, every: list[dict]) -> tuple[int, list[dict]]:
 
 
 def report_card(card: dict, every: list[dict]) -> dict:
-    """The gate's verdict for one card."""
-    spent, siblings = count_for_card(card, every)
+    """The gate's verdict for one card.
+
+    = = = AND THE ROUNDS ARE READ THE ONE WAY THE FILING GATE READS THEM.
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    MEASURED 2026-12-09 on this board: = = = = = = the CLI and the filing
+    gate answered DIFFERENTLY about the SAME card. = = = The CLI read 0
+    rounds spent for a card whose body named two earlier rounds; = = = the
+    filing gate read 2. = = = AND THE CLI'S OWN GROUPING IS WHAT PRODUCED
+    THE ZERO: = = = it groups by `(branch, subject)`, = = = and a round's
+    card is filed with `--project project`, = = = so the dispatcher gives
+    every round a branch of its own, = = = and the title is REWORDED between
+    rounds. = = = ⇒ ⇒ ⇒ ⇒ ⇒ THE TWO KEYS NEVER MATCH, = = = so the CLI's
+    sibling list is empty and its count is 0.
+
+    = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A GATE AND ITS OWN CLI THAT DISAGREE ARE BOTH
+    WRONG, = = = so this reader takes the card's OWN named rounds first
+    (= = = `rounds_spent_for`), = = = and the board's grouping only as the
+    fallback. = = = ⇒ ⇒ ⇒ ⇒ ⇒ THE CAP'S NUMBER IS THEN THE SAME NUMBER
+    EVERYWHERE.
+
+    = = = AND THE NAMED ROUNDS ARE A FLOOR, NOT A CEILING: = = = a card
+    that names fewer rounds than the board holds is read by the LARGER
+    number, = = = because a card that undercounts its own history
+    underprices the loop.
+    """
+    named = named_prior_cards(card)
+    board_spent, siblings = count_for_card(card, every)
+    spent = board_spent if named is None else max(named, board_spent)
     next_round = spent + 1
     over = next_round > ROUND_CAP
     return {
