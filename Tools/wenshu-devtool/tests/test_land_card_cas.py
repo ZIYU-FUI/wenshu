@@ -51,6 +51,41 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LAND_SCRIPT = REPO_ROOT / "Scripts" / "land_card.sh"
 GATE_SCRIPT = REPO_ROOT / "Scripts" / "gate_run.sh"
+# = = = THE READERS THE LANDING CALLS, = = = so a fixture holds what the
+# = = = script under test actually reads (= = = the landing asks the server
+# = = = what tree it lands on, = = = and reads the replay's identity).
+BASE_READER = REPO_ROOT / "Scripts" / "landing_base.py"
+IDENTITY_READER = REPO_ROOT / "Scripts" / "landing_change_identity.py"
+# = = = AND THE MODULE THE IDENTITY READER IMPORTS, = = = plus the two it
+# = = = imports in turn (= = = `product_lines` and `ticket_tier`), = = =
+# because a reader whose module is absent answers UNKNOWN, = = = and an
+# = = = UNKNOWN identity is a REFUSAL: = = = the landing then refuses to
+# = = = land a card whose replay it could not read, = = = and the suite
+# = = = reads a refusal where it expects a landing.
+DEVTOOL = REPO_ROOT / "Tools" / "wenshu-devtool"
+# = = = AND THE WHOLE IMPORT CLOSURE THE IDENTITY READER NEEDS, = = = not
+# = = = just the module it names: = = = `review_gate` imports
+# = = = `ticket_tier`, = = = which imports `wave_gate`, = = = which imports
+# = = = `merge_drivers`, = = = and so on. = = = MEASURED 2026-12-09: = = =
+# = = = a fixture holding only `review_gate` raised
+# = = = `ModuleNotFoundError: No module named 'wave_gate'`, = = = the reader
+# = = = caught it and answered UNKNOWN, = = = and an UNKNOWN identity is a
+# = = = REFUSAL: = = = the landing then refused a card whose replay it could
+# = = = not read, = = = and the suite read a refusal where it expects a
+# = = = landing. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE FIXTURE HOLDS THE CLOSURE.
+IDENTITY_DEPS = (
+    "review_gate.py",
+    "ticket_tier.py",
+    "wave_gate.py",
+    "merge_drivers.py",
+    "board_read.py",
+    "card_title.py",
+    "effort_budget_gate.py",
+    "ownership_gate.py",
+    "plan_gate.py",
+    "product_lines.py",
+    "review_handoff_gate.py",
+)
 
 FAILURES: list[str] = []
 
@@ -132,11 +167,27 @@ def make_fixture(tmp: Path) -> tuple[Path, Path, Path]:
 
 
 def install_scripts(shared: Path, stub_preflight: str) -> None:
-    """The repo's own land_card.sh and gate_run.sh, plus a stub preflight."""
+    """The repo's own land_card.sh and gate_run.sh, plus a stub preflight.
+
+    = = = AND THE READERS THE LANDING CALLS MUST BE THERE TOO, = = = = = = =
+    because a landing that calls a reader the fixture does not hold measures
+    nothing. = = = MEASURED 2026-12-09: = = = the landing asks the server
+    what tree it lands on (= = = `Scripts/landing_base.py`), = = = and the
+    fixture did not hold that reader, = = = so the answer was empty, = = = so
+    the landing refused with an EMPTY reason, = = = and eight cases that
+    assert a landing SUCCEEDS read red (= = = the fixture's own gap, = = =
+    not a defect in the landing).
+    """
     scripts = shared / "Scripts"
     scripts.mkdir(exist_ok=True)
     shutil.copy(LAND_SCRIPT, scripts / "land_card.sh")
     shutil.copy(GATE_SCRIPT, scripts / "gate_run.sh")
+    shutil.copy(BASE_READER, scripts / "landing_base.py")
+    shutil.copy(IDENTITY_READER, scripts / "landing_change_identity.py")
+    devtool = shared / "Tools" / "wenshu-devtool"
+    devtool.mkdir(parents=True, exist_ok=True)
+    for name in IDENTITY_DEPS:
+        shutil.copy(DEVTOOL / name, devtool / name)
     os.chmod(scripts / "land_card.sh", 0o755)
     os.chmod(scripts / "gate_run.sh", 0o755)
     (scripts / "merge-preflight.sh").write_text(stub_preflight, encoding="utf-8")

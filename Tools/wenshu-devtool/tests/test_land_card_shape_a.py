@@ -594,6 +594,59 @@ def main() -> int:
             f"rc={run.returncode}",
         )
 
+        print("case 8: a local main that is AHEAD of the server (= = = and it lands)")
+        # = = = ⇒ ⇒ ⇒ AND A LOCAL REF THAT DESCENDS FROM THE SERVER'S TIP IS
+        # = = = ⇒ A LANDABLE BASE, = = = and the reader used to refuse it.
+        # = = = ⇒ MEASURED 2026-12-09: = = = a lane's own commit had been
+        # = = = ⇒ merged into the local `main` and NOT pushed (= = = the shape
+        # = = = ⇒ a sibling's unpushed landing leaves), = = = and the reader
+        # = = = ⇒ answered DIVERGED (= = = "neither is an ancestor of the
+        # = = = ⇒ other") = = = and then PRINTED "the server's tip IS an
+        # = = = ⇒ ancestor of the local ref" = = = in the SAME output. = = = ⇒
+        # = = = ⇒ ⇒ ⇒ ⇒ ⇒ A READER THAT CONTRADICTS ITSELF IN ONE PRINT
+        # = = = ⇒ ⇒ ⇒ ⇒ ⇒ IS A READER THAT CANNOT BE TRUSTED, = = = and the
+        # = = = ⇒ refusal was wrong: = = = the local ref descends from the
+        # = = = ⇒ server's tip, = = = so landing on it undoes NOTHING.
+        ahead_shared, _ahead_cards = make_two_scope_fixture(tmp / "ahead")
+        ahead_remote = Path(
+            subprocess.run(
+                ["git", "-C", str(ahead_shared), "remote", "get-url", "origin"],
+                capture_output=True, text=True, check=True,
+            ).stdout.strip()
+        )
+        # = = = ⇒ A COMMIT ON THE LOCAL MAIN THAT THE SERVER HAS NOT SEEN.
+        (ahead_shared / "ahead.txt").write_text("the sibling's unpushed work\n", encoding="utf-8")
+        git(ahead_shared, "add", "ahead.txt")
+        git(ahead_shared, "commit", "-qm", "the sibling's unpushed landing")
+        ahead_local = git(ahead_shared, "rev-parse", "refs/heads/main")
+        ahead_server = git(ahead_remote, "rev-parse", "refs/heads/main")
+        case(
+            "the fixture's premise (= = = the server has NOT seen the local commit)",
+            ahead_local != ahead_server,
+        )
+        r = subprocess.run(
+            ["python3", str(ahead_shared / "Scripts" / "landing_base.py"), "--repo", str(ahead_shared)],
+            capture_output=True, text=True,
+        )
+        case(
+            "the reader answers AHEAD (= = = not DIVERGED, = = = which names no remedy)",
+            r.stdout.splitlines()[0] == "AHEAD",
+            r.stdout.splitlines()[0] if r.stdout.strip() else "",
+        )
+        case(
+            "and it does NOT contradict itself (= = = one state, one meaning)",
+            "neither is an ancestor" not in r.stdout,
+        )
+        case("and it names the commits the push will carry", "the push will carry" in r.stdout)
+        refs = subprocess.run(
+            ["git", "-C", str(ahead_shared), "for-each-ref", "--format=%(refname)"],
+            capture_output=True, text=True,
+        ).stdout
+        case(
+            "the reader leaves NO private ref behind (= = = a reader that leaves a ref is a writer)",
+            "refs/landing-base/server-tip" not in refs,
+        )
+
     failed = PASSED.count(False)
     print(f"test_land_card_shape_a: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 1 if failed else 0

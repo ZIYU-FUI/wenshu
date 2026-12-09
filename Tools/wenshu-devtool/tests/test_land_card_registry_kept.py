@@ -103,10 +103,29 @@ def make_repo(tmp: Path) -> tuple[Path, Path]:
     git(shared, "config", "merge.nfi-registry.driver",
         "python3 Scripts/merge-nfi-registry.py %O %A %B")
     (shared / "Scripts").mkdir(parents=True, exist_ok=True)
-    for src, dst in ((LAND_SCRIPT, "land_card.sh"), (GATE_SCRIPT, "gate_run.sh")):
+    for src, dst in ((LAND_SCRIPT, "land_card.sh"), (GATE_SCRIPT, "gate_run.sh"),
+                     (REPO_ROOT / "Scripts" / "landing_base.py", "landing_base.py"),
+                     (REPO_ROOT / "Scripts" / "landing_change_identity.py",
+                      "landing_change_identity.py")):
         p = shared / "Scripts" / dst
         p.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
         os.chmod(p, 0o755)
+    # = = THE READERS THE LANDING CALLS MUST BE IN THE FIXTURE, = = and the
+    # = = identity reader's own import closure with them (= = `review_gate`
+    # = = imports `ticket_tier`, = = which imports `wave_gate`, = = and so
+    # = = on). = = = MEASURED 2026-12-09: = = = without them the base check
+    # = = = answers nothing and the identity check answers UNKNOWN, = = = and
+    # = = = an UNKNOWN identity is a REFUSAL, = = = so every case that
+    # = = = expects a landing read a refusal instead.
+    devtool = shared / "Tools" / "wenshu-devtool"
+    devtool.mkdir(parents=True, exist_ok=True)
+    for name in ("review_gate.py", "ticket_tier.py", "wave_gate.py", "merge_drivers.py",
+                 "board_read.py", "card_title.py", "effort_budget_gate.py",
+                 "ownership_gate.py", "plan_gate.py", "product_lines.py",
+                 "review_handoff_gate.py"):
+        (devtool / name).write_text(
+            (REPO_ROOT / "Tools" / "wenshu-devtool" / name).read_text(encoding="utf-8"),
+            encoding="utf-8")
     (shared / "Scripts" / "merge-preflight.sh").write_text(
         '#!/usr/bin/env bash\necho "CLEAN    $1"\nexit 0\n', encoding="utf-8")
     os.chmod(shared / "Scripts" / "merge-preflight.sh", 0o755)

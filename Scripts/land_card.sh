@@ -386,7 +386,14 @@ echo "clean"
 # = = = = = = tracking ref is updated BY the push, = = = = = = = = = so it
 # = = = = = = = stays green while the server is unreachable).
 BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | head -1)"
-if [ "$BASE_STATE" != "CURRENT" ]; then
+# = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND `AHEAD` IS A LANDABLE BASE, = = = because the local
+# = = = ref DESCENDS from the server's tip (= = = so a rebase onto it undoes
+# = = = none of the server's commits), = = = and the push will carry the
+# = = = commits the server has not seen (= = = which the scope's own record
+# = = = must name). = = = MEASURED 2026-12-09: = = = the reader used to
+# = = = answer DIVERGED for that state (= = = and then contradict itself in
+# = = = the same print), = = = so the landing refused a tree it could land.
+if [ "$BASE_STATE" != "CURRENT" ] && [ "$BASE_STATE" != "AHEAD" ]; then
   echo "THE BASE IS NOT THE SERVER'S TIP (= = $BASE_STATE): the landing refuses to rebase onto a tree the server has left"
   python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
   echo "RESULT: SKIP ($CARD) reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($BASE_STATE)"

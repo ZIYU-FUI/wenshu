@@ -13,11 +13,26 @@ ref: the tracking ref is updated BY the push, so it stays green while the
 server is unreachable (= the house's own "an empty read-back is never
 evidence of anything").
 
-THE THREE ANSWERS.
+THE FOUR ANSWERS.
 - `CURRENT`: the local `main` IS the server's tip (= the landing may use it).
 - `STALE`: the local `main` is an ANCESTOR of the server's tip (= the server
   is ahead, so a rebase onto the local ref would UNDO the server's commits).
+- `AHEAD`: the SERVER's tip is an ancestor of the local `main` (= the local
+  ref carries commits the server has not seen, = = the state a sibling's
+  unpushed landing leaves behind, = = and a landing may use it, = = because
+  a rebase onto it does NOT undo the server's commits).
 - `DIVERGED`: neither is an ancestor of the other (= the landing has no base).
+
+= = = AND `AHEAD` WAS NOT A STATE, = = = and folding it into `DIVERGED` made
+= = = this reader REFUSE a tree it could land. = = = MEASURED 2026-12-09: a
+= = = lane's own commit had been merged into the local `main` and NOT pushed
+= = = (= the shape a sibling's unpushed landing leaves), = = = the reader said
+= = = `DIVERGED` (= = = "neither is an ancestor of the other"), = = = and then
+= = = printed "the server's tip IS an ancestor of the local ref" = = = in the
+= = = SAME output. = = = ⇒ ⇒ ⇒ ⇒ ⇒ A READER THAT CONTRADICTS ITSELF IN ONE
+= = = ⇒ ⇒ ⇒ ⇒ ⇒ PRINT IS A READER THAT CANNOT BE TRUSTED, = = = and the
+= = = refusal was wrong: = = = the local ref descends from the server's tip,
+= = = so landing on it undoes NOTHING.
 
 AND THE STALE CASE IS NOT FIXED HERE: moving a local ref is a write to a
 checkout other sessions share, and this tool only READS.
@@ -172,7 +187,7 @@ def main(argv: list[str]) -> int:
 
     try:
         stale = _is_ancestor(repo, local, server)
-        diverged = not stale and not _is_ancestor(repo, server, local)
+        ahead = (not stale) and _is_ancestor(repo, server, local)
     finally:
         subprocess.run(
             ["git", "-C", repo, "update-ref", "-d", "refs/landing-base/server-tip"],
@@ -194,15 +209,35 @@ def main(argv: list[str]) -> int:
         print(f"fast_forward: git fetch {args.remote} main && git update-ref {args.local_ref} {server} {local}")
         return 0
 
+    if ahead:
+        # = = = THE LOCAL REF DESCENDS FROM THE SERVER'S TIP, = = = so a
+        # = = = landing on it undoes NOTHING, = = = and the landing may use
+        # = = = it. = = = AND THE PUSH WILL CARRY THE COMMITS THE SERVER HAS
+        # = = = NOT SEEN, = = = so this reader NAMES THEM: = = = a push of
+        # = = = `main` carries whatever `main` holds, = = = and the scope's
+        # = = = own record has to name the siblings' commits it rides along
+        # = = = with (= = = "maintenance of the shared server state, = = = not
+        # = = = authorship").
+        ahead_count = _git(repo, "rev-list", "--count", f"{server}..{local}")
+        print("AHEAD")
+        print(f"server_tip: {server}")
+        print(f"local_tip: {local}")
+        print(f"ahead: {ahead_count}")
+        print(
+            "the server's tip is an ancestor of the local ref: the local ref "
+            "carries commits the server has not seen, and a landing on it "
+            "undoes none of the server's commits (= so it may land)"
+        )
+        print(
+            "the push will carry those commits: name them in the scope's own "
+            "record (= = = a push of main carries whatever main holds)"
+        )
+        return 0
+
     print("DIVERGED")
     print(f"server_tip: {server}")
     print(f"local_tip: {local}")
     print("neither is an ancestor of the other: the landing has no base")
-    if not diverged:
-        print(
-            "the server's tip is an ancestor of the local ref: the local ref "
-            "carries commits the server has not seen"
-        )
     return 0
 
 
