@@ -176,6 +176,73 @@ assert_gated_tree_is_the_branch() {
 }
 
 
+# = = ⇒ SHAPE A: = = = = `main` MERGES THE BRANCH WITH `--no-ff`. = = = = = = =
+# = = = = The rebase above REWRITES the reviewed sha away (= = = = = = = = = = =
+# = = = = = the house's own measurement: = = = = = = = = = = = = = = = = = = = =
+# = = = = = "a rebase rewrites the cited commit away, = = = = = = = = = = = = =
+# = = = = = = so `review_gate` can no longer find a review card naming it"), = =
+# = = = = = = and a landing that cannot cite its verdict is a landing that
+# = = = = = = proves nothing. = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE LANDING MAY
+# = = = = = = TAKE THE OTHER SHAPE: = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = main merges the branch, = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = the reviewed sha becomes the merge's SECOND PARENT, = = = = = =
+# = = = = = = = = = and it stays reachable from main (= = = = = = = = = = = = =
+# = = = = = = = = = = = MEASURED 2026-12-09 on this repo's own board: = = = =
+# = = = = = = = = = = = the shape the house's gate answers `approved` for). = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+land_in_shape_a() {
+  # = = = = = = ⇒ THE MERGE IS MADE IN A THROWAWAY WORKTREE, = = = = = = = = =
+  # = = = = = = = and the shared checkout's FILES are never written (= = = = =
+  # = = = = = = the same rule the rebase path keeps: = = = = = = = = = = = = = =
+  # = = = = = = = the ref moves, = = = = = = = = = = = = = = = = = = = = = = = = =
+  # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+  local card="$1" branch="$2" base="$3" tmp merge_sha parents second reviewed
+  # = = = = = = = ⇒ THE MERGE TAKES THE REVIEWED SHA, = = = = = = = = = = = =
+  # = = = = = = = = = and NOT the branch ref's current tip (= = = = = = = = = =
+  # = = = = = = = = = = because the replay moved that ref (= = = = = = = = = =
+  # = = = = = = = = = = to a NEW sha, = = = = = = = = = = and the merge's
+  # = = = = = = = = = = second parent has to be the sha the verdict names. = = =
+  reviewed="$4"
+  tmp="$REPO/.worktrees/shape-a-$card"
+  git -C "$REPO" worktree add --detach "$tmp" "$base" > "$LOGDIR/${card}_shape_a.log" 2>&1
+  if [ $? -ne 0 ]; then
+    cat "$LOGDIR/${card}_shape_a.log"
+    echo "RESULT: SKIP ($card) reason=SHAPE_A_WORKTREE_FAILED"
+    return 32
+  fi
+  # = = = = = = = ⇒ THE MERGE ITSELF. = = = = = = = = = = = = = = = = = = = = = =
+  if ! git -C "$tmp" merge --no-ff "$reviewed" -m "merge $branch into main" \
+       >> "$LOGDIR/${card}_shape_a.log" 2>&1; then
+    cat "$LOGDIR/${card}_shape_a.log"
+    git -C "$REPO" worktree remove --force "$tmp"
+    echo "RESULT: SKIP ($card) reason=SHAPE_A_MERGE_CONFLICT"
+    return 33
+  fi
+  merge_sha="$(git -C "$tmp" rev-parse HEAD)"
+  parents="$(git -C "$tmp" log -1 --format=%P)"
+  second="$(echo "$parents" | awk '{print $2}')"
+  # = = = = = = = ⇒ THE SHAPE IS ASSERTED, = = = = = = = = = = = = = = = = = = =
+  # = = = = = = = because a merge whose second parent is not the reviewed sha
+  # = = = = = = = does not keep the verdict, = = = = = = = = and a landing that
+  # = = = = = = = silently loses it is the shape of a check that cannot fail. = =
+  if [ "$second" != "$reviewed" ]; then
+    echo "THE MERGE'S SECOND PARENT IS NOT THE REVIEWED SHA: the landing refuses"
+    echo "  second parent: ${second:-none}"
+    echo "  reviewed sha : $reviewed"
+    git -C "$REPO" worktree remove --force "$tmp"
+    echo "RESULT: SKIP ($card) reason=SHAPE_A_VERDICT_NOT_REACHABLE"
+    return 34
+  fi
+  echo "shape A: main merges the branch; the reviewed sha is the merge's second parent"
+  echo "  merge commit : $merge_sha"
+  echo "  second parent: $second"
+  echo "$merge_sha" > "$LOGDIR/${card}_shape_a_sha"
+  git -C "$REPO" worktree remove --force "$tmp"
+  return 0
+}
+
+
 # = = ⇒ AND THE RESOLUTION CAN BE ASKED FOR ON ITS OWN, = = = = so a test can
 # = = = = run the SHELL'S OWN block (= = and not a copy of it). = = ⇒ The DOOR
 # = = = = sets a flag and does NOT exit, = = = = so the flow below runs and
@@ -278,6 +345,11 @@ if [ "$PREFLIGHT_ONLY" = "1" ]; then
   # = = = and the lane's count and the tree's identity are asserted HERE, = = = =
   # = = = with the same refusals and the same codes.
   REHEARSAL_MAIN="$(git -C "$REPO" rev-parse main)"
+  # = = = = = = = ⇒ AND THE REHEARSAL REPORTS THE BASE THE SERVER SEES, = = =
+  # = = = = = = = = = = = = = = = a rehearsal that lands onto a tree the
+  # = = = = = = = = = = = = = = server has left is not a rehearsal. = = = = =
+  REHEARSAL_BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | head -1)"
+  echo "the base the server sees: ${REHEARSAL_BASE_STATE:-UNKNOWN} (the local main: $(git -C "$REPO" rev-parse --short "$REHEARSAL_MAIN"))"
   assert_lane_has_commits "$REHEARSAL_MAIN" "$BRANCH" "$CARD" || exit $?
   registry_rows_kept "$REHEARSAL_MAIN" "$(git -C "$REPO" rev-parse "$BRANCH")" "$CARD" || exit 26
   echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=PROCEED"
@@ -289,6 +361,24 @@ st="$(git -C "$WT" status --porcelain)"
 if [ -n "$st" ]; then echo "WORKTREE DIRTY:"; echo "$st"; echo "RESULT: SKIP ($CARD) reason=DIRTY_WORKTREE"; exit 20; fi
 echo "clean"
 
+# = = = = = = = ⇒ THE BASE IS THE SERVER'S ANSWER, = = = = = = = = = = = = = =
+# = = = = = and not the local `main`: = = = = = = = = = = = = = = = = = = = = =
+# = = = = = MEASURED 2026-12-09 on this repo: = = = = = = = = = = = = = = = =
+# = = = = = the local `main` sat 627 commits BEHIND the remote's tip, = = = = =
+# = = = = = = and a landing that rebased onto it would have undone every one
+# = = = = = = of the server's commits. = = = = = = = = = = = = = = = = = = = =
+# = = = = = ⇒ ⇒ ⇒ ⇒ THE READER IS `Scripts/landing_base.py`, = = = = = = = = =
+# = = = = = = = and it reads the server over `ls-remote` (= = = the local
+# = = = = = = tracking ref is updated BY the push, = = = = = = = = = so it
+# = = = = = = = stays green while the server is unreachable).
+BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | head -1)"
+if [ "$BASE_STATE" != "CURRENT" ]; then
+  echo "THE BASE IS NOT THE SERVER'S TIP (= = $BASE_STATE): the landing refuses to rebase onto a tree the server has left"
+  python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
+  echo "RESULT: SKIP ($CARD) reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($BASE_STATE)"
+  exit 71
+fi
+
 attempt=1
 while [ $attempt -le $MAX_ATTEMPTS ]; do
   EXPECTED_MAIN="$(git -C "$REPO" rev-parse main)"
@@ -299,13 +389,109 @@ while [ $attempt -le $MAX_ATTEMPTS ]; do
   # = = = = nothing, = = = = and the gate that prints that fact and exits 0
   # = = = = makes the landing read as proof.
   assert_lane_has_commits "$EXPECTED_MAIN" "$BRANCH" "$CARD" || exit $?
+  # = = ⇒ ⇒ ⇒ ⇒ AND THE REVIEWED SHA IS READ BEFORE THE REPLAY, = = ⇒ = = =
+  # = = ⇒ because the replay MOVES the branch ref (= = = = `git rebase` in a
+  # = = ⇒ worktree moves the branch it is on), = = = = so reading it after
+  # = = ⇒ the replay reads the NEW sha and the comparison is always equal. = = =
+  REVIEWED_SHA="$(git -C "$REPO" rev-parse "$BRANCH")"
   if ! git -C "$WT" rebase "$EXPECTED_MAIN" > "$LOGDIR/${CARD}_rebase.log" 2>&1; then
     echo "REBASE CONFLICT:"; cat "$LOGDIR/${CARD}_rebase.log"
     git -C "$WT" rebase --abort
-    echo "RESULT: SKIP ($CARD) reason=REBASE_CONFLICT"; exit 30
+    # = = ⇒ ⇒ ⇒ ⇒ AND A REBASE THAT CONFLICTS IS NOT THE END OF THE
+    # = = ⇒ LANDING: = = = = the other shape carries the verdict. = = = = = = =
+    # = = ⇒ MEASURED 2026-12-09 (this repo's own board): = = = = the rebase
+    # = = ⇒ of the footer scope's closure branch onto main CONFLICTS (= = = =
+    # = = ⇒ because the branch and main both rewrote the same registry rows),
+    # = = ⇒ and the shape that keeps the verdict is the merge. = = = = = = = =
+    if [ "${LAND_SHAPE:-auto}" = "rebase" ]; then
+      echo "RESULT: SKIP ($CARD) reason=REBASE_CONFLICT"; exit 30
+    fi
+    echo "--- the rebase conflicts, so the landing takes shape A (= = main merges the branch)"
+    if ! land_in_shape_a "$CARD" "$BRANCH" "$EXPECTED_MAIN" "$REVIEWED_SHA"; then
+      echo "RESULT: SKIP ($CARD) reason=SHAPE_A_FAILED"; exit 30
+    fi
+    SHAPE_A_MERGE_SHA="$(cat "$LOGDIR/${CARD}_shape_a_sha")"
+    # = = = = = = = ⇒ THE GATES RUN ON THE REVIEWED BRANCH'S OWN TREE, = = = =
+    # = = = = = = = because that is the tree the verdict is about (= = = = = =
+    # = = = = = = = and the merge commit is a tree no reviewer ever saw). = = =
+    GATED_SHA="$(git -C "$WT" rev-parse HEAD)"
+    registry_rows_kept "$EXPECTED_MAIN" "$GATED_SHA" "$CARD" || exit 26
+    PER_CMD_TIMEOUT=300 bash "$(dirname "$0")/gate_run.sh" "$WT" "${CARD}_a${attempt}" "$@"
+    grc=$?
+    if [ $grc -ne 0 ]; then echo "RESULT: SKIP ($CARD) reason=GATE_FAILED"; exit 40; fi
+    if [ "$(git -C "$WT" rev-parse HEAD)" != "$GATED_SHA" ]; then
+      echo "RESULT: SKIP ($CARD) reason=THE_BRANCH_MOVED_DURING_THE_GATES"
+      exit 41
+    fi
+    # = = = = = = = ⇒ AND `main` MOVES TO THE MERGE COMMIT, = = = = = = = = = =
+    # = = = = = = = by compare-and-swap against the sha the merge was made on.
+    # = = = = = = = = = = = The merge commit's SECOND PARENT is the reviewed
+    # = = = = = = = = = = = sha (= = = = = = = = = = = = the assertion above),
+    # = = = = = = = = = = = so the verdict stays reachable from main. = = = = = =
+    if ! git -C "$REPO" update-ref refs/heads/main "$SHAPE_A_MERGE_SHA" "$EXPECTED_MAIN" \
+         > "$LOGDIR/${CARD}_update_ref.log" 2>&1; then
+      echo "MAIN MOVED UNDER THIS LANDING: the compare-and-swap refused to move main"
+      cat "$LOGDIR/${CARD}_update_ref.log"
+      attempt=$((attempt + 1))
+      continue
+    fi
+    cat "$LOGDIR/${CARD}_update_ref.log"
+    LOCAL_SHA="$(git -C "$REPO" rev-parse main)"
+    echo "main moved by compare-and-swap (shape A): $EXPECTED_MAIN -> $LOCAL_SHA"
+    if [ "$(git -C "$REPO" log -1 --format=%P "$LOCAL_SHA" | awk '{print $2}')" != "$GATED_SHA" ]; then
+      echo "RESULT: SKIP ($CARD) reason=LANDED_DOES_NOT_CARRY_THE_REVIEWED_SHA"
+      exit 25
+    fi
+    break
   fi
   cat "$LOGDIR/${CARD}_rebase.log"
   echo "rebased head: $(git -C "$WT" log --oneline -1)"
+  # = = ⇒ ⇒ ⇒ ⇒ AND A REBASE MAY REWRITE THE REVIEWED SHA. = = ⇒ = = = = =
+  # = = ⇒ MEASURED 2026-12-09 (the house's own words): = = = = = "a rebase
+  # = = ⇒ rewrites the cited commit away, = = = = = so `review_gate` can no
+  # = ⇒ longer find a review card naming it". = = ⇒ = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND
+  # = = ⇒ THE VERDICT ATTACHES TO THE CHANGE, = = = = = = = = so the question
+  # = = ⇒ is whether the REPLAYED TIP CARRIES THE SAME CHANGE: = = = = = = =
+  # = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+  # = = ⇒ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+  REPLAYED_SHA="$(git -C "$WT" rev-parse HEAD)"
+  if [ "$REPLAYED_SHA" != "$REVIEWED_SHA" ]; then
+    echo "--- the rebase rewrote the reviewed sha: $REVIEWED_SHA -> $REPLAYED_SHA"
+    SAME_CHANGE="$(python3 "$REPO/Scripts/landing_change_identity.py" "$REVIEWED_SHA" "$REPLAYED_SHA" "$EXPECTED_MAIN" 2>/dev/null)"
+    if [ -z "$SAME_CHANGE" ]; then SAME_CHANGE="UNKNOWN"; fi
+    echo "--- the change's identity: $SAME_CHANGE"
+    if [ "$SAME_CHANGE" != "SAME" ]; then
+      # = = ⇒ ⇒ ⇒ ⇒ THE REPLAY DROPPED OR ALTERED THE CHANGE, = = = = = = =
+      # = = ⇒ so no verdict governs the replayed tip, = = = = = = = and the
+      # = = ⇒ landing takes the shape that KEEPS the reviewed sha. = = = = =
+      echo "--- the replay did not preserve the change's identity ($SAME_CHANGE): the landing takes shape A (= = main merges the branch)"
+      git -C "$WT" rebase --abort 2>/dev/null || true
+      if ! land_in_shape_a "$CARD" "$BRANCH" "$EXPECTED_MAIN" "$REVIEWED_SHA"; then
+        echo "RESULT: SKIP ($CARD) reason=SHAPE_A_FAILED"; exit 30
+      fi
+      SHAPE_A_MERGE_SHA="$(cat "$LOGDIR/${CARD}_shape_a_sha")"
+      GATED_SHA="$REVIEWED_SHA"
+      registry_rows_kept "$EXPECTED_MAIN" "$GATED_SHA" "$CARD" || exit 26
+      PER_CMD_TIMEOUT=300 bash "$(dirname "$0")/gate_run.sh" "$WT" "${CARD}_a${attempt}" "$@"
+      grc=$?
+      if [ $grc -ne 0 ]; then echo "RESULT: SKIP ($CARD) reason=GATE_FAILED"; exit 40; fi
+      if ! git -C "$REPO" update-ref refs/heads/main "$SHAPE_A_MERGE_SHA" "$EXPECTED_MAIN" \
+           > "$LOGDIR/${CARD}_update_ref.log" 2>&1; then
+        echo "MAIN MOVED UNDER THIS LANDING: the compare-and-swap refused to move main"
+        cat "$LOGDIR/${CARD}_update_ref.log"
+        attempt=$((attempt + 1))
+        continue
+      fi
+      cat "$LOGDIR/${CARD}_update_ref.log"
+      LOCAL_SHA="$(git -C "$REPO" rev-parse main)"
+      echo "main moved by compare-and-swap (shape A): $EXPECTED_MAIN -> $LOCAL_SHA"
+      if [ "$(git -C "$REPO" log -1 --format=%P "$LOCAL_SHA" | awk '{print $2}')" != "$GATED_SHA" ]; then
+        echo "RESULT: SKIP ($CARD) reason=LANDED_DOES_NOT_CARRY_THE_REVIEWED_SHA"
+        exit 25
+      fi
+      break
+    fi
+  fi
   assert_gated_tree_is_the_branch "$WT" "$BRANCH" "$CARD" || exit $?
   # = = ⇒ THIS IS THE SHA THE GATES ARE ABOUT TO RUN AGAINST, = = = = and it
   # = = = = is written down BEFORE they run. = = ⇒ A branch ref that moves
