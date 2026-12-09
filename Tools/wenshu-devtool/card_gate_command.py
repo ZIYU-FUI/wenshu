@@ -238,6 +238,112 @@ def _commands_in(text: str, pattern) -> list[str]:
     return seen
 
 
+def _line_starts(lines: list[str]) -> list[int]:
+    """Where each line starts, in the text the lines were joined into."""
+    starts = []
+    offset = 0
+    for line in lines:
+        starts.append(offset)
+        offset += len(line) + 1
+    return starts
+
+
+def _line_of(starts: list[int], position: int) -> int:
+    """The line a character position falls on."""
+    low, high = 0, len(starts) - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if starts[middle] <= position:
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
+def _commands_in_scope(scope: str, pattern, gate_lines_only: bool = False) -> list[str]:
+    """The gate commands in this scope, read WHOLE.
+
+    = = = AND THE READER AND THE EXECUTOR MUST BE THE SAME SHAPE. = = = = =
+    = = = MEASURED 2026-12-09 (the review lane's board-wide measurement, = =
+    = = = = and this change's own card is one of the 62): = = = = = = = = =
+    = = = = = = = = = = = = the EXECUTION view (= = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = `own_commands`, = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = which is what the battery RUNS) = = =
+    = = = = = = = = = = = = = = = = captured "python3 …/ci_change_gate.py = =
+    = = = = = = = = = = = = = = = = --base main --check" and STOPPED at the = =
+    = = = = = = = = = = = = = = = = line break, = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = so the flag's VALUE (= = = = = = = = = =
+    = = = = = = = = = = = = = = = = on the next line) was lost, = = = = = = =
+    = = = = = = = = = = = = = = = = and running that exits 2 (= = = = = =
+    = = = = = = = = = = = = = = = = argparse: "argument --check: expected = =
+    = = = = = = = = = = = = = = = one argument"). = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = 65 commands over 62 cards. = = = = = = = =
+    = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE RECOGNITION VIEW = =
+    = = = = = = = = = = = = = = = = (= = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = `house_instrument_commands`) reads the = =
+    = = = = = = = = = = = = = = = = whole command, = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = so the two views DISAGREED about the = =
+    = = = = = = = = = = = = = = = = same card: = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = one said "truncated", = = = = = = = = =
+    = = = = = = = = = = = = = = = = the other said "whole". = = = = = = = =
+    = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THERE IS ONE READER, = = =
+    = = = = = = = = = = = = = = = and both views call it: = = = = = = = = = =
+    = = = = = = = = = = = = = = = = the command is captured WHOLE (= = = = =
+    = = = = = = = = = = = = = = = = = a wrapped flag's value is joined from = =
+    = = = = = = = = = = = = = = = = = the next line, = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = and the card's RESULT is cut. = = = = = =
+    = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE BATTERY RUNS = = = =
+    = = = = = = = = = = = = = = = = EXACTLY WHAT THE READER NAMES. = = = = =
+
+    = = = AND THE TWO WRAP SHAPES ARE BOTH KEPT. = = = = = = = = = = = = = =
+    = = = = = = = A card may wrap BETWEEN THE COMMAND AND ITS PATH (= = = =
+    = = = = = = = = = = = "bash" on one line, = = = = = = = = = = = = = = =
+    = = = = = = = = the path on the next), = = = = = = = = = = = = = = = = =
+    = = = = = = = = and it may wrap a FLAG'S VALUE onto the next line. = = =
+    = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE MATCH RUNS OVER THE = =
+    = = = = = = = = = = = = = = = = WHOLE SCOPE (= = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = the first wrap is inside the match), = =
+    = = = = = = = = = = = = = = = = and the second is joined afterwards. = = =
+    = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE MATCH'S LINES ARE
+    = = = = = = = = = = = = = = = = FOUND, = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = so "the next line" means the next line
+    = = = = = = = = = = = = = = = = = of the card, = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = not the next line of the scope. = = =
+    """
+    text = scope or ""
+    lines = text.split("\n")
+    starts = _line_starts(lines)
+    found: list[str] = []
+    for match in pattern.finditer(text):
+        command = " ".join(match.group(0).split())
+        if not command:
+            continue
+        start_line = _line_of(starts, match.start())
+        # = = = ⇒ ⇒ ⇒ AND THE GATE-LINE TEST IS ABOUT THE LINE THE COMMAND
+        # = = = ⇒ STARTS ON, = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = ⇒ = = = = because a pattern that reads across a line break = = =
+        # = = = ⇒ = = = = can start on a line the reader would call prose. = = =
+        # = = = ⇒ = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A COMMAND THAT STARTS ON A PROSE LINE
+        # = = = ⇒ = = = = IS NOT A GATE LINE, = = = = = = = = = = = = = = = =
+        # = = = ⇒ = = = = = so it is not a command the card asks for. = = = = =
+        if gate_lines_only and not is_gate_line(lines[start_line]):
+            continue
+        end_line = _line_of(starts, max(match.start(), match.end() - 1))
+        # = = = A COMMAND MAY WRAP, = = = = = = = = = = = = = = = = = = = = =
+        # = = = and a command that ends on a flag with NO value is NOT = = = =
+        # = = = finished, = = = = = = = = = = = = = = = = = so the next = = =
+        # = = = line's first words are its value. = = = = = = = = = = = = = =
+        while _ends_on_a_valueless_flag(command) and end_line + 1 < len(lines):
+            end_line += 1
+            command = _join_the_wrapped_value(command, lines[end_line])
+        text_out = _is_command_text(command)
+        if not text_out:
+            continue
+        if text_out not in found:
+            found.append(text_out)
+    return found
+
+
 # = = = THE HOUSE'S OWN INSTRUMENT COMMANDS, = = = AS A CARD NAMES THEM. = =
 # = = = A card that lists the house's instruments (= `ci_change_gate.py`, = =
 # = = = `comment_lineage.py`, = = = `nfi-loc-check.py`, = = = `verify-dead.py`,
@@ -310,12 +416,34 @@ def _commands_in(text: str, pattern) -> list[str]:
 _TAIL_STOPS = re.compile(r"\s+(?:python3|bash|swift|sh|pytest)\b")
 
 
+# = = = AND THE TAIL STOPS AT THE LINE BREAK. = = = = = = = = = = = = = = =
+# = = = = The tail used to read the NEXT LINE as well (= = = = = = = = = = = =
+# = = = = "(?:\n[^\n`]*)?"), = = = = = = = = = = = = = = = = and that was
+# = = = = = = = = = = = = = = = = TWO defects: = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = (1) it read the card's PROSE (= = = = = = =
+# = = = = = = = = = = = = = = = = = "= = the new file's registry row") as the
+# = = = = = = = = = = = = = = = = command's arguments, = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = and (2) it CONSUMED the next line, = = = =
+# = = = = = = = = = = = = = = = = so a SECOND command on that line was never
+# = = = = = = = = = = = = = = = = found at all (= = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = MEASURED 2026-12-09: = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = the recognition view's house-instrument
+# = = = = = = = = = = = = = = = = = count fell from 2101 to 1797, = = = = = = =
+# = = = = = = = = = = = = = = = = = and the battery's own `pre_review_gate.py`
+# = = = = = = = = = = = = = = = = and `test_comment_lineage_gate.py` vanished
+# = = = = = = = = = = = = = = = = from the covered list. = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE WRAP IS JOINED BY THE
+# = = = = = = = = = = = = = = = = READER (= = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = `_commands_in_scope`, = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = which joins a flag's VALUE from the next
+# = = = = = = = = = = = = = = = = = line and takes only its FIRST WORD. = = = =
+# = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THE TAIL IS LINE-LOCAL. = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 HOUSE_INSTRUMENT = re.compile(
     r"python3\s+(?:-m\s+)?[^\s\n]*/"
     r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
     r"|pre_review_gate)\.py"
     r"(?:[^\n`]*)?"
-    r"(?:\n[^\n`]*)?"
     r"|python3\s+(?:-m\s+)?[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
     re.I,
 )
@@ -412,26 +540,12 @@ def house_instrument_commands(body: str) -> list[str]:
     # = = = = = = (= = = `is_gate_line`), = = = = = = so the command reader
     # = = = = = = asks it. = = = = = = = = = = = = = = = = = = = = = = = =
     scope = gate_scope(body or "")
-    found = []
-    lines = scope.split("\n")
-    for index, line in enumerate(lines):
-        if not is_gate_line(line):
-            continue
-        for command in _commands_in(line, HOUSE_INSTRUMENT):
-            # = = = A COMMAND MAY WRAP, = = = AND THE WRAP PUTS THE FLAG'S
-            # = = = VALUE ON THE NEXT LINE. = = = = = = = = = = = = = = = =
-            # = = = MEASURED 2026-12-09: = = = 50 board cards write it that
-            # = = = way, = = = and the reader stopped at the line break, = =
-            # = = = so the captured text was "… --check" (= = = no value) and
-            # = = = running that exits 2. = = = = = = = = = = = = = = = = =
-            # = = = ⇒ ⇒ ⇒ ⇒ AND A COMMAND THAT ENDS ON A FLAG WITH NO VALUE
-            # = = = = = = IS NOT FINISHED, = = = = = = so the next line's
-            # = = = = = = first words are its value. = = = = = = = = = = = =
-            while _ends_on_a_valueless_flag(command) and index + 1 < len(lines):
-                index += 1
-                command = _join_the_wrapped_value(command, lines[index])
-            if command not in found:
-                found.append(command)
+    # = = = ⇒ ⇒ ⇒ AND THE RECOGNITION VIEW CALLS THE SAME READER THE
+    # = = = ⇒ EXECUTION VIEW CALLS, = = = = = = = = = = = = = = = = = = = = =
+    # = = = ⇒ = = = so the two views cannot answer differently about the same
+    # = = = ⇒ = = = card (= = = = = the reader and the executor are the SAME
+    # = = = ⇒ = = = SHAPE). = = = = = = = = = = = = = = = = = = = = = = = = =
+    found = _commands_in_scope(scope, HOUSE_INSTRUMENT, gate_lines_only=True)
     commands: list[str] = []
     for command in found:
         text = _is_command_text(command)
@@ -530,8 +644,16 @@ def own_commands(body: str) -> list[str]:
 
     Returned as the command TEXT, so the caller can run it. A command is
     returned once, in the order it first appears.
+
+    = = = ⇒ ⇒ ⇒ AND IT IS THE SAME READER THE RECOGNITION VIEW CALLS, = = =
+    = = = ⇒ = = = so the two views cannot answer differently about the same
+    = = = ⇒ = = = card (= = = the reader and the executor are the SAME
+    = = = ⇒ = = = SHAPE: = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = ⇒ = = = = = a wrapped flag's value is read, = = = = = = = = = = =
+    = = = ⇒ = = = = = and the card's result is cut, = = = = = = = = = = = =
+    = = = ⇒ = = = = = in BOTH). = = = = = = = = = = = = = = = = = = = = = = =
     """
-    return _commands_in(gate_scope(body or ""), OWN_COMMAND_FULL)
+    return _commands_in_scope(gate_scope(body or ""), OWN_COMMAND_FULL)
 
 
 def is_a_placeholder(command: str) -> bool:

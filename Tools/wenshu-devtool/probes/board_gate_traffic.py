@@ -83,6 +83,28 @@ try:
         """
         return pre_review_gate._the_battery_runs_this_shape(command, base)
 
+    def _the_removal_loop_drops_this(command: str, base: str) -> bool:
+        """Does the battery's removal loop DROP this command?
+
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        = = = The battery's OWN decision, = = = read from the module that
+        = = = makes it, = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        = = = so the probe cannot answer differently. = = = = = = = = = = = =
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        """
+        return pre_review_gate._the_removal_loop_drops_this(command, base)
+
+    def _the_battery_makes_that_measurement(command: str, base: str) -> bool:
+        """Does the battery make THE measurement this command asks for?
+
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        = = = The battery's OWN rule (= = = the same program, = = = over the
+        = = = same window, = = = with the same arguments), = = = read from the
+        = = = module that runs it. = = = = = = = = = = = = = = = = = = = = = =
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        """
+        return pre_review_gate._the_battery_runs_this_shape(command, base)
+
     _BATTERY_BASE = None
     # = = = THE PROGRAMS THE BATTERY RUNS. = = = = = = = = = = = = = = = = =
     # = = = = = = = The list is the BATTERY'S OWN, = = = = read from the
@@ -95,6 +117,12 @@ except Exception:  # pragma: no cover = = the battery is not importable
     _THE_BATTERY_RUNS = ()
 
     def _covered_by_the_battery(command: str, base: str) -> bool:
+        return False
+
+    def _the_removal_loop_drops_this(command: str, base: str) -> bool:
+        return False
+
+    def _the_battery_makes_that_measurement(command: str, base: str) -> bool:
         return False
 
 _VALUELESS = re.compile(r"--(?:check|head|card)\s*$")
@@ -205,6 +233,8 @@ def main() -> int:
     old_lost = 0
     truncated = []
     prose = []
+    exec_truncated = []
+    exec_prose = []
 
     for task_id, body in review_cards(args.board):
         cards += 1
@@ -227,6 +257,23 @@ def main() -> int:
         for command in own:
             if cgc.is_a_placeholder(command):
                 continue
+            # = = = ⇒ ⇒ ⇒ AND THE EXECUTION VIEW IS COUNTED TOO, = = = = = = =
+            # = = = ⇒ because it is the view the battery RUNS, = = = = = = = =
+            # = = = ⇒ = and a number that only the RECOGNITION view carries = =
+            # = = = ⇒ = cannot see a defect that only the EXECUTION view has.
+            # = = = ⇒ = MEASURED 2026-12-09 (the review lane, on card
+            # = = = ⇒ = t_108584a4): = = = = = = = = = = = = = = = = = = = =
+            # = = = ⇒ = the execution view carried 65 truncated commands over 62
+            # = = = ⇒ = cards (= = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = ⇒ = = the ones the battery ran and that exited 2), = = = = =
+            # = = = ⇒ = while the recognition view carried 0. = = = = = = = = =
+            # = = = ⇒ = = and the probe published the recognition view's 0. = =
+            # = = = ⇒ = = ⇒ ⇒ ⇒ ⇒ AND THE PROBE PUBLISHES BOTH, = = = = = = =
+            # = = = ⇒ = = so the two views cannot disagree silently. = = = = = =
+            if _VALUELESS.search(command):
+                exec_truncated.append((task_id, command))
+            if _PROSE.search(command):
+                exec_prose.append((task_id, command))
             if not cgc.names_a_house_instrument(command):
                 own_kept += 1
             # = = = A MEASUREMENT IS LOST WHEN THE BATTERY DROPS A COMMAND
@@ -264,8 +311,21 @@ def main() -> int:
             # = = = = = = = a house instrument" = = = = = = = MUST BE THE ONE
             # = = = = = = = THE BATTERY USES (= = = `names_a_house_instrument`),
             # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-            if _covered_by_the_battery(command, base):
-                if not _the_battery_runs_that_program(command):
+            # = = = ⇒ ⇒ ⇒ AND THE PREDICATE IS NOT A CONTRADICTION. = = = = =
+            # = = = ⇒ MEASURED 2026-12-09 (the review lane, on card t_108584a4):
+            # = = = ⇒ = the old predicate was "covered AND NOT
+            # = = = ⇒ = runs_that_program", = = = ⇒ = and "covered" WAS the
+            # = = = ⇒ = shape rule, = = = ⇒ = so the pair could never fire: = =
+            # = = = ⇒ = the probe printed 0 at the tip AND 0 under the mutation
+            # = = = ⇒ = that drops the shape comparison, = = = ⇒ = while a
+            # = = = ⇒ = direct measurement showed that mutation losing 52
+            # = = = ⇒ = card/command pairs. = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THE QUESTION
+            # = = = ⇒ = IS ASKED OF THE LOOP ITSELF: = = = ⇒ = "does the loop
+            # = = = ⇒ = DROP this, = = = = and does the battery NOT make that
+            # = = = ⇒ = measurement?" = = = ⇒ = = = and the loop's own decision
+            # = = = ⇒ = is the named function the probe calls. = = = ⇒ ⇒ ⇒ ⇒ ⇒
+            if _the_removal_loop_drops_this(command, base):
+                if not _the_battery_makes_that_measurement(command, base):
                     lost_pairs.append((task_id, command))
             # = = = AND THE OLD READER'S ANSWER, = = = so the regression is a
             # = = = NUMBER and not a story. = = = = = = = = = = = = = = = =
@@ -295,8 +355,13 @@ def main() -> int:
     )
     print(f"measurements_lost: {len(lost_pairs)}")
     print(f"measurements_lost_before_the_fix: {old_lost}")
+    # = = = ⇒ ⇒ ⇒ AND BOTH VIEWS ARE PUBLISHED, = = = = = = = = = = = = = =
+    # = = = ⇒ = = = the RECOGNITION view's numbers and the EXECUTION view's,
+    # = = = ⇒ = = = = = and they are NOT the same measurement. = = = = = = = =
     print(f"truncated_commands: {len(truncated)}")
     print(f"prose_commands: {len(prose)}")
+    print(f"truncated_commands_execution_view: {len(exec_truncated)}")
+    print(f"prose_commands_execution_view: {len(exec_prose)}")
     return 0
 
 

@@ -217,6 +217,49 @@ def _battery_command_for(program: str, base: str) -> str | None:
     return None
 
 
+def _the_removal_loop_drops_this(command: str, base: str) -> bool:
+    """Does the battery's removal loop DROP this command?
+
+    = = = AND THE PROBE MUST ASK THIS QUESTION HERE, = = = = = = = = = = = =
+    = = = AND NOT ASK A COPY OF IT. = = = = = = = = = = = = = = = = = = = = =
+    = = = MEASURED 2026-12-09 (the review lane, on card t_108584a4): = = = =
+    = = = = the probe's `measurements_lost` asked "is this covered AND is this
+    = = = = = program not run", = = = = and "is this covered" WAS the shape
+    = = = = = rule (= = = = `pre_review_gate._the_battery_runs_this_shape`),
+    = = = = = so the pair was a CONTRADICTION and the predicate could never
+    = = = = = fire: = = = = = the probe printed 0 at the tip AND 0 under the
+    = = = = = mutation that drops the shape comparison (= = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = while a direct measurement showed that mutation losing 52
+    = = = = = card/command pairs. = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THE LOOP'S OWN DECISION IS A NAMED
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = FUNCTION, = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = the loop calls it, = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = and the probe calls it, = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = so the two cannot answer differently. = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE SHAPE RULE IS
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = IN HERE, = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = so a mutation of it is a mutation of the
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = thing the battery does. = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    if not card_gate_command.names_a_house_instrument(command):
+        return False
+    return _the_battery_runs_this_shape(command, base)
+
+
 def _the_battery_runs_this_shape(command: str, base: str) -> bool:
     """Does the battery run THIS command's measurement (= = the same shape)?
 
@@ -431,7 +474,7 @@ def main():
                 # = = = = = = = the tree), = = = = = = and the measurement was
                 # = = = = = = dropped: = = = = = = 300 card/command pairs over
                 # = = = = = = = the review lane. = = = = = = = = = = = = = = =
-                if _the_battery_runs_this_shape(command, args.base):
+                if _the_removal_loop_drops_this(command, args.base):
                     card_commands.remove(command)
                     if command not in covered_commands:
                         covered_commands.append(command)
