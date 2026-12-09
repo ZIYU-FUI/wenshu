@@ -410,29 +410,46 @@ def main() -> int:
             == landed,
         )
 
-        print("case 4: a base the server has left is refused (= = = and the refusal says how to fix it)")
+        print("case 4: a base the server has left is FAST-FORWARDED (= = = and the landing lands)")
         # = = = = = = = ⇒ THE LOCAL main IS MOVED BACKWARDS, = = = = = = = = = =
-        # = = = = = = = = = = = = = = = = so the server's tip is ahead of it,
-        # = = = = = = = = = = = = = = = = and a landing that rebased onto it
-        # = = = = = = = = = = = = = = = = would undo the server's commits. = = =
+        # = = = = = = = = = = so the server's tip is ahead of it, = = = = = = = =
+        # = = = = = = = = = = and a landing that rebased onto it would undo the
+        # = = = = = = = = = = server's commits. = = = = = = = = = = ⇒ ⇒ AND THE
+        # = = = = = = = = = = LANDING FAST-FORWARDS IT ONTO THE SERVER'S TIP, = =
+        # = = = = = = = = = = = because the landing is the only thing that may
+        # = = = = = = = = = = move `main` (= = = = = = = = = = = "the landing
+        # = = = = = = = = = = moves `main` and nothing else").
         git(shared, "update-ref", "refs/heads/main", main_before)
-        code_stale, out_stale = land(shared, "true")
+        stale_wt = shared / ".worktrees" / "t_stale"
+        subprocess.run(
+            ["git", "-C", str(shared), "worktree", "add", "-q", "-b", "wt/t_stale", str(stale_wt), "main"],
+            check=True,
+        )
+        (stale_wt / "stale.txt").write_text("the scope's work\n", encoding="utf-8")
+        git(stale_wt, "add", "-A")
+        git(stale_wt, "commit", "-qm", "the scope's work")
+        stale_server_tip = git(shared, "ls-remote", "origin", "refs/heads/main").split()[0]
+        stale_reviewed = git(shared, "rev-parse", "wt/t_stale")
+        code_stale, out_stale = land(
+            shared, "true", worktree=stale_wt, card="t_stale", branch="wt/t_stale"
+        )
         case(
-            "the landing refuses a base the server has left (= = = it says which state)",
-            code_stale != 0 and "NOT_THE_SERVER_TIP" in out_stale,
+            "the landing does NOT refuse a base the server has left (= = = it fast-forwards and lands)",
+            code_stale == 0,
             out_stale.strip().splitlines()[-1][:120] if out_stale.strip() else "",
         )
         case(
-            "the refusal names the server's tip (= = = the reader prints it)",
-            "server_tip:" in out_stale,
+            "the landing says it fast-forwarded (= = = the reader's state and the fix are named)",
+            "fast-forward" in out_stale,
+        )
+        stale_parents = git(shared, "log", "-1", "--format=%P", "main").split()
+        case(
+            "the landed main's FIRST parent is the server's tip (= = = the server's commits survived)",
+            len(stale_parents) >= 2 and stale_parents[0] == stale_server_tip,
         )
         case(
-            "the refusal prints the fix (= = = the fast-forward command)",
-            "fast_forward:" in out_stale,
-        )
-        case(
-            "the local main was NOT moved by the refused landing",
-            git(shared, "rev-parse", "main") == main_before,
+            "the landed main's SECOND parent is the reviewed sha (= = = the verdict stays reachable)",
+            len(stale_parents) >= 2 and stale_parents[1] == stale_reviewed,
         )
 
         print("case 5: two scopes land in EITHER order (= = = and both verdicts stay reachable)")
@@ -563,6 +580,12 @@ def main() -> int:
         # = = = ⇒ ⇒ = = = = is read against it, = = = ⇒ ⇒ = = = = and the ref
         # = = = ⇒ ⇒ = = = = is deleted afterwards.
         unfetched, unfetched_remote = make_unfetched_server_fixture(tmp / "unfetched")
+        # = = = = = = = = the two shas are read BEFORE the landing, = = = = = = = =
+        # = = = = = = = = because the landing moves them (= = = = = = = = the
+        # = = = = = = = = remote's main by the push, = = = = = = = = and the
+        # = = = = = = = = branch by the replay).
+        stale_server_tip = git(unfetched_remote, "rev-parse", "refs/heads/main")
+        stale_branch_tip = git(unfetched, "rev-parse", "refs/heads/wt/t_card")
         tip = git(unfetched_remote, "rev-parse", "refs/heads/main")
         is_local = subprocess.run(
             ["git", "-C", str(unfetched), "cat-file", "-e", f"{tip}^{{commit}}"],
@@ -593,6 +616,7 @@ def main() -> int:
         # = = = ⇒ STALE base, = = = ⇒ while the run refused the same tree with
         # = = = ⇒ rc 71. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE REHEARSAL REFUSES THE SAME
         # = = = ⇒ BASE, = = = ⇒ with the same exit code.
+        install_scripts(unfetched, identity_answer="SAME")
         unfetched_wt = unfetched / ".worktrees" / "t_card"
         env = {**os.environ, "LOGDIR": str(unfetched / ".gate-logs")}
         reh = subprocess.run(
@@ -610,15 +634,34 @@ def main() -> int:
             ["bash", str(unfetched / "Scripts" / "land_card.sh"), "t_card", "wt/t_card", "true"],
             capture_output=True, text=True, cwd=str(unfetched), env=env,
         )
+        # = = = ⇒ ⇒ ⇒ MEASURED 2026-12-10: refusing the stale base was the
+        # = = = ⇒ wrong shape (= = = the local `main` sat 627 commits behind the
+        # = = = ⇒ server, = = = so the landing could NEVER run), = = = = = = = =
+        # = = = ⇒ and the LANDING fast-forwards the local ref onto the server's
+        # = = = ⇒ tip itself (= = = = the house's own words: = = = = = = = = =
+        # = = = ⇒ = = = = = = "the landing moves `main` and nothing else").
         case(
-            "the rehearsal refuses the stale base (= = = it must not say PROCEED)",
-            reh.returncode == 71 and "REFUSE" in reh.stdout,
+            "the rehearsal ACCEPTS the stale base (= = = it must not refuse a tree the run lands)",
+            reh.returncode == 0 and "PROCEED" in reh.stdout,
             f"rc={reh.returncode}",
         )
         case(
-            "the run refuses the same tree with the same code (= = = the two agree)",
-            run.returncode == 71 and "NOT_THE_SERVER_TIP" in run.stdout,
+            "the rehearsal NAMES the fast-forward (= = = a rehearsal that hides it promises a landing the reader cannot see)",
+            "fast-forward" in reh.stdout,
+        )
+        case(
+            "the run does NOT refuse the stale base (= = = it fast-forwards and lands)",
+            run.returncode == 0,
             f"rc={run.returncode}",
+        )
+        stale_parents = git(unfetched, "log", "-1", "--format=%P", "refs/heads/main").split()
+        case(
+            "the landed main's FIRST parent is the server's tip (= = = the server's commits survived)",
+            len(stale_parents) >= 2 and stale_parents[0] == stale_server_tip,
+        )
+        case(
+            "the landed main's SECOND parent is the reviewed sha (= = = the verdict stays reachable)",
+            len(stale_parents) >= 2 and stale_parents[1] == stale_branch_tip,
         )
 
         print("case 8: a local main that is AHEAD of the server (= = = and it lands)")

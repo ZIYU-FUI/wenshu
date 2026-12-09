@@ -169,8 +169,19 @@ assert_lane_has_commits() {
 # = = = = = ask it, = = = = = and a fifth state cannot be taught to one path
 # = = = = = alone without the other path hearing about it.
 base_is_landable() {
+  # = = ⇒ ⇒ ⇒ ⇒ AND `STALE` IS IN THE SET, = = = = = because the LANDING
+  # = = ⇒ ⇒ ⇒ ⇒ fast-forwards the local ref onto the server's tip itself, = =
+  # = = ⇒ ⇒ ⇒ ⇒ and a human may not do it (= = = = = = = = = the house's own
+  # = = ⇒ ⇒ ⇒ ⇒ words: = = = = = = = = = "the landing moves `main` and nothing
+  # = = ⇒ ⇒ ⇒ ⇒ else"), = = = = = = = = = and the shared checkout's staged
+  # = = ⇒ ⇒ ⇒ ⇒ work would block a fast-forward merge there anyway. = = = = =
+  # = = ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED 2026-12-10: the local `main` sat 627 commits
+  # = = ⇒ ⇒ ⇒ ⇒ behind the server, = = = = = = = = = so the landing refused
+  # = = ⇒ ⇒ ⇒ ⇒ (rc 71) = = = = = = = = = = and could NEVER run. = = = = = = =
+  # = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+  # = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
   case "$1" in
-    CURRENT|AHEAD) return 0 ;;
+    CURRENT|STALE|AHEAD) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -382,6 +393,12 @@ if [ "$PREFLIGHT_ONLY" = "1" ]; then
     echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=REFUSE reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($REHEARSAL_BASE_STATE)"
     exit 71
   fi
+  # = = = = = ⇒ ⇒ ⇒ ⇒ AND THE REHEARSAL NAMES THE FAST-FORWARD THE RUN WILL
+  # = = = = = = = = = DO, = = = = = = = = = because the rehearsal that hides it
+  # = = = = = = = = = promises a landing the reader cannot see. = = = = = = =
+  if [ "$REHEARSAL_BASE_STATE" = "STALE" ]; then
+    echo "the landing will fast-forward the local main onto the server's tip before it lands (= = the landing moves main and nothing else)"
+  fi
   assert_lane_has_commits "$REHEARSAL_MAIN" "$BRANCH" "$CARD" || exit $?
   registry_rows_kept "$REHEARSAL_MAIN" "$(git -C "$REPO" rev-parse "$BRANCH")" "$CARD" || exit 26
   echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=PROCEED"
@@ -403,7 +420,8 @@ echo "clean"
 # = = = = = = = and it reads the server over `ls-remote` (= = = the local
 # = = = = = = tracking ref is updated BY the push, = = = = = = = = = so it
 # = = = = = = = stays green while the server is unreachable).
-BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | head -1)"
+BASE_READ="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null)"
+BASE_STATE="$(printf '%s\n' "$BASE_READ" | head -1)"
 # = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND `AHEAD` IS A LANDABLE BASE, = = = because the local
 # = = = ref DESCENDS from the server's tip (= = = so a rebase onto it undoes
 # = = = none of the server's commits), = = = and the push will carry the
@@ -413,9 +431,45 @@ BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null
 # = = = the same print), = = = so the landing refused a tree it could land.
 if ! base_is_landable "$BASE_STATE"; then
   echo "THE BASE IS NOT THE SERVER'S TIP (= = $BASE_STATE): the landing refuses to rebase onto a tree the server has left"
-  python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
+  printf '%s\n' "$BASE_READ" | sed -n '2,9p'
   echo "RESULT: SKIP ($CARD) reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($BASE_STATE)"
   exit 71
+fi
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A STALE LOCAL REF IS FAST-FORWARDED BY THE LANDING, = = =
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ = = = because the landing is the only thing that may move
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ `main` (= = = = = = = = = = "the landing moves `main` and
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ nothing else"), = = = = = = = = = and the shared checkout's
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ staged work would block a fast-forward merge there anyway. = =
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ MEASURED 2026-12-10: the local `main` sat 627 commits
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ behind the server, = = = = = = = = = = so the landing refused
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ (rc 71) = = = = = = = = = = and could NEVER run. = = = = = = =
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+if [ "$BASE_STATE" = "STALE" ]; then
+  SERVER_TIP="$(printf '%s\n' "$BASE_READ" | sed -n 's/^server_tip: //p' | head -1)"
+  if [ -z "$SERVER_TIP" ]; then
+    echo "THE SERVER'S TIP COULD NOT BE READ: the landing has no base to fast-forward onto"
+    echo "RESULT: SKIP ($CARD) reason=THE_SERVER_TIP_COULD_NOT_BE_READ"
+    exit 71
+  fi
+  # = = ⇒ the object must be a LOCAL object for the ref to move onto it, = = =
+  # = = ⇒ and the reader fetched it into a private ref and deleted that ref
+  # = = ⇒ (= = = so the OBJECT is here, = = = but a fetch is cheap insurance).
+  if ! git -C "$REPO" cat-file -e "$SERVER_TIP^{commit}" 2>/dev/null; then
+    git -C "$REPO" fetch --quiet origin "+$SERVER_TIP:refs/landing-base/server-tip" >/dev/null 2>&1 || true
+  fi
+  LOCAL_MAIN_NOW="$(git -C "$REPO" rev-parse main)"
+  echo "--- the local main is behind the server: the landing fast-forwards it onto the server's tip"
+  if ! git -C "$REPO" update-ref refs/heads/main "$SERVER_TIP" "$LOCAL_MAIN_NOW" \
+       > "$LOGDIR/${CARD}_fast_forward.log" 2>&1; then
+    echo "THE LOCAL MAIN MOVED UNDER THIS LANDING: the fast-forward refused to move main"
+    cat "$LOGDIR/${CARD}_fast_forward.log"
+    echo "RESULT: SKIP ($CARD) reason=THE_LOCAL_MAIN_MOVED (the fast-forward onto the server's tip was refused)"
+    exit 71
+  fi
+  cat "$LOGDIR/${CARD}_fast_forward.log"
+  git -C "$REPO" update-ref -d refs/landing-base/server-tip >/dev/null 2>&1 || true
+  echo "--- the local main is now the server's tip: $(git -C "$REPO" rev-parse --short main) (= = and the shared checkout's FILES were not written)"
 fi
 
 attempt=1
