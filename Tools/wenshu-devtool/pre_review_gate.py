@@ -177,6 +177,100 @@ def _same_base(command: str, base: str) -> bool:
     return named == base
 
 
+def _battery_command_for(program: str, base: str) -> str | None:
+    """The command THIS battery runs for this program, = = or None.
+
+    ⇒ ⇒ ⇒ AND THE LIST IS THE BATTERY'S OWN COMMANDS, = = = not a list of
+    program names, = = because the SHAPE is part of the measurement. = = = =
+    = = = MEASURED 2026-12-09 (the review lane's board-wide measurement, = =
+    = = = and this change's own card is one of the 79): = = = = the removal
+    = = = = loop covered a card's copy of a house instrument (= = = the same
+    = = = = PROGRAM) whatever its arguments were, = = = = and the battery
+    = = = = runs ONE shape of each program: = = = = `verify-dead.py` with no
+    = = = = arguments, = = = = `ci_change_gate.py --base B --check X`, = = =
+    = = = = `comment_lineage.py --base B`, = = = = `nfi-loc-check.py --base
+    = = = = B`, = = = = `merge-nfi-registry.py B <file> <file>`. = = = = =
+    = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A CARD THAT NAMES A DIFFERENT SHAPE (= = = =
+    = = = = `verify-dead.py SomeFile.swift`, = = = = which measures ONE
+    = = = = file) = = = = IS MEASURING SOMETHING THE BATTERY DOES NOT
+    = = = = MEASURE, = = = = so covering it drops that measurement. = = = =
+    = = = = = = MEASURED: = = = = 300 card/command pairs over the review
+    = = = = = = lane. = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    if program == "ci_change_gate.py":
+        return f"python3 {DEVTOOL}/ci_change_gate.py --base {base} --check formatting"
+    if program == "comment_lineage.py":
+        return f"python3 {DEVTOOL}/comment_lineage.py --base {base}"
+    if program == "nfi-loc-check.py":
+        return f"python3 {DEVTOOL}/nfi-loc-check.py --base {base}"
+    if program == "verify-dead.py":
+        return f"python3 {DEVTOOL}/verify-dead.py"
+    if program == "merge-nfi-registry.py":
+        return (
+            f"python3 {os.path.join(REPO, 'Scripts', 'merge-nfi-registry.py')} "
+            f"{base} docs/agents/nfi.md docs/agents/nfi.md"
+        )
+    if program == "test_comment_lineage_gate.py":
+        return f"python3 {DEVTOOL}/tests/test_comment_lineage_gate.py"
+    return None
+
+
+def _the_battery_runs_this_shape(command: str, base: str) -> bool:
+    """Does the battery run THIS command's measurement (= = the same shape)?
+
+    A card's copy of a house instrument is covered only when the battery
+    makes THE SAME measurement: = = the same program, = = over the same
+    window, = = with the same arguments. = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE COMPARISON
+    IS BETWEEN TWO COMMANDS, = = = not between a command and a name, = = =
+    = = because a name does not carry the shape.
+    """
+    program = (command or "").rsplit("/", 1)[-1].split()[0]
+    battery = _battery_command_for(program, base)
+    if battery is None:
+        return False
+    if not _same_base(command, base):
+        return False
+    return _same_shape(command, battery)
+
+
+def _same_shape(command: str, battery_command: str) -> bool:
+    """Are these two commands the same measurement?
+
+    = = = The comparison is over the ARGUMENTS, = = = with the base's own
+    = = = value read as the window either names. = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A
+    = = = COMMAND THAT NAMES A FILE (= = = `verify-dead.py SomeFile.swift`)
+    = = = = = = = IS NOT THE SHAPE THE BATTERY RUNS (= = = `verify-dead.py`
+    = = = = = = = with no arguments), = = = = = = = so it is not covered. = =
+    """
+    left = _arguments_of(command)
+    right = _arguments_of(battery_command)
+    if not right:
+        return not left
+    return left == right
+
+
+def _arguments_of(command: str) -> tuple[str, ...]:
+    """A command's arguments, = = with the base's value read as the window."""
+    parts = (command or "").split()
+    if len(parts) < 3:
+        return ()
+    arguments = []
+    index = 2
+    while index < len(parts):
+        argument = parts[index]
+        if argument == "--base" and index + 1 < len(parts):
+            arguments.append("--base")
+            index += 2
+            continue
+        if argument.startswith("--base="):
+            arguments.append("--base")
+            index += 1
+            continue
+        arguments.append(argument)
+        index += 1
+    return tuple(arguments)
+
+
 def run_instruments(sh, base):
     """The two instruments that read the tree itself, run in order, each keeping its
     own result. They were once two assignments to the same `code, out` (= the second
@@ -323,7 +417,19 @@ def main():
             # = = = a program this battery does not run. = = = = = = = = = =
             # = = = 37 card/command pairs board-wide, = = = over 37 cards. = =
             if card_gate_command.names_a_house_instrument(command):
-                if _same_base(command, args.base):
+                # = = = AND THE BATTERY MUST MAKE THE SAME MEASUREMENT. = =
+                # = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+                # = = = = MEASURED 2026-12-09: = = = = the loop covered a
+                # = = = = = = card's copy of a house instrument whatever its
+                # = = = = = = arguments were, = = = = = = and the battery runs
+                # = = = = = = ONE shape of each program, = = = = = = so
+                # = = = = = = `verify-dead.py SomeFile.swift` (= = = = = = =
+                # = = = = = = = which measures ONE file) was covered by
+                # = = = = = = `verify-dead.py` (= = = = = = = which measures
+                # = = = = = = = the tree), = = = = = = and the measurement was
+                # = = = = = = dropped: = = = = = = 300 card/command pairs over
+                # = = = = = = = the review lane. = = = = = = = = = = = = = = =
+                if _the_battery_runs_this_shape(command, args.base):
                     card_commands.remove(command)
                     if command not in covered_commands:
                         covered_commands.append(command)

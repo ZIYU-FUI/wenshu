@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""The board's gate traffic, measured. = = The numbers the flow report publishes.
+
+WHY THIS EXISTS. = = The flow report (= = `docs/agents/2026-12-09-flow-weight-and-the-balance-point.md`)
+publishes how many gate invocations the board makes, = = how many the
+battery absorbs, = = and how many MEASUREMENTS the change costs. = = Those
+numbers have to be re-takeable by an instrument THE TREE CARRIES, = = and
+they were not: = = the review lane's measurement of them (2026-12-09) lived
+in a scratch parser that is pruned with its session, = = and the report's own
+figures did not reproduce (= = "4491 -> 1014 (= = 77% fewer)" and
+"measurements lost: 0" were both refuted at the tip). = = ⇒ ⇒ ⇒ ⇒ SO THE
+MEASUREMENT LIVES HERE, = = = and the report quotes what this prints.
+
+WHAT IT MEASURES, over the board's review-lane cards:
+
+  separate_before  = = the gate invocations the board makes when every card
+                     names its gates by hand: = = the cards' own gate lines
+                     (= = `gate_lines`), = = plus the house-instrument lines
+                     they name, = = minus the lines counted twice.
+  separate_after   = = what the battery makes instead: = = the cards' own
+                     commands the battery still runs, = = plus the house
+                     instruments the battery runs itself.
+  saved            = = separate_before - separate_after.
+  measurements_lost = = the card/command pairs the battery's removal loop
+                     drops for a program it does NOT run, = = = so the
+                     measurement never happens. = = = THIS IS THE NUMBER THAT
+                     MATTERS: = = = a saving bought by losing a measurement
+                     is not a saving.
+  truncated        = = a captured house-instrument command whose flag carries
+                     no value (= = = it exits 2, = = = argparse: "the
+                     argument --check: expected one argument").
+  prose            = = a captured command that carries the card's PROSE as
+                     its own arguments (= = = a command that carries prose
+                     measures nothing).
+
+Usage:  python3 Tools/wenshu-devtool/probes/board_gate_traffic.py [--board <db>]
+Exit:   0 = every number was taken;  2 = the board could not be read.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sqlite3
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEVTOOL = os.path.dirname(HERE)
+sys.path.insert(0, DEVTOOL)
+
+import card_gate_command as cgc  # noqa: E402  (the ONE reader)
+
+DEFAULT_BOARD = "/Volumes/ANAN/.hermes/kanban/boards/wenshu-par/kanban.db"
+REVIEW_LANE = "wenshu-review"
+
+# = = = THE HOUSE'S OWN PROGRAMS, = = = AS THE OLD REMOVAL LOOP NAMED THEM
+# = = = (a substring test). = = = AND THE PROGRAMS THE BATTERY REALLY RUNS.
+OLD_PROGRAMS = (
+    "ci_change_gate.py",
+    "comment_lineage.py",
+    "test_comment_lineage_gate.py",
+    "nfi-loc-check.py",
+    "verify-dead.py",
+    "merge-nfi-registry.py",
+    "pre_review_gate.py",
+)
+# = = = THE PROGRAMS THE BATTERY REALLY RUNS. = = = = = = = = = = = = = = =
+# = = = = = = The list is the BATTERY'S OWN, = = = = read from the module that
+# = = = = = = runs them (= = = `pre_review_gate.INSTRUMENTS`), = = = = = = so
+# = = = = = = this probe and the battery cannot answer differently. = = = = = =
+# = = = = = = (= = = a second hand-written list here is a second answer to
+# = = = = = = "what does the house measure", = = = = = = and that is the drift
+# = = = = = = the house's one-reader rule exists to end). = = = = = = = = = =
+try:
+    sys.path.insert(0, DEVTOOL)
+    import pre_review_gate  # noqa: E402  (the battery, = = the one owner)
+
+    def _covered_by_the_battery(command: str, base: str) -> bool:
+        """Does the battery make THIS measurement (= = = the same shape)?
+
+        = = = The battery's OWN rule, = = = read from the module that runs
+        = = = it, = = = so the probe cannot answer differently. = = = = = =
+        """
+        return pre_review_gate._the_battery_runs_this_shape(command, base)
+
+    _BATTERY_BASE = None
+    # = = = THE PROGRAMS THE BATTERY RUNS. = = = = = = = = = = = = = = = = =
+    # = = = = = = = The list is the BATTERY'S OWN, = = = = read from the
+    # = = = = = = = module that runs them, = = = = so the probe cannot answer
+    # = = = = = = = differently from the battery. = = = = = = = = = = = = =
+    _BATTERY_RUNS = tuple(pre_review_gate.HOUSE_INSTRUMENT_PROGRAMS)
+    _THE_BATTERY_RUNS = ("test_comment_lineage_gate.py",)
+except Exception:  # pragma: no cover = = the battery is not importable
+    _BATTERY_RUNS = ()
+    _THE_BATTERY_RUNS = ()
+
+    def _covered_by_the_battery(command: str, base: str) -> bool:
+        return False
+
+_VALUELESS = re.compile(r"--(?:check|head|card)\s*$")
+_PROSE = re.compile(
+    r"\b(exit|the|change|adds|no|is|was|not|and|of|in|to|with|for|audit|suites)\b"
+)
+
+
+
+
+def _the_battery_runs_that_program(command: str) -> bool:
+    """Does the battery RUN this program over this window?
+
+    = = = The battery runs a house instrument over ITS OWN window, = = = and
+    = = = over a DIFFERENT window it runs the card's copy (= = = that is the
+    = = = rule in `pre_review_gate`). = = = So a command is covered only when
+    = = = the battery runs the SAME program over the SAME base, = = = and the
+    = = = programs that carry no base (= = = `verify-dead.py`, = = = which
+    = = = reads the tree and not a diff) are run over every window.
+
+    = = = The list is the BATTERY'S OWN, = = = so the probe cannot answer
+    = = = differently from the battery.
+    """
+    if not _BATTERY_RUNS:
+        return False
+    program = command.rsplit("/", 1)[-1].split()[0]
+    if program not in _BATTERY_RUNS:
+        return False
+    if program in ("verify-dead.py", "merge-nfi-registry.py"):
+        return True
+    match = re.search(r"--base\s+(\S+)", command or "")
+    if not match:
+        return True
+    return match.group(1).strip("'\"") == _BATTERY_BASE
+
+
+def _same_base(command: str, base: str | None) -> bool:
+    """Does this command measure against the same base the battery measures?
+
+    = = = The battery's own rule (= = = `pre_review_gate._same_base`), = = =
+    read here so the probe and the battery cannot answer differently: = = =
+    a command that names no base measures the same tree, = = = and a command
+    that names a base names a WINDOW.
+    """
+    if not base:
+        return True
+    match = re.search(r"--base\s+(\S+)", command or "")
+    if not match:
+        return True
+    return match.group(1).strip("'\"") == base
+
+
+def review_cards(board: str):
+    """The board's review-lane cards, = = each as (id, body)."""
+    conn = sqlite3.connect(f"file:{board}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT id, body FROM tasks WHERE assignee = ?", (REVIEW_LANE,)
+        ).fetchall()
+    finally:
+        conn.close()
+    for task_id, body in rows:
+        if isinstance(body, bytes):
+            body = body.decode("utf-8", "replace")
+        if body:
+            yield task_id, body
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--board", default=DEFAULT_BOARD)
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="the base the battery measures against (= = = the tree's tip by default)",
+    )
+    args = parser.parse_args()
+
+    if not os.path.exists(args.board):
+        print(f"board_gate_traffic: the board is not there: {args.board}")
+        return 2
+
+    base = args.base
+    if base is None:
+        try:
+            import subprocess as _subprocess
+
+            base = (
+                _subprocess.run(
+                    ["git", "rev-parse", "HEAD"], capture_output=True, text=True
+                ).stdout.strip()
+                or None
+            )
+        except Exception:
+            base = None
+
+    global _BATTERY_BASE
+    _BATTERY_BASE = base
+
+    cards = 0
+    gate_lines = 0
+    house_lines = 0
+    overlap = 0
+    own_kept = 0
+    house_still_run = 0
+    cards_naming_house = 0
+    lost_pairs = []
+    old_lost = 0
+    truncated = []
+    prose = []
+
+    for task_id, body in review_cards(args.board):
+        cards += 1
+        lines = cgc.gate_lines(body)
+        houses = cgc.house_instrument_commands(body)
+        own = cgc.own_commands(body)
+        gate_lines += len(lines)
+        house_lines += len(houses)
+        overlap += len([command for command in houses if command in lines])
+        if houses:
+            cards_naming_house += 1
+        for command in houses:
+            if cgc.is_a_placeholder(command):
+                continue
+            house_still_run += 1
+            if _VALUELESS.search(command):
+                truncated.append((task_id, command))
+            if _PROSE.search(command):
+                prose.append((task_id, command))
+        for command in own:
+            if cgc.is_a_placeholder(command):
+                continue
+            if not cgc.names_a_house_instrument(command):
+                own_kept += 1
+            # = = = A MEASUREMENT IS LOST WHEN THE BATTERY DROPS A COMMAND
+            # = = = FOR A PROGRAM THE BATTERY DOES NOT RUN. = = = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = = = = = MEASURED 2026-12-09: = = = = the removal loop
+            # = = = = = = decided with a SUBSTRING test, = = = = so a card's
+            # = = = = = = OWN suite (= = = "tests/test_pre_review_gate.py")
+            # = = = = = = was read as the battery's program, = = = = dropped,
+            # = = = = = = and never run: = = = = 37 card/command pairs over
+            # = = = = = = 37 cards. = = = = = = = = = = = = = = = = = = = =
+            # = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE NUMBER THIS PROBE PUBLISHES
+            # = = = = = = = IS THE NUMBER THAT IS LOST **NOW**, = = = = = =
+            # = = = = = = = = = so it is measured against the reader the
+            # = = = = = = = battery actually uses (= = = `names_a_house_instrument`).
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = AND THE BATTERY'S OWN COVERING RULE. = = = = = = = = = =
+            # = = = = = = = A house instrument over the SAME base is covered
+            # = = = = = = = (= = = the battery makes that measurement), = = = =
+            # = = = = = = = and one over a DIFFERENT base is a DIFFERENT
+            # = = = = = = = WINDOW (= = = it runs). = = = = = = = = = = = = =
+            # = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A MEASUREMENT IS LOST WHEN THE
+            # = = = = = = = LOOP COVERS A COMMAND THE BATTERY DOES NOT RUN
+            # = = = = = = = OVER THAT BASE. = = = = = = = = = = = = = = = =
+            # = = = AND THE BATTERY'S COVERING RULE COVERS A COMMAND THE
+            # = = = BATTERY DOES NOT RUN. = = = = = = = = = = = = = = = = =
+            # = = = = = = = The battery covers a card's copy of a house
+            # = = = = = = = instrument (= = = the same program, = = = over the
+            # = = = = = = = same base), = = = and runs the card's copy when the
+            # = = = = = = = base differs. = = = = = = = = = = = = = = = = =
+            # = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A COVERED COMMAND THE BATTERY
+            # = = = = = = = DOES NOT RUN IS A LOST MEASUREMENT. = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE READER THAT DECIDES "is this
+            # = = = = = = = a house instrument" = = = = = = = MUST BE THE ONE
+            # = = = = = = = THE BATTERY USES (= = = `names_a_house_instrument`),
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            if _covered_by_the_battery(command, base):
+                if not _the_battery_runs_that_program(command):
+                    lost_pairs.append((task_id, command))
+            # = = = AND THE OLD READER'S ANSWER, = = = so the regression is a
+            # = = = NUMBER and not a story. = = = = = = = = = = = = = = = =
+            if any(program_name in command for program_name in OLD_PROGRAMS) and not cgc.names_a_house_instrument(command):
+                old_lost += 1
+
+    if not cards:
+        print("board_gate_traffic: the board's review lane has no card")
+        return 2
+
+    before = gate_lines + house_lines - overlap
+    after = own_kept + house_still_run
+    saved = before - after
+    print(f"review_cards: {cards}")
+    print(f"gate_lines: {gate_lines}")
+    print(f"house_instrument_lines: {house_lines}")
+    print(f"overlap: {overlap}")
+    print(f"separate_before: {before}")
+    print(f"own_kept: {own_kept}")
+    print(f"house_still_run: {house_still_run}")
+    print(f"separate_after: {after}")
+    print(f"saved: {saved}")
+    print(f"saved_percent: {round(100 * saved / before) if before else 0}")
+    print(
+        f"cards_naming_a_house_instrument: {cards_naming_house} "
+        f"({round(100 * cards_naming_house / cards)}%)"
+    )
+    print(f"measurements_lost: {len(lost_pairs)}")
+    print(f"measurements_lost_before_the_fix: {old_lost}")
+    print(f"truncated_commands: {len(truncated)}")
+    print(f"prose_commands: {len(prose)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -130,6 +130,13 @@ swift Tools/wenshu-devtool/probes/segmented_control_selected_fill.swift
 #     and it exits 2 when it took no number)
 python3 Tools/wenshu-devtool/probes/seed_sample_rows.py --dry-run <library-dir>
 
+# 16b. The board's gate traffic (= the gate invocations the review lane's
+#     cards make, what the battery makes instead, how many measurements the
+#     change costs, and the captured commands whose flag carries no value or
+#     whose arguments carry the card's prose; READ-ONLY, and it exits 2 when
+#     the board could not be read)
+python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
+
 # 16. Whether the registry guard's row test races (= the pipe form's status
 #     vs the herestring form's, over a real pair of shas, plus the match
 #     position sweep and the writer-pattern isolation; the per-key STATUS

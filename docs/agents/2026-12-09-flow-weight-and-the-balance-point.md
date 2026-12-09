@@ -24,9 +24,9 @@ for the same measurement twice, = = and in a rule nobody could execute.
 | The house's gates | 19 rows in AGENTS.md §7, = = 49 python programs + 16 shell scripts behind them |
 | The review lane's gate calls | 4213, = = of which 963 (= = 22%) were an EXACT duplicate (= = the same command, the same arguments, the same session) |
 | Sessions that ran the battery | 94, = = of which 93 (= = 98%) ALSO ran one of the battery's own instruments by hand (= = 297 extra invocations) |
-| Review cards | 1169, = = of which 68% name a house instrument the battery already runs (= = 1887 duplicate invocations) |
+| Review cards | 1171, = = of which 61% name a house instrument the battery already runs (= = 2096 house-instrument lines, = = of which 258 are the same measurement and do not run again) |
 | The tool calls | median 197 per review session, = = p90 351, = = max 737; = = terminal = 82% of all of them |
-| The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = on either lane, = = across all four log rotations; = = 0 of 1169 cards names both axes |
+| The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = on either lane, = = across all four log rotations; = = 0 of the review lane's cards names both axes |
 | The three-round cap | it lived only in `sdlc-review`'s prose; = = 3 deliverables went over it (= = 6, = = 5 and 5 rounds), = = and the worst reached 12 |
 | Review-lane runs with no verdict | 2198 of 4023 (= = 55%) ended in `rate_limited` |
 
@@ -48,11 +48,19 @@ the machine, = = and so the reviewer ran it by hand. = = = = = = = = = = =
    instrument inside a code fence, = = with its arguments, = = and the
    program name matched whole (= = so a card's own test suite is not read as
    the battery's program).
-3. = = THE COVERAGE IS BY (PROGRAM, BASE). = = A house instrument over the
-   SAME window is covered and does not run again; = = one over a DIFFERENT
-   window is the only measurement of that window, = = so it RUNS. = = The
-   duplicate is REPORTED, = = never blocked, = = because the cards already
-   on the board wrote it that way.
+3. = = THE COVERAGE IS BY (PROGRAM, BASE, SHAPE). = = A house instrument over
+   the SAME window, = = with the SAME arguments, = = is covered and does not
+   run again; = = one over a DIFFERENT window is the only measurement of that
+   window, = = so it RUNS; = = and one with a DIFFERENT SHAPE (= = =
+   `verify-dead.py SomeFile.swift`, = = = which measures ONE file, = = = while
+   the battery's `verify-dead.py` measures the tree) = = = is a DIFFERENT
+   measurement, = = = so it RUNS too. = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE SHAPE IS THE
+   BATTERY'S OWN COMMANDS, = = = read from the module that runs them, = = =
+   = = = so the reader that decides "is this covered" and the battery that
+   = = = runs cannot answer differently. = = MEASURED 2026-12-09: = = = the
+   = = = rule without the shape dropped 300 card/command pairs over the
+   = = = = review lane. = = The duplicate is REPORTED, = = never blocked, = =
+   = = because the cards already on the board wrote it that way.
 4. = = THE THREE-ROUND CAP IS A GATE. = = `review_round_gate.py` counts the
    DISTINCT shas on a deliverable (= = a round is a TIP, = = not a card),
    = = and the same check runs at the FILING gate (= = = `ticket_tier.py
@@ -67,13 +75,39 @@ the machine, = = and so the reviewer ran it by hand. = = = = = = = = = = =
 ## The effect did not change
 
 = = = The battery still makes the same twelve measurements, = = on the same
-window, = = with the same verdicts. = = A replay over the board's 1169 review
-cards:
+window, = = with the same verdicts. = = A replay over the board's review
+cards, = = taken by the instrument the tree carries (= = =
+`Tools/wenshu-devtool/probes/board_gate_traffic.py`, = = = which prints every
+number below):
 
-- separate gate invocations: = = 4491 -> 1014 (= = 77% fewer)
+```bash
+python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
+```
+
+- review cards: = = 1171
+- separate gate invocations: = = 5058 -> 2804 (= = **45% fewer**)
+  (= = `separate_before` = = = gate lines + house-instrument lines - the
+  lines counted twice; = = `separate_after` = = = the cards' own commands the
+  battery still runs + the house instruments it runs itself)
 - measurements lost: = = **0**
-- house-instrument lines covered (= = same window, = = not run again): 456
-- house-instrument lines still run (= = different window, = = not dropped): 2088
+  (= = = a card/command pair the battery covers for a measurement it does not
+  make; = = = **37 before the fix below**, = = = and the probe prints both)
+- house-instrument lines covered (= = the same measurement, = = not run
+  again): 258
+- house-instrument lines still run (= = a different window or a different
+  shape, = = not dropped): 1999
+- captured commands whose flag carries no value (= = = they exit 2): 0
+  (= = = 78 before the fix below)
+
+⇒ ⇒ ⇒ ⇒ ⇒ AND THE FIGURES THAT WERE PUBLISHED BEFORE DID NOT REPRODUCE.
+= = = = = = MEASURED 2026-12-09 (the review lane's own re-derivation at the
+= = = = = = tip): = = = = = = "4491 -> 1014 (= = 77% fewer)" was 4539 -> 2718
+= = = = = = (= = = = = 14% fewer), = = = = = = "measurements lost: 0" was 37,
+= = = = = = and the board held 1171 review cards, = = = = = = not 1169. = = =
+= = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND EVERY NUMBER A RECORD PUBLISHES MUST BE
+= = = = = = RE-TAKABLE BY AN INSTRUMENT THE TREE CARRIES, = = = = = = so
+= = = = = = the measurement now lives in the probe above, = = = = = = and
+= = = = = = this record quotes what it prints. = = = = = = = = = = = = = = =
 
 ## What was verified
 

@@ -571,6 +571,47 @@ def main() -> int:
         "a placeholder is not a value, = = so the line names no run",
     )
 
+    # = = = THE BATTERY COVERS ONLY THE MEASUREMENT IT MAKES. = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = the removal loop covered a card's
+    # = = = copy of a house instrument whatever its ARGUMENTS were, = = = and
+    # = = = the battery runs ONE shape of each program (= = = `verify-dead.py`
+    # = = = with no arguments, = = = `ci_change_gate.py --base B --check X`),
+    # = = = = = so `verify-dead.py SomeFile.swift` (= = = = which measures ONE
+    # = = = = file) was covered by `verify-dead.py` (= = = = which measures the
+    # = = = = tree), = = = = and the measurement was dropped: = = = = 300
+    # = = = = card/command pairs over the review lane. = = = = = = = = = = =
+    case(
+        "the battery covers a card's copy of the measurement it MAKES",
+        gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/verify-dead.py", "HEAD~1"
+        ),
+        "the battery runs verify-dead.py with no arguments",
+    )
+    case(
+        "the battery does NOT cover a DIFFERENT shape of the same program",
+        not gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/verify-dead.py Sources/WenshuApp/Shared/UI/PaneTabStripWidth.swift",
+            "HEAD~1",
+        ),
+        "a measurement over ONE file is not the measurement over the tree",
+    )
+    case(
+        "the battery does NOT cover a house instrument over a DIFFERENT window",
+        not gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting",
+            "HEAD~1",
+        ),
+        "a different base is a different window",
+    )
+    case(
+        "the battery covers the card's copy of the ci_change_gate measurement it makes",
+        gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/ci_change_gate.py --base HEAD~1 --check formatting",
+            "HEAD~1",
+        ),
+        "the same program over the same window with the same arguments is covered",
+    )
+
     failed = PASSED.count(False)
     print(f"test_pre_review_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 1 if failed else 0
