@@ -315,7 +315,7 @@ HOUSE_INSTRUMENT = re.compile(
     r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
     r"|pre_review_gate)\.py"
     r"(?:[^\n`]*)?"
-    r"(?:\n[ \t]+[^\n`]*)?"
+    r"(?:\n[^\n`]*)?"
     r"|python3\s+(?:-m\s+)?[^\s\n]*test_comment_lineage_gate\.py(?:[^\n`]*)?",
     re.I,
 )
@@ -336,7 +336,18 @@ HOUSE_INSTRUMENT = re.compile(
 # = = = = ⇒ ⇒ ⇒ ⇒ AND A CONTINUATION THAT IS PROSE WITHOUT AN ARROW IS
 # = = = = = ALSO NOT PART OF THE COMMAND (= = it ends in a full stop, = =
 # = = = = = or it names a file, = = or it reads as a sentence). = = = = = =
-_RESULT_ARROW = re.compile(r"(?:->|=>|→|\|)")
+# = = = AND A COLON CARRIES THE RESULT TOO. = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09: = = = a card writes "… --base main: exit 0",
+# = = = = = the colon is the result's separator, = = = and the reader read
+# = = = the result as the command's arguments. = = = = = = = = = = = = = = =
+# = = = AND A COLON CARRIES THE RESULT TOO. = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09: = = = a card writes "… --base main: exit 0",
+# = = = = = the colon is the result's separator, = = = and the reader read
+# = = = the result as the command's arguments. = = = = = = = = = = = = = = =
+# = = = AND THE HOUSE'S OWN PARENTHESIS IS ONE TOO: = = = "… --base X (= =
+# = = = the new file's registry row)", = = = = = so the parenthetical is the
+# = = = result's separator. = = = = = = = = = = = = = = = = = = = = = = = =
+_RESULT_ARROW = re.compile(r"(?:->|=>|→|\||:)|\s\(=")
 
 
 def _is_command_text(text: str) -> bool:
@@ -381,7 +392,46 @@ def house_instrument_commands(body: str) -> list[str]:
     the change adds no unformatted line exit 0"), = = and a gate that runs
     that text measures nothing.
     """
-    found = _commands_in(gate_scope(body or "") + "\n" + (body or ""), HOUSE_INSTRUMENT)
+    # = = = THE RECOGNITION READER READS THE SAME SCOPE THE EXECUTION
+    # = = = READER READS. = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = the reader read the WHOLE body, = =
+    # = = = so a sentence that MENTIONS a house instrument in an inline
+    # = = = span (= = = "… `pre_review_gate.py --base 41b82a8fa` exits 1 on
+    # = = = the CJK audit") = = = was captured as a command, = = = and the
+    # = = = battery ran "… --base 41b82a8fa (= = rc 1, = = the CJK audit)".
+    # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = ⇒ ⇒ ⇒ ⇒ AND A READER THAT ANSWERS ABOUT A CARD'S PROSE IS A
+    # = = = = = = READER THAT READS THE CARD'S PROSE. = = = = = = = = = = =
+    # = = = AND ONLY A GATE LINE COUNTS. = = = = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = a card that has NO GATES section
+    # = = = falls back to the whole body, = = = and the body SAYS things
+    # = = = about the instruments (= = = "the row now names the house's own
+    # = = = audit: = = = `pre_review_gate.py --base 41b82a8fa` exits 1"), = =
+    # = = = and the reader captured the sentence's inline span as a command.
+    # = = = ⇒ ⇒ ⇒ ⇒ AND THE LINE READER ALREADY KNOWS WHICH LINE IS A GATE
+    # = = = = = = (= = = `is_gate_line`), = = = = = = so the command reader
+    # = = = = = = asks it. = = = = = = = = = = = = = = = = = = = = = = = =
+    scope = gate_scope(body or "")
+    found = []
+    lines = scope.split("\n")
+    for index, line in enumerate(lines):
+        if not is_gate_line(line):
+            continue
+        for command in _commands_in(line, HOUSE_INSTRUMENT):
+            # = = = A COMMAND MAY WRAP, = = = AND THE WRAP PUTS THE FLAG'S
+            # = = = VALUE ON THE NEXT LINE. = = = = = = = = = = = = = = = =
+            # = = = MEASURED 2026-12-09: = = = 50 board cards write it that
+            # = = = way, = = = and the reader stopped at the line break, = =
+            # = = = so the captured text was "… --check" (= = = no value) and
+            # = = = running that exits 2. = = = = = = = = = = = = = = = = =
+            # = = = ⇒ ⇒ ⇒ ⇒ AND A COMMAND THAT ENDS ON A FLAG WITH NO VALUE
+            # = = = = = = IS NOT FINISHED, = = = = = = so the next line's
+            # = = = = = = first words are its value. = = = = = = = = = = = =
+            while _ends_on_a_valueless_flag(command) and index + 1 < len(lines):
+                index += 1
+                command = _join_the_wrapped_value(command, lines[index])
+            if command not in found:
+                found.append(command)
     commands: list[str] = []
     for command in found:
         text = _is_command_text(command)
@@ -398,6 +448,41 @@ def house_instrument_commands(body: str) -> list[str]:
         if text not in commands:
             commands.append(text)
     return commands
+
+
+
+# = = = A FLAG WITH NO VALUE. = = = = = = = = = = = = = = = = = = = = = = =
+# = = = MEASURED 2026-12-09: = = = a card writes the command and puts the
+# = = = flag's VALUE on the next line, = = = and the reader stopped at the
+# = = = line break, = = = so the captured text was "… --check" (= = = the flag
+# = = = with no value), = = = and running that exits 2 (= = = argparse: "the
+# = = = argument --check: expected one argument"). = = = = = = = = = = = =
+_VALUELESS_FLAG = re.compile(r"(?:^|\s)--[a-z][a-z-]*$", re.I)
+
+
+def _ends_on_a_valueless_flag(command: str) -> bool:
+    """Does this command end on a flag that has NO value yet?
+
+    A flag with a value is "--base main", = = and a flag without one is
+    "--check", = = and the difference is the whole of the B2 defect: = =
+    the first runs, = = the second exits 2.
+    """
+    return bool(_VALUELESS_FLAG.search((command or "").rstrip()))
+
+
+def _join_the_wrapped_value(command: str, next_line: str) -> str:
+    """The command, with the next line's first words as its flag's value.
+
+    The next line is the card's own continuation, = = and only its first
+    words are the value (= = = the value ends at the first space, = = = at
+    the backtick, = = = or at the line's end).
+    """
+    text = (next_line or "").strip()
+    if not text:
+        return command
+    text = text.lstrip("`").strip()
+    value = text.split(" ")[0].split("`")[0]
+    return f"{command.rstrip()} {value}".strip()
 
 
 def names_a_house_instrument(command: str) -> bool:
@@ -535,8 +620,20 @@ def is_gate_line(line: str) -> bool:
         return False
     command = SWIFT_TEST.search(core)
     own = OWN_COMMAND.search(core)
-    if command is None and own is None:
+    house = HOUSE_INSTRUMENT.search(core)
+    if command is None and own is None and house is None:
         return False
+    if own is None and house is not None:
+        own = house
+    elif house is not None:
+        # = = = THE HOUSE'S OWN INSTRUMENT IS A GATE LINE TOO. = = = = = =
+        # = = = MEASURED 2026-12-09: = = = this reader asked only about a
+        # = = = Swift filter and a card's own test script, = = = so a card
+        # = = = whose gate IS a house instrument (= = = "ci_change_gate.py
+        # = = = --base main --check formatting") = = = read as a line with
+        # = = = no gate on it. = = = ⇒ ⇒ ⇒ ⇒ AND ONE READER ANSWERS ABOUT
+        # = = = = = = EVERY GATE FORM. = = = = = = = = = = = = = = = = = =
+        own = own if own is not None else house
     index = command.start() if command is not None else (own.start() if own is not None else 0)
     before = core[:index].rstrip()
     if before == "":

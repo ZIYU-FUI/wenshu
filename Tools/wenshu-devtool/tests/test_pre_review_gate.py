@@ -527,6 +527,50 @@ def main() -> int:
         "a placeholder must not be run as a gate",
     )
 
+    case(
+        "a WRAPPED command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   -> nfi-loc-check: 1 row checked, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the arrow alone must end the command",
+    )
+    case(
+        "a WRAPPED command's PROSE on the next line is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   = = the new file's registry row and its LOC cell`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the house's own parenthesis is the result's separator",
+    )
+    case(
+        "a PROSE line that mentions an instrument is not a gate line",
+        cgc.house_instrument_commands(
+            "the row now names the house's own audit: = = `pre_review_gate.py "
+            "--base 41b82a8fa` exits 1 on the CJK audit"
+        )
+        == [],
+        "a sentence about the instrument is not the instrument",
+    )
+    case(
+        "the NEXT command on a wrapped line is not part of this command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components\n"
+            "   bash Tools/wenshu-devtool/tests/test_nfi_registry.sh`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a second command must not be read as this one's arguments",
+    )
+    case(
+        "a command with a PLACEHOLDER is not a house instrument",
+        not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <a card>"
+        ),
+        "a placeholder is not a value, = = so the line names no run",
+    )
+
     failed = PASSED.count(False)
     print(f"test_pre_review_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 1 if failed else 0
