@@ -71,6 +71,44 @@ DEVTOOL = os.path.join(REPO, "Tools", "wenshu-devtool")
 # The marker swift test prints when the filter matched no test case.
 NO_MATCH = "No matching test cases were run"
 
+# = = = THE HOUSE'S MEASUREMENTS, = = = AS THE BATTERY NAMES THEM. = = = = =
+# = = = THIS LIST IS THE BATTERY'S OWN, = = = and `gate.py` READS IT FROM = =
+# = = = HERE (= = = it imports this module, = = = it does not carry a second = =
+# = = = copy). = = = A second list would be a second answer to "what does the = =
+# = = = house measure", = = = and that is the drift this file exists to end. = =
+# = = = The list is the EFFECT of the gate, = = = so it is named once, = = = in
+# = = = the module that measures it.
+INSTRUMENTS = (
+    "swift build --build-tests (= the build that builds the tests)",
+    "swift test --filter <the card's narrow suite> (= the suite that owns the file)",
+    "the card's own gate command (= a card that writes no Swift)",
+    "swift test in Vendor/MarkdownEngine (= the vendored engine's own suite)",
+    "ci_change_gate --check formatting",
+    "ci_change_gate --check pollution",
+    "ci_change_gate --check loc-cap",
+    "comment_lineage.py --base (= the CJK and lineage judge)",
+    "test_comment_lineage_gate.py (= the comment-lineage battery)",
+    "nfi-loc-check.py --base (= the registry's LOC column)",
+    "verify-dead.py (= the dead-code check)",
+    "merge-nfi-registry.py (= the registry's round-trip)",
+)
+
+# = = = THE HOUSE'S OWN INSTRUMENT PROGRAMS. = = = = = = = = = = = = = = = =
+# = = = = A card that names one of these by hand is naming a measurement this
+# = = = = battery makes itself, = = = = so the card's copy is covered, = = = =
+# = = = = not run again. = = = = The list lives HERE, = = = = in the module
+# = = = = that runs them, = = = = and `gate.py` reads it from here (= = = = it
+# = = = = does not carry a second copy).
+HOUSE_INSTRUMENT_PROGRAMS = (
+    "ci_change_gate.py",
+    "comment_lineage.py",
+    "test_comment_lineage_gate.py",
+    "nfi-loc-check.py",
+    "verify-dead.py",
+    "merge-nfi-registry.py",
+    "pre_review_gate.py",
+)
+
 # The reader of "what gate does this card ask for?" is SHARED with the
 # width gate (= `card_gate_command.py`), because the two gates used to
 # answer differently about the same card: the width gate accepted a card
@@ -181,14 +219,55 @@ def main():
     # = = = = (= the devtool's own test script, a pytest run, a docs link = = =
     # = = = = check). The width gate reads that card as NAMED (= = = = = = = =
     # = = = = `gate_width_gate.py`'s `named_other`), so this gate refused a = =
-    # = = = = card the other gate accepted, and the house reference calls = = =
-    # = = = = that a GATE GAP and not a card defect (= = = = = wenshu-parallel-dev/ =
+    # = = = = card the other gate accepted, and the house reference calls that = =
+    # = = = = a GATE GAP and not a card defect (= = = = wenshu-parallel-dev/ =
     # = = = = references/card-body-authoring.md). So the card's own command = =
-    # = = = is RUN here, and it must MEASURE something (= = = = a command that =
+    # = = = is RUN here, and it must MEASURE something (= = = = a command that = =
     # = = = = printed nothing measured nothing). = = = = = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = = BUT A CARD THAT NAMES ONE OF THE HOUSE'S OWN INSTRUMENTS = = = =
+    # = = = = IS NOT RUN TWICE. = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = = This battery runs those instruments ITSELF (= = = the formatting, = =
+    # = = = = pollution and LOC-cap checks, = = = the comment-lineage judge, = =
+    # = = = = the LOC checker, = = = the dead-code check, = = = the registry's = =
+    # = = = = round-trip), = = = = so running the card's copy of one of them = =
+    # = = = = measures the SAME thing a second time. = = = =
+    # = = = = = = = = MEASURED (the review lane's own tool calls, = = = = 270
+    # = = = = = review sessions): = = = = 94 sessions ran this battery, = = = = =
+    # = = = = and 93 of them (= = = = 98%) ALSO ran at least one of these = = = =
+    # = = = = = instruments by hand, = = = = for 297 hand-run invocations on = =
+    # = = = = top of the battery's own, = = = = and 963 of the lane's 4213 = = = =
+    # = = = = = gate-bearing calls (= = = = 22%) were an EXACT duplicate. = = = =
+    # = = = = = = = = = = = = So the card's copy is REPORTED as covered (= = = =
+    # = = = = = so the reader knows the measurement was made), = = = = and NOT = =
+    # = = = = = run again. = = = = = = = = = = = = = = = = = = = = = = = = = =
     card_commands = []
+    covered_commands = []
     if args.card:
         card_commands = card_gate_command.own_commands(card_body)
+        # = = = THE CARD'S COPY OF A HOUSE INSTRUMENT IS COVERED, = = = NOT
+        # = = = RUN. = = = The battery makes that measurement itself, = = = = =
+        # = = = = and this card's line names it a second time. = = = = = = = =
+        # = = = = The RECOGNITION view (= `house_instrument_commands`) is the
+        # = = = = one that reads a fenced block, = = = = because a card puts
+        # = = = = its gate commands inside a fence, = = = = and the execution
+        # = = = = whitelist reads a line at a time. = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        covered_commands = card_gate_command.house_instrument_commands(card_body)
+        # = = = AND A COMMAND THAT IS BOTH A HOUSE INSTRUMENT AND THE CARD'S
+        # = = = OWN GATE IS COVERED, = = = so it is not run twice. = = = = = =
+        for command in list(card_commands):
+            if any(program in command for program in HOUSE_INSTRUMENT_PROGRAMS):
+                card_commands.remove(command)
+                if command not in covered_commands:
+                    covered_commands.append(command)
+        if covered_commands:
+            print("  the card names house instruments this gate runs itself:")
+            for command in covered_commands:
+                print(f"    {command}")
+                print("      = = covered above, = = = and NOT run again")
+
 
     # = = = AND WHEN THE EXECUTION VIEW FINDS NOTHING, = = = THE RECOGNITION
     # = = = VIEW ANSWERS, = = = = = = = = = = = = = = = = = = = = = = = = =

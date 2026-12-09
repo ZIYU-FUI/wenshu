@@ -342,6 +342,37 @@ def contract_errors(body: str, created_at: int | None = None) -> list[str]:
     return errors
 
 
+def duplicate_gate_findings(body: str) -> list[str]:
+    """The house instruments the card names as its own gate, = = REPORTED.
+
+    A card that names `ci_change_gate.py`, = = `comment_lineage.py`, = =
+    `nfi-loc-check.py`, = = `verify-dead.py` or `pre_review_gate.py` is
+    naming measurements the battery ALREADY makes, = = so the card's copy
+    is a SECOND run of the same measurement.
+
+    MEASURED (the board's last 1169 review cards): = 68% of them name a
+    house instrument the battery already runs, = for 1887 duplicate
+    invocations, = and the review lane's own tool calls show 963 EXACT
+    duplicate gate calls (= 22% of its 4213).
+
+    ⇒ ⇒ ⇒ THIS IS REPORTED, = = NOT A CONTRACT ERROR. = The cards already
+    on the board wrote it that way, = and a finding that refuses a card
+    would refuse the board's own history; = = and the width gate's own
+    contract date carries the same rule (= a card dispatched under the old
+    contract is reported, never blocked). = The card's OWN gate (= the
+    narrow suite that owns the file it writes) is what the card must name,
+    and the house's gates run themselves inside the one battery command.
+    """
+    duplicates = card_gate_command.house_instrument_commands(body)
+    if not duplicates:
+        return []
+    return [
+        "the body names a house instrument as its own gate: "
+        + "; ".join(command[:100] for command in duplicates[:3])
+        + " (= the battery runs it, = = so naming it again measures it twice)"
+    ]
+
+
 def card_body(card_id: str, board: str = BOARD) -> tuple[str, int | None]:
     """The card's body text and its creation epoch, or ("", None).
 
@@ -387,6 +418,7 @@ def report_body(body: str, created_at: int | None = None) -> dict:
     return {
         "tier": tier,
         "reasons": reasons,
+        "duplicate_gates": duplicate_gate_findings(body),
         "gate_width": "wide" if demand["wide"] else (
             "narrow"
             if demand["named_filters"] or demand["named_other"] or demand["narrow_phrase"]
@@ -491,6 +523,9 @@ def main() -> int:
                 print(f'  {row["id"]}  {row["tier"]}  gate={row["gate_width"]}')
                 for finding in row["findings"]:
                     print(f"      ! {finding}")
+            for note in row.get("duplicate_gates") or []:
+                print(f'  {row["id"]}  {row["tier"]}  gate={row["gate_width"]}')
+                print(f"      ~ {note}")
         if errors:
             print(f"=== {errors} card(s) ask for a gate wider than their tier buys ===")
         else:

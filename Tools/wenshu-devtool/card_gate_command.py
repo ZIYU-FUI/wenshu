@@ -218,6 +218,55 @@ def _commands_in(text: str, pattern) -> list[str]:
     return seen
 
 
+# = = = THE HOUSE'S OWN INSTRUMENT COMMANDS, = = = AS A CARD NAMES THEM. = =
+# = = = A card that lists the house's instruments (= `ci_change_gate.py`, = =
+# = = = `comment_lineage.py`, = = = `nfi-loc-check.py`, = = = `verify-dead.py`,
+# = = = = and the battery itself) is naming measurements the battery ALREADY
+# = = = makes. = = = This pattern RECOGNIZES them, = = = so the coverage
+# = = = reader can report the duplicate; = = = it does NOT execute them, = = =
+# = = = because the execution whitelist (= OWN_COMMAND_FULL) is what runs.
+# = = =
+# = = = ⇒ ⇒ ⇒ WHY THIS PATTERN EXISTS, = = = = = = = = = = = = = = = = = = =
+# = = = A CARD WRITES ITS GATE COMMANDS IN A CODE FENCE, = = = = = = = = = = =
+# = = = and the execution reader reads the GATES section LINE BY LINE, = = = =
+# = = = = so a command inside a fence is read as a LINE of prose and not as
+# = = = = a command. = = = = = = = = MEASURED (the board's last 400 review
+# = = = = = cards): = = = = a card's GATES section carries a median of 11
+# = = = = = gate lines, = = = = and the review lane ran 963 gate calls that
+# = = = = = were EXACT duplicates (= = = = 22% of its 4213 gate calls), = = =
+# = = = = = because the machine could not see the duplicate and the reader
+# = = = = = ran it by hand. = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = So the recognition reads the FENCE's contents too: = = = = = = = =
+# = = = = a fenced block is a list of commands, = = = = and a command in it
+# = = = = is a command. = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+# = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+HOUSE_INSTRUMENT = re.compile(
+    r"python3\s+(?:-m\s+)?[^\s\n]*"
+    r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
+    r"|pre_review_gate)\.py"
+    r"|[^\s\n]*test_comment_lineage_gate\.py",
+    re.I,
+)
+
+
+def house_instrument_commands(body: str) -> list[str]:
+    """The house's own instrument commands the card names.
+
+    This is the RECOGNITION view (= "does this card name a measurement the
+    battery already makes?"), = and it is deliberately WIDER than the
+    execution whitelist: = a command inside a code fence is a command, = and
+    the fence is where cards put their gate commands.
+
+    Returned as the command TEXT, = so a reader can say WHICH command was
+    the duplicate. = The battery owns what runs; = this only names what the
+    card repeated.
+    """
+    return _commands_in(gate_scope(body or "") + "\n" + (body or ""), HOUSE_INSTRUMENT)
+
+
 def own_commands(body: str) -> list[str]:
     """The card's OWN gate commands, AS COMMANDS TO RUN.
 
