@@ -1492,10 +1492,43 @@ def report(card: dict) -> dict:
         "sections_max": contract["sections_max"],
         "gate": contract["gate"],
         "gate_width": gate_width(body),
-        "findings": find_errors(card),
+        "findings": find_errors(card) + round_cap_findings(card),
         "errors": find_contract_errors(card),
     }
 
+
+def round_cap_findings(card: dict) -> list[str]:
+    """The finding a review card gets when its deliverable spent its rounds.
+
+    = = = THE CAP IS READ HERE, = = = AT THE MOMENT THE CARD IS FILED. = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = The card's creator runs `ticket_tier.py --body <body>` before it
+    = = = = creates the card (= = = the documented pre-flight), = = = and that
+    = = = = is the cheapest moment to stop a fourth round: = = = = a card
+    = = = = that has not been created costs nothing, = = = = and a card that
+    = = = = has been created consumes a dispatch. = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = The rule lives in `review_round_gate.py` (= = the one reader of
+    = = = = "how many rounds has this deliverable spent"), = = = and this
+    = = = = function asks it. = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    if str(card.get("assignee") or "") != "wenshu-review":
+        return []
+    try:
+        import review_round_gate  # noqa: E402  (the one reader of the rounds)
+    except Exception:
+        return []
+    verdict = review_round_gate.rounds_spent_for(card)
+    if verdict is None:
+        return []
+    spent, cap = verdict
+    if spent + 1 <= cap:
+        return []
+    return [
+        f"this deliverable has spent {spent} review rounds (= the cap is {cap}): "
+        f"the next round must end in approved / escalate / block(=needs_input), "
+        f"and a fourth wording round on the same finding is refused"
+    ]
 
 def print_card(row: dict) -> None:
     print(f"  {row['id']}  {row['tier']} ({row['label']})  {row['title']}")

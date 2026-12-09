@@ -128,6 +128,46 @@ def main() -> int:
         f"branch={over['branch']} siblings={len(over['siblings'])}",
     )
 
+    # CASE 7: a card that NAMES its own earlier rounds is read from that.
+    named_body = (
+        "## WHAT TO BUILD\n\n"
+        "A verdict on `aaaa1111` (branch `wt/named`). = = = This is the FIFTH "
+        "card for this document, = = = and the four before it are all "
+        "ARCHIVED: = = = `t_aaa11111` (= = = one), = = = `t_bbb22222` "
+        "(= = = two), = = = `t_ccc33333` (= = = three), = = = `t_ddd44444` "
+        "(= = = four).\n\n"
+        "## GATES\n\n"
+        "swift test --filter 'Whatever'\n"
+    )
+    named = {
+        "id": "t_named",
+        "title": "WHAT TO BUILD",
+        "body": named_body,
+        "assignee": "wenshu-review",
+    }
+    case(
+        "a card that names its earlier rounds is read from that",
+        gate.named_prior_cards(named) == 4,
+        f"named={gate.named_prior_cards(named)}",
+    )
+    case(
+        "and that card is OVER the cap (= = 4 spent, = = cap 3)",
+        gate.rounds_spent_for(named) == (4, 3),
+        f"{gate.rounds_spent_for(named)}",
+    )
+    fresh_body = "## WHAT TO BUILD\n\nA verdict on `bbbb2222`: a first card.\n"
+    fresh = {
+        "id": "t_fresh_named",
+        "title": "WHAT TO BUILD",
+        "body": fresh_body,
+        "assignee": "wenshu-review",
+    }
+    case(
+        "a card that names no earlier round reads zero",
+        gate.named_prior_cards(fresh) in (0, None),
+        f"named={gate.named_prior_cards(fresh)}",
+    )
+
     print(f"test_review_round_gate: {PASSED.count(True)}/{len(PASSED)} cases passed")
     return 0 if all(PASSED) else 1
 

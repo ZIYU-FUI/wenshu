@@ -71,8 +71,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import board_read  # noqa: E402  (sibling module, same directory)
 
-# The board this tool reads when the caller names none.
-BOARD = "wenshu-par"
+# The board this tool reads when the caller names none. = The slug comes
+# from `product_lines`, = the one reader the rest of the devtool uses, = so
+# a tool that hardcodes a board reads a DIFFERENT board than the gate
+# beside it. = (`product_lines.product_lines` also knows the house rule
+# that no tool hardcodes a slug, = = and `test_product_lines.py` checks it.)
+import product_lines  # noqa: E402  (sibling module, same directory)
+
+BOARD = product_lines.DEFAULT_BOARD
 
 # The number of review rounds ONE deliverable gets. = The third round's
 # verdict ends the loop (= approved, = escalate, = or block), = and the
@@ -135,10 +141,77 @@ def subject_of(title: str, body: str) -> str:
 
 
 def deliverable_key(card: dict) -> tuple[str, str]:
-    """The (branch, subject) pair that names one deliverable."""
+    """The (branch, subject) pair that names one deliverable.
+
+    = = = THE BRANCH COMES FROM THE BODY, = = = BECAUSE A DRAFT HAS NO
+    = = = ROW. = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = The board's cards carry a `branch_name` column, = = = but a draft
+    = = = = (= = = the body file a creator runs the pre-flight on) = = = has
+    = = = = none, = = = and its title is read from the body as well, = = = so
+    = = = = a draft's title is the body's first heading (= = = "WHAT TO
+    = = = = BUILD"), = = = which names no subject. = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = The body DOES carry the branch (= = = "A verdict on `<sha>`
+    = = = = (branch `wt/...`)"), = = = and it carries it in every round of
+    = = = = the same deliverable, = = = so the body is where the identity
+    = = = = lives. = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    body = card.get("body")
+    if isinstance(body, (bytes, bytearray)):
+        body = body.decode("utf-8", "replace")
+    body = body or ""
     branch = str(card.get("branch_name") or "")
-    subject = subject_of(str(card.get("title") or ""), str(card.get("body") or ""))
+    if not branch:
+        branch = branch_in_body(body)
+    subject = subject_of(str(card.get("title") or ""), body)
+    # = = = A DRAFT'S TITLE IS ITS BODY'S FIRST HEADING, = = = AND A
+    # = = = HEADING NAMES NO SUBJECT. = = = = = = = = = = = = = = = = = =
+    # = = = So a draft falls back to the body's own subject sentence, = = =
+    # = = = and a card ON the board keeps its title's subject (= = = which
+    # = = = every round of one deliverable repeats in the same words). = = = =
+    # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    if not subject or subject == "(no subject)":
+        subject = subject_in_body(body)
     return (branch, subject)
+
+
+# A branch name in the body: = the `wt/...` or `feature/...` form the
+# cards carry, = and the first one the body names.
+BRANCH_IN_BODY = re.compile(r"\b((?:wt|feature|fix|hotfix)/[A-Za-z0-9._/-]+)")
+
+
+def branch_in_body(body: str) -> str:
+    """The branch a card body names, = or the empty string."""
+    match = BRANCH_IN_BODY.search(body or "")
+    return match.group(1) if match else ""
+
+
+# A subject in the body: = the sentence after the sha, = which every round
+# of the same deliverable repeats in the same words.
+SUBJECT_IN_BODY = re.compile(
+    r"^##\s*WHAT TO BUILD\b\s*\n+(.*?)(?=^##\s|\Z)", re.M | re.S | re.I
+)
+
+
+def subject_in_body(body: str) -> str:
+    """The subject a card body names, = or the empty string.
+
+    The body's own heading is "WHAT TO BUILD", = and the text under it
+    starts with the sha, = so the subject is what follows the sha. = Every
+    round of one deliverable repeats that subject, = which is what makes
+    the subject the identity.
+    """
+    match = SUBJECT_IN_BODY.search(body or "")
+    if not match:
+        return ""
+    text = match.group(1)
+    text = HEX.sub(" ", text, count=1)
+    text = BRANCH_IN_BODY.sub(" ", text)
+    text = re.sub(r"[`*_#]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip().lower()
+    # The first sentence, = which is where the subject lives.
+    sentence = re.split(r"(?<=[.!?])\s", text)[0]
+    return sentence[:160] or ""
 
 
 def rounds_of(cards: list[dict]) -> dict[tuple[str, str], list[dict]]:
@@ -228,6 +301,96 @@ def card_from_body(body_path: str, board: str = BOARD) -> tuple[dict | None, lis
         {"id": body_path, "title": "", "body": body, "branch_name": None, "assignee": "wenshu-review"},
         every,
     )
+
+
+def named_prior_cards(card: dict) -> int | None:
+    """The earlier rounds a card's body names, = or None when it names none.
+
+    A later round's body says which rounds came before it, = = and the
+    sentence that says so carries the card ids: = = "This is the FIFTH card
+    for this document, = = and the four before it are all ARCHIVED: = = =
+    `t_a8463162` (= = = ...), = = = `t_20587cce` (= = = ...)". = = The count
+    is the number of those ids, = = which is what the author wrote down.
+
+    A card that names no earlier round returns None, = = so the caller
+    falls back to reading the board. = = A card that says "the FIRST card"
+    or "round 1" names none, = = and it returns 0.
+    """
+    body = card.get("body")
+    if isinstance(body, (bytes, bytearray)):
+        body = body.decode("utf-8", "replace")
+    body = body or ""
+    segment = ""
+    match = SUBJECT_SECTION.search(body)
+    if match:
+        segment = match.group(1)
+    else:
+        segment = body
+
+    # The round ordinal the body states, = = when it states one. = = "the
+    # FIFTH card" and "round 4" both name the round this card IS.
+    ordinal = None
+    words = {
+        "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
+        "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
+    }
+    for word, value in words.items():
+        if re.search(rf"\b{word}\b\s+card\b", segment, re.I):
+            ordinal = value
+            break
+    if ordinal is None:
+        match = re.search(r"\bround\s+(\d+)\b", segment, re.I)
+        if match:
+            ordinal = int(match.group(1))
+
+    # The card ids the body names, = = which are the earlier rounds.
+    ids = set(re.findall(r"\bt_[0-9a-f]{8}\b", segment))
+    if ordinal is not None:
+        # The ids named are the earlier rounds, = = and the ordinal says how
+        # = = many rounds there are in all (= = = this one included). = = So
+        # = = the spent rounds are the ordinal minus one. = = = = = = = = =
+        spent = max(ordinal - 1, 0)
+        # The named ids are a floor: = = a body that names more rounds than
+        # = = its ordinal claims is read by the LARGER number, = = because a
+        # = = card that undercounts its own history underprices the loop.
+        return max(spent, len(ids))
+    if ids:
+        return len(ids)
+    return None
+
+
+def rounds_spent_for(card: dict, board: str = BOARD) -> tuple[int, int] | None:
+    """The rounds this card's deliverable has spent, = and the cap.
+
+    = = = A CARD NAMES ITS OWN EARLIER ROUNDS. = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    A later round's body names the cards before it (= = = "This is the
+    FIFTH card for this document, = = = and the four before it are all
+    ARCHIVED: = = = `t_a8463162` (= = = ...), = = = `t_20587cce` (= = = ...),
+    = = = ..."), = = = and that list IS the round count. = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    So this reader takes the NAMED cards first, = = = and it is exact: = = =
+    = = = the author wrote down which rounds came before. = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    named = named_prior_cards(card)
+    if named is not None:
+        return named, ROUND_CAP
+
+    every = board_read.file_cards(board, include_archived=True)
+    if every is None:
+        return None
+    key = deliverable_key(card)
+    siblings = [
+        other
+        for other in every
+        if str(other.get("assignee") or "") == "wenshu-review"
+        and deliverable_key(other) == key
+    ]
+    others = [c for c in siblings if c.get("id") != card.get("id")]
+    distinct = {card_sha(c) or f"card:{c.get('id')}" for c in others}
+    return len(distinct), ROUND_CAP
 
 
 def main() -> int:
