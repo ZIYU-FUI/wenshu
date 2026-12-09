@@ -264,6 +264,29 @@ def main():
     covered_commands = []
     if args.card:
         card_commands = card_gate_command.own_commands(card_body)
+        # = = = A COMMAND WITH A PLACEHOLDER IS NOT A COMMAND, = = = AND IT
+        # = = = IS NOT A HOUSE INSTRUMENT EITHER. = = = = = = = = = = = = =
+        # = = = MEASURED 2026-12-09: = = = a card writes the SHAPE of its
+        # = = = gate (= = = "… --card <a card naming a filter that matches
+        # = = = nothing>"), = = = and the battery read it as a house
+        # = = = instrument, = = = and reported it as "covered above", = = =
+        # = = = and the card's own gate was never measured. = = = = = = = =
+        # = = = ⇒ ⇒ ⇒ ⇒ SO THE PLACEHOLDER IS TAKEN OUT FIRST, = = = = = =
+        # = = = = = = = because a line that names no runnable command names
+        # = = = = = no gate, = = = = = and the battery says so below. = = =
+        placeholders = [
+            command for command in card_commands
+            if card_gate_command.is_a_placeholder(command)
+        ]
+        if placeholders:
+            print("  the card names a gate with a PLACEHOLDER (= = = not a command to run):")
+            for command in placeholders:
+                print(f"    {command}")
+                print("      = = skipped, = = because a placeholder is not a value")
+            card_commands = [
+                command for command in card_commands
+                if command not in placeholders
+            ]
         # = = = THE CARD'S COPY OF A HOUSE INSTRUMENT IS COVERED, = = = NOT
         # = = = RUN. = = = The battery makes that measurement itself, = = = = =
         # = = = = and this card's line names it a second time. = = = = = = = =
@@ -306,10 +329,22 @@ def main():
                         covered_commands.append(command)
         # = = = AND A CARD THAT NAMES A HOUSE INSTRUMENT WITH A DIFFERENT
         # = = = BASE IS REPORTED AS ITS OWN GATE, = = = so it still runs.
+        # = = = AND A CARD THAT NAMES A HOUSE INSTRUMENT WITH A DIFFERENT
+        # = = = BASE IS REPORTED AS ITS OWN GATE, = = = so it still runs.
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = ⇒ ⇒ ⇒ ⇒ AND THE TEXT THAT RUNS IS THE EXECUTION READER'S
+        # = = = = = = TEXT, = = = NOT THE RECOGNITION READER'S. = = = = = =
+        # = = = = = = = MEASURED 2026-12-09: = = = the recognition reader's
+        # = = = = = = = tail stops at a line break, = = = so the text it
+        # = = = = = = = captured was "… --check" (= = = the flag with no
+        # = = = = = = = value), = = = and running that exits 2. = = = = = = =
+        # = = = = = = = 22 distinct captured commands exit non-zero, = = = =
+        # = = = = = = = over 85 card-occurrences in 79 cards. = = = = = = = =
         different_base = [
             command
-            for command in covered_commands
-            if not _same_base(command, args.base)
+            for command in card_commands
+            if card_gate_command.names_a_house_instrument(command)
+            and not _same_base(command, args.base)
         ]
         if different_base:
             print("  the card names a house instrument at a DIFFERENT base:")

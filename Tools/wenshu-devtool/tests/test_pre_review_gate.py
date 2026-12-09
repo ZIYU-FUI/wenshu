@@ -93,6 +93,56 @@ def _removal_loop_keeps(command: str) -> bool:
     return command in printed or "the card's own gate" in printed
 
 
+
+def _battery_skips_the_placeholder() -> bool:
+    """Does the battery skip a placeholder command (= = and print that it did)?
+
+    The arm reads the battery's OWN output, = = because the rule is that a
+    skip is REPORTED: = = a silent skip is a hole. = = So the arm needs both
+    halves: = = the placeholder command was not run, = = and the battery
+    named it.
+    """
+    card = (
+        "## GATES\n\n"
+        "- `python3 Tools/wenshu-devtool/pre_review_gate.py --base HEAD~1 "
+        "--card <a card naming a filter>`\n"
+    )
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+        handle.write(card)
+        path = handle.name
+    real_sh, real_argv = vars(gate)["sh"], sys.argv
+    buf = io.StringIO()
+
+    def _stub(inner_command, cwd=None):
+        if inner_command == "git status --porcelain":
+            return 0, ""
+        return 0, "Build complete!"
+
+    try:
+        vars(gate)["sh"] = _stub
+        sys.argv = ["pre_review_gate.py", "--card", path, "--base", "HEAD~1"]
+        with contextlib.redirect_stdout(buf):
+            gate.main()
+    finally:
+        vars(gate)["sh"], sys.argv = real_sh, real_argv
+        os.unlink(path)
+    printed = buf.getvalue()
+    # = = = the placeholder must be NAMED as skipped, = = = and it must not
+    # = = = appear among the commands the battery RAN.
+    named = "PLACEHOLDER" in printed
+    ran_it = any(
+        line.startswith("  the card's own gate (") and "<a card naming a filter>" in line
+        for line in printed.splitlines()
+    )
+    covered = any(
+        "<a card naming a filter>" in line and "covered above" in printed
+        for line in printed.splitlines()
+    )
+    return named and not ran_it and not covered
+
+
 PASSED: list[bool] = []
 
 
@@ -445,6 +495,36 @@ def main() -> int:
         )
         == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
         "a second command must not be read as this one's arguments",
+    )
+
+    # = = = A PLACEHOLDER IS NOT A COMMAND. = = = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = a card writes its gate with a
+    # = = = placeholder where a value goes, = = = and the battery ran it,
+    # = = = and the shell's syntax error became a failed gate. = = = = = = =
+    case(
+        "a command with a PLACEHOLDER is recognised as a placeholder",
+        cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <a card naming a filter>"
+        )
+        and cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <card>"
+        ),
+        "a placeholder must be recognised",
+    )
+    case(
+        "a command WITHOUT a placeholder is not one",
+        not cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card card.md"
+        )
+        and not cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/tests/test_gate.py"
+        ),
+        "a real command must not be read as a placeholder",
+    )
+    case(
+        "the battery SKIPS a placeholder command (= = and says so)",
+        _battery_skips_the_placeholder(),
+        "a placeholder must not be run as a gate",
     )
 
     failed = PASSED.count(False)

@@ -110,9 +110,29 @@ OWN_COMMAND = re.compile(
 # a line break here too, and `_commands_in` collapses the wrap into one
 # space (= a command is run, and a command with a newline in it is two
 # commands).
+# = = = THE HOUSE'S OWN INSTRUMENTS ARE RUNNABLE TOO. = = = = = = = = = = =
+# = = = MEASURED 2026-12-09 (the review lane's board-wide measurement): = =
+# = = = the EXECUTION whitelist knew only `tests?/test_*.py`, = = so the
+# = = = battery took a house instrument's text from the RECOGNITION reader
+# = = = (= = which reads a fenced block, = = = and whose tail stops at a
+# = = = line break), = = = and RAN that truncated text. = = = 22 distinct
+# = = = captured commands exit non-zero, = = = over 85 card-occurrences in
+# = = = 79 cards. = = = ⇒ ⇒ ⇒ ⇒ AND THE RECOGNITION VIEW'S JOB IS TO NAME
+# = = = = = = THE DUPLICATE (= = = its own docstring: = = = "this only names
+# = = = = = = what the card repeated"), = = = = so the text a gate RUNS must
+# = = = = = = come from the EXECUTION reader. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE HOUSE'S
+# = = = = = = INSTRUMENTS ARE IN THE EXECUTION WHITELIST, = = = = = = = = =
+# = = = = = = and the two readers read the same line the same way. = = = =
+_HOUSE_PATH = (
+    r"[^\s\n]*/"
+    r"(?:ci_change_gate|comment_lineage|nfi-loc-check|verify-dead|merge-nfi-registry"
+    r"|pre_review_gate|gate)\.py"
+)
+
 OWN_COMMAND_FULL = re.compile(
     # `python3 <path>` or `python3 -m <module>`
     r"python3\s+(?:-m\s+)?" + _PATH +
+    r"|python3\s+(?:-m\s+)?" + _HOUSE_PATH + r"(?:[^\n`]*)?"
     r"|python3\s+-m\s+\S+"
     r"|\bpytest\b(?:\s+[^\s]+)*"
     r"|bash\s+" + _SH_PATH +
@@ -365,7 +385,17 @@ def house_instrument_commands(body: str) -> list[str]:
     commands: list[str] = []
     for command in found:
         text = _is_command_text(command)
-        if text and text not in commands:
+        if not text:
+            continue
+        # = = = A LINE WITH A PLACEHOLDER NAMES NO RUN, = = = so it names no
+        # = = = house instrument either (= = = the reader that says "this
+        # = = = battery already runs it" must not say it about a line that
+        # = = = runs nothing). = = = MEASURED 2026-12-09: = = = the card
+        # = = = writes the SHAPE of its gate, = = = and the battery reported
+        # = = = the shape as "covered above". = = = = = = = = = = = = = = =
+        if is_a_placeholder(text):
+            continue
+        if text not in commands:
             commands.append(text)
     return commands
 
@@ -391,6 +421,16 @@ def names_a_house_instrument(command: str) -> bool:
     text = _is_command_text(command or "")
     if not text:
         return False
+    # = = = A LINE WITH A PLACEHOLDER NAMES NO RUN. = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = a card writes the SHAPE of its gate
+    # = = = (= = = "… --card <a card naming a filter that matches nothing>"),
+    # = = = and the battery read it as a house instrument and reported it as
+    # = = = "covered above", = = = and the card's own gate was never
+    # = = = measured. = = = ⇒ ⇒ ⇒ ⇒ AND A PLACEHOLDER IS NOT A VALUE, = =
+    # = = = = = so the line names no run, = = = = = and a line that names no
+    # = = = = = run names no house instrument either. = = = = = = = = = = =
+    if is_a_placeholder(text):
+        return False
     return bool(HOUSE_INSTRUMENT.match(text))
 
 
@@ -407,6 +447,27 @@ def own_commands(body: str) -> list[str]:
     returned once, in the order it first appears.
     """
     return _commands_in(gate_scope(body or ""), OWN_COMMAND_FULL)
+
+
+def is_a_placeholder(command: str) -> bool:
+    """Is this command a PLACEHOLDER (= = and not a command anybody can run)?
+
+    MEASURED 2026-12-09 (the review lane's own card, = = and 79 board cards
+    of the same shape): = = a card writes its gate command with a
+    placeholder where a value goes (= = "… --card <a card naming a filter
+    that matches nothing>"), = = because the card is describing the shape
+    of the gate, = = not naming a run. = = The battery took that text and
+    RAN it, = = and the shell answered "syntax error near unexpected token
+    `newline'", = = so the card's own gate failed on a line that was never
+    a command. = = ⇒ ⇒ ⇒ AND A COMMAND NOBODY CAN RUN IS NOT A GATE.
+
+    = = = The house already answers this shape the same way elsewhere: = =
+    = = = `run-the-card-gates.py` drops a command that cannot run and PRINTS
+    = = = that it dropped it (= = "skipped N prose mention(s)"), = = = and
+    = = = never reports it as measured. = = = ⇒ ⇒ ⇒ ⇒ AND A SKIP THAT IS
+    = = = NOT PRINTED IS A SILENT HOLE, = = = so the skip is reported.
+    """
+    return bool(re.search(r"<[^<>\n]+>", command or ""))
 
 
 def named_own_commands(body: str) -> list[str]:
