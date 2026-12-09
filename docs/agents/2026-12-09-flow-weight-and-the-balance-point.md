@@ -24,7 +24,7 @@ for the same measurement twice, = = and in a rule nobody could execute.
 | The house's gates | 19 rows in AGENTS.md §7, = = 49 python programs + 16 shell scripts behind them |
 | The review lane's gate calls | 4213, = = of which 963 (= = 22%) were an EXACT duplicate (= = the same command, the same arguments, the same session) |
 | Sessions that ran the battery | 94, = = of which 93 (= = 98%) ALSO ran one of the battery's own instruments by hand (= = 297 extra invocations) |
-| Review cards | 1171, = = of which 61% name a house instrument the battery already runs (= = 2096 house-instrument lines, = = of which 258 are the same measurement and do not run again) |
+| Review cards | 1174, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) = = (= = the probe prints these four numbers: = = `review_cards`, = = `cards_naming_a_house_instrument`, = = `house_instrument_lines`, = = `house_instrument_lines_covered`) |
 | The tool calls | median 197 per review session, = = p90 351, = = max 737; = = terminal = 82% of all of them |
 | The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = on either lane, = = across all four log rotations; = = 0 of the review lane's cards names both axes |
 | The three-round cap | it lived only in `sdlc-review`'s prose; = = 3 deliverables went over it (= = 6, = = 5 and 5 rounds), = = and the worst reached 12 |
@@ -84,20 +84,24 @@ number below):
 python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
 ```
 
-- review cards: = = 1171
-- separate gate invocations: = = 5058 -> 2804 (= = **45% fewer**)
+- review cards: = = 1174
+- separate gate invocations: = = 5066 -> 2584 (= = **49% fewer**)
   (= = `separate_before` = = = gate lines + house-instrument lines - the
   lines counted twice; = = `separate_after` = = = the cards' own commands the
-  battery still runs + the house instruments it runs itself)
+  battery still runs + the house instruments it still runs for them)
 - measurements lost: = = **0**
-  (= = = a card/command pair the battery covers for a measurement it does not
-  make; = = = **37 before the fix below**, = = = and the probe prints both)
+  (= = = a card/command pair the battery's removal loop drops for a
+  measurement it does not make; = = = **39 before the fix below**, = = = and
+  the probe prints both)
 - house-instrument lines covered (= = the same measurement, = = not run
-  again): 258
+  again): 234
 - house-instrument lines still run (= = a different window or a different
-  shape, = = not dropped): 1999
+  shape, = = not dropped): 1867
 - captured commands whose flag carries no value (= = = they exit 2): 0
-  (= = = 78 before the fix below)
+  (= = = in the RECOGNITION view AND 0 in the EXECUTION view, = = = and the
+  probe prints both; = = = **65 over 62 cards** before the fix below, = = =
+  in the EXECUTION view = = = the view the battery RUNS, = = = re-takeable
+  from the parent tree)
 
 ⇒ ⇒ ⇒ ⇒ ⇒ AND THE FIGURES THAT WERE PUBLISHED BEFORE DID NOT REPRODUCE.
 = = = = = = MEASURED 2026-12-09 (the review lane's own re-derivation at the

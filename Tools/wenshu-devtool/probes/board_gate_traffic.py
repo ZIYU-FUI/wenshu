@@ -19,19 +19,33 @@ WHAT IT MEASURES, over the board's review-lane cards:
                      they name, = = minus the lines counted twice.
   separate_after   = = what the battery makes instead: = = the cards' own
                      commands the battery still runs, = = plus the house
-                     instruments the battery runs itself.
+                     instruments the battery still runs for them (= = = the
+                     ones it does NOT cover itself).
   saved            = = separate_before - separate_after.
+  house_instrument_lines_covered = = the house-instrument lines the battery
+                     covers ITSELF (= = = the same measurement, = = = so they
+                     are not run again).
+  house_instrument_lines_still_run = = the ones it does not cover (= = = a
+                     different window, = = = or a different shape), = = = and
+                     those are the ones the card's own copy still measures.
   measurements_lost = = the card/command pairs the battery's removal loop
-                     drops for a program it does NOT run, = = = so the
+                     drops for a measurement it does NOT make, = = = so the
                      measurement never happens. = = = THIS IS THE NUMBER THAT
                      MATTERS: = = = a saving bought by losing a measurement
-                     is not a saving.
+                     is not a saving. = = = ⇒ ⇒ ⇒ AND IT IS ASKED OF THE LOOP
+                     ITSELF, = = = not of a copy of the loop's rule: = = = = =
+                     MEASURED 2026-12-09: = = = = = the old predicate was a
+                     contradiction, = = = = = and the number could not move.
   truncated        = = a captured house-instrument command whose flag carries
                      no value (= = = it exits 2, = = = argparse: "the
                      argument --check: expected one argument").
   prose            = = a captured command that carries the card's PROSE as
                      its own arguments (= = = a command that carries prose
                      measures nothing).
+  *_execution_view = = = the SAME two measurements over the EXECUTION view
+                     (= = = what the battery RUNS), = = = because a number that
+                     only the RECOGNITION view carries cannot see a defect
+                     that only the EXECUTION view has.
 
 Usage:  python3 Tools/wenshu-devtool/probes/board_gate_traffic.py [--board <db>]
 Exit:   0 = every number was taken;  2 = the board could not be read.
@@ -228,6 +242,7 @@ def main() -> int:
     overlap = 0
     own_kept = 0
     house_still_run = 0
+    house_covered = 0
     cards_naming_house = 0
     lost_pairs = []
     old_lost = 0
@@ -249,7 +264,21 @@ def main() -> int:
         for command in houses:
             if cgc.is_a_placeholder(command):
                 continue
-            house_still_run += 1
+            # = = = ⇒ ⇒ ⇒ AND THE COVERED / STILL-RUN SPLIT IS PUBLISHED, = = =
+            # = = = ⇒ because the record quotes it, = = = = = = = = = = = = = =
+            # = = = ⇒ = and a record's number must be re-takeable by an
+            # = = = ⇒ = instrument the tree carries. = = = = = = = = = = = = =
+            # = = = ⇒ = = = = MEASURED 2026-12-09 (the review lane): = = = = =
+            # = = = ⇒ = = the record published "258 covered" and "1999 still
+            # = = = ⇒ = = run", = = = = = = = = = = = = = = and no instrument
+            # = = = ⇒ = = printed either, = = = = = = = = = = = = = = and the
+            # = = = ⇒ = = two did not even decompose the record's own total
+            # = = = ⇒ = = (= = = 258 + 1999 = 2257, = = = = = and the record's
+            # = = = ⇒ = = published 2096). = = = = = = = = = = = = = = = = = =
+            if _covered_by_the_battery(command, base):
+                house_covered += 1
+            else:
+                house_still_run += 1
             if _VALUELESS.search(command):
                 truncated.append((task_id, command))
             if _PROSE.search(command):
@@ -262,7 +291,7 @@ def main() -> int:
             # = = = ⇒ = and a number that only the RECOGNITION view carries = =
             # = = = ⇒ = cannot see a defect that only the EXECUTION view has.
             # = = = ⇒ = MEASURED 2026-12-09 (the review lane, on card
-            # = = = ⇒ = t_108584a4): = = = = = = = = = = = = = = = = = = = =
+            # = = = ⇒ = this change's own card): = = = = = = = = = = = = = = = = = = = =
             # = = = ⇒ = the execution view carried 65 truncated commands over 62
             # = = = ⇒ = cards (= = = = = = = = = = = = = = = = = = = = = = = =
             # = = = ⇒ = = the ones the battery ran and that exited 2), = = = = =
@@ -312,7 +341,7 @@ def main() -> int:
             # = = = = = = = THE BATTERY USES (= = = `names_a_house_instrument`),
             # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
             # = = = ⇒ ⇒ ⇒ AND THE PREDICATE IS NOT A CONTRADICTION. = = = = =
-            # = = = ⇒ MEASURED 2026-12-09 (the review lane, on card t_108584a4):
+            # = = = ⇒ MEASURED 2026-12-09 (the review lane, on this change's own card):
             # = = = ⇒ = the old predicate was "covered AND NOT
             # = = = ⇒ = runs_that_program", = = = ⇒ = and "covered" WAS the
             # = = = ⇒ = shape rule, = = = ⇒ = so the pair could never fire: = =
@@ -342,6 +371,8 @@ def main() -> int:
     print(f"review_cards: {cards}")
     print(f"gate_lines: {gate_lines}")
     print(f"house_instrument_lines: {house_lines}")
+    print(f"house_instrument_lines_covered: {house_covered}")
+    print(f"house_instrument_lines_still_run: {house_still_run}")
     print(f"overlap: {overlap}")
     print(f"separate_before: {before}")
     print(f"own_kept: {own_kept}")

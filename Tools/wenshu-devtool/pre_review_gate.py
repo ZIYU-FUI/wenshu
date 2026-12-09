@@ -222,7 +222,7 @@ def _the_removal_loop_drops_this(command: str, base: str) -> bool:
 
     = = = AND THE PROBE MUST ASK THIS QUESTION HERE, = = = = = = = = = = = =
     = = = AND NOT ASK A COPY OF IT. = = = = = = = = = = = = = = = = = = = = =
-    = = = MEASURED 2026-12-09 (the review lane, on card t_108584a4): = = = =
+    = = = MEASURED 2026-12-09 (the review lane, on this change's own card): = = = =
     = = = = the probe's `measurements_lost` asked "is this covered AND is this
     = = = = = program not run", = = = = and "is this covered" WAS the shape
     = = = = = rule (= = = = `pre_review_gate._the_battery_runs_this_shape`),
