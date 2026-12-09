@@ -157,6 +157,24 @@ assert_lane_has_commits() {
   return 0
 }
 
+# = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE LANDABLE BASES ARE ONE SET, = = = = = = = = = = = =
+# = = = = = read by BOTH the rehearsal and the run. = = = MEASURED 2026-12-09
+# = = = = = (the review lane): = = = = = the AHEAD fix taught the RUN path a
+# = = = = = new base (= = = = = and left the REHEARSAL path's own condition
+# = = = = = without it), = = = = = so the rehearsal REFUSED a tree the run
+# = = = = = would land, = = = = = and the rehearsal was wrong in the direction
+# = = = = = that HIDES a landing (= = = = = a rehearsal that refuses where the
+# = = = = = run proceeds is a rehearsal that says the opposite of the truth).
+# = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE SET LIVES IN ONE PLACE, = = = = = and both paths
+# = = = = = ask it, = = = = = and a fifth state cannot be taught to one path
+# = = = = = alone without the other path hearing about it.
+base_is_landable() {
+  case "$1" in
+    CURRENT|AHEAD) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 assert_gated_tree_is_the_branch() {
   # = = ⇒ THE TREE THE GATES RAN IN IS THE TREE THAT LANDS, = = = = or the
   # = = = = gates proved nothing about this landing. = = ⇒ Checked AFTER the
@@ -359,7 +377,7 @@ if [ "$PREFLIGHT_ONLY" = "1" ]; then
   # = = = = = REHEARSAL THAT PROMISES SOMETHING THE RUN WILL NOT DO. = = = = =
   # = = = = = ⇒ ⇒ ⇒ ⇒ SO THE REHEARSAL REFUSES THE SAME BASE, = = = = = with
   # = = = = = the same exit code, = = = = = and prints the same remedy.
-  if [ "$REHEARSAL_BASE_STATE" != "CURRENT" ]; then
+  if ! base_is_landable "$REHEARSAL_BASE_STATE"; then
     python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
     echo "RESULT: PREFLIGHT_ONLY ($BRANCH) pfrc=$pfc decision=REFUSE reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($REHEARSAL_BASE_STATE)"
     exit 71
@@ -393,7 +411,7 @@ BASE_STATE="$(python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null
 # = = = must name). = = = MEASURED 2026-12-09: = = = the reader used to
 # = = = answer DIVERGED for that state (= = = and then contradict itself in
 # = = = the same print), = = = so the landing refused a tree it could land.
-if [ "$BASE_STATE" != "CURRENT" ] && [ "$BASE_STATE" != "AHEAD" ]; then
+if ! base_is_landable "$BASE_STATE"; then
   echo "THE BASE IS NOT THE SERVER'S TIP (= = $BASE_STATE): the landing refuses to rebase onto a tree the server has left"
   python3 "$REPO/Scripts/landing_base.py" --repo "$REPO" 2>/dev/null | sed -n '2,9p'
   echo "RESULT: SKIP ($CARD) reason=THE_LOCAL_MAIN_IS_NOT_THE_SERVER_TIP ($BASE_STATE)"

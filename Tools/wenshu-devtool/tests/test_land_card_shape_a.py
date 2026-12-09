@@ -332,6 +332,33 @@ def land(
     return out.returncode, out.stdout + out.stderr
 
 
+def rehearse(
+    shared: Path,
+    card: str = "t_card",
+    branch: str = "wt/t_card",
+    worktree: Path | None = None,
+) -> tuple[int, str]:
+    """The rehearsal alone (= = = `land_card.sh --preflight-only`)."""
+    env = {**os.environ, "LOGDIR": str(shared / ".gate-logs")}
+    if worktree is not None:
+        env["CARD_WORKSPACE"] = str(worktree)
+    out = subprocess.run(
+        [
+            "bash",
+            str(shared / "Scripts" / "land_card.sh"),
+            "--preflight-only",
+            card,
+            branch,
+            "true",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=str(shared),
+        env=env,
+    )
+    return out.returncode, out.stdout + out.stderr
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
@@ -607,7 +634,7 @@ def main() -> int:
         # = = = ⇒ ⇒ ⇒ ⇒ ⇒ IS A READER THAT CANNOT BE TRUSTED, = = = and the
         # = = = ⇒ refusal was wrong: = = = the local ref descends from the
         # = = = ⇒ server's tip, = = = so landing on it undoes NOTHING.
-        ahead_shared, _ahead_cards = make_two_scope_fixture(tmp / "ahead")
+        ahead_shared, ahead_cards = make_two_scope_fixture(tmp / "ahead")
         ahead_remote = Path(
             subprocess.run(
                 ["git", "-C", str(ahead_shared), "remote", "get-url", "origin"],
@@ -645,6 +672,36 @@ def main() -> int:
         case(
             "the reader leaves NO private ref behind (= = = a reader that leaves a ref is a writer)",
             "refs/landing-base/server-tip" not in refs,
+        )
+        # = = = ⇒ ⇒ ⇒ AND THE REHEARSAL AND THE RUN AGREE IN THE AHEAD STATE,
+        # = = = ⇒ = = = the state the AHEAD fix taught to the run path. = = =
+        # = = = ⇒ MEASURED 2026-12-09 (the review lane): = = = ⇒ the fix
+        # = = = ⇒ taught the RUN path a new base (= = = ⇒ and left the
+        # = = = ⇒ REHEARSAL path's own condition without it), = = = ⇒ so the
+        # = = = ⇒ rehearsal REFUSED a tree the run would land, = = = ⇒ and a
+        # = = = ⇒ rehearsal that refuses where the run proceeds is a rehearsal
+        # = = = ⇒ that says the opposite of the truth. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE
+        # = = = ⇒ CASE ASKS BOTH PATHS IN THE SAME TREE.
+        ahead_card = "t_card_a"
+        ahead_branch = "wt/t_card_a"
+        ahead_wt = Path(ahead_cards[ahead_card]["worktree"])
+        reh_code, reh_out = rehearse(ahead_shared, ahead_card, ahead_branch, ahead_wt)
+        case(
+            "the rehearsal accepts the AHEAD base (= = = it must not refuse a tree the run will land)",
+            reh_code == 0 and "decision=PROCEED" in reh_out,
+            f"rc={reh_code}",
+        )
+        case(
+            "and the rehearsal names the AHEAD state (= = = it read the base, = = = not a guess)",
+            "AHEAD" in reh_out,
+        )
+        run_code, run_out = land(
+            ahead_shared, "true", worktree=ahead_wt, card=ahead_card, branch=ahead_branch
+        )
+        case(
+            "the run accepts the same AHEAD base (= = = the two paths agree)",
+            run_code == 0,
+            f"rc={run_code}",
         )
 
     failed = PASSED.count(False)
