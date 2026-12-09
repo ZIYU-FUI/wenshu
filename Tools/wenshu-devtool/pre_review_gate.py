@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 """
 pre_review_gate.py · Wenshu (文枢)
 
