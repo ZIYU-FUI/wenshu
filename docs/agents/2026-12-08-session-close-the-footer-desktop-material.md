@@ -279,13 +279,13 @@ ran the whole flow, and its own RESULT line reads
   `a46c77a90e27fc8009c10b87638e3968c67ba215`;
 - step 6: `git push origin main` -> `869f781279..a46c77a90e main -> main`,
   = = the server's hooks PASSED;
-- step 7 read-back: `origin` answered `a46c77a90e`.
+- step 7 read-back: `origin` carries `a46c77a90e` as an ancestor of its `main` (= = `git merge-base --is-ancestor a46c77a90e refs/remotes/origin/main` exits 0; = = the tips are not quoted, = = they move as other lanes land).
 
 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE SECOND REMOTE IS PUSHED AND READ BACK SEPARATELY, = =
 because the landing script pushes only `origin`: = =
 `git push old-origin main` -> `a4855b1835..a46c77a90e main -> main`, = =
-and `git ls-remote old-origin refs/heads/main` answered
-`a46c77a90e27fc8009c10b87638e3968c67ba215`. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
+and `old-origin` carries `a46c77a90e27fc8009c10b87638e3968c67ba215` as an ancestor of its `main`
+(= = `git merge-base --is-ancestor a46c77a90e refs/remotes/old-origin/main` exits 0). = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
 AND THAT PUSH CARRIED THE SIBLINGS' COMMITS TOO: = = the range
 `a4855b1835..a46c77a90e` is 17 commits, = = of which this scope's are SEVEN
 (= = `88232a87f7`, = = `479eafc087`, = = `3d24614837`, = = `c66f9b7f56`, = =
