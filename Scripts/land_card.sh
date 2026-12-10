@@ -458,7 +458,10 @@ if [ "$BASE_STATE" = "STALE" ]; then
   if ! git -C "$REPO" cat-file -e "$SERVER_TIP^{commit}" 2>/dev/null; then
     git -C "$REPO" fetch --quiet origin "+$SERVER_TIP:refs/landing-base/server-tip" >/dev/null 2>&1 || true
   fi
-  LOCAL_MAIN_NOW="$(git -C "$REPO" rev-parse main)"
+  LOCAL_MAIN_NOW="$(printf '%s\n' "$BASE_READ" | sed -n 's/^local_tip: //p' | head -1)"
+  if [ -z "$LOCAL_MAIN_NOW" ]; then
+    LOCAL_MAIN_NOW="$(git -C "$REPO" rev-parse main)"
+  fi
   echo "--- the local main is behind the server: the landing fast-forwards it onto the server's tip"
   if ! git -C "$REPO" update-ref refs/heads/main "$SERVER_TIP" "$LOCAL_MAIN_NOW" \
        > "$LOGDIR/${CARD}_fast_forward.log" 2>&1; then

@@ -237,6 +237,60 @@ def make_unfetched_server_fixture(tmp: Path) -> tuple[Path, Path]:
     return shared, remote
 
 
+def make_refused_base_fixture(tmp: Path, state: str) -> Path:
+    """A tree whose base the landing MUST refuse (= = = DIVERGED or UNKNOWN).
+
+    = = = WHY THIS FIXTURE EXISTS. = = = The landable set refuses every
+    = = = state but CURRENT, STALE and AHEAD, = = = and that refusal was
+    = = = armed by NOTHING. = = = MEASURED 2026-12-10 (the review lane):
+    = = = the arm "the set accepts DIVERGED" and the arm "the set accepts
+    = = = UNKNOWN" = = = = = = = = = = = = = = = = = = = = = = = = = left
+    = = = every suite green. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE CASE DRIVES BOTH
+    = = = ⇒ STATES THROUGH THE LANDING AND ASSERTS THE REFUSAL.
+    """
+    remote = tmp / "remote.git"
+    shared = tmp / "shared"
+    server = tmp / "server"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(shared)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(server)], check=True)
+    for d in (shared, server):
+        git(d, "config", "user.name", "t")
+        git(d, "config", "user.email", "t@t")
+    (shared / "file.txt").write_text("one\n", encoding="utf-8")
+    git(shared, "add", "-A")
+    git(shared, "commit", "-qm", "base")
+    git(shared, "remote", "add", "origin", str(remote))
+    git(shared, "push", "-q", "-u", "origin", "main")
+    # = = = the server's own work, so the two mains share NO ancestry
+    git(server, "remote", "add", "origin", str(remote))
+    git(server, "fetch", "-q", "origin", "main")
+    git(server, "checkout", "-q", "-B", "main", "origin/main")
+    (server / "server.txt").write_text("the server's work\n", encoding="utf-8")
+    git(server, "add", "-A")
+    git(server, "commit", "-qm", "the server's work")
+    git(server, "push", "-q", "origin", "main")
+    # = = = the local main's own work, never pushed
+    (shared / "local.txt").write_text("the local main's work\n", encoding="utf-8")
+    git(shared, "add", "-A")
+    git(shared, "commit", "-qm", "the local main's work")
+    worktree = shared / ".worktrees" / "t_card"
+    worktree.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["git", "-C", str(shared), "worktree", "add", "-q", "-b", "wt/t_card", str(worktree), "main"],
+        check=True,
+    )
+    (worktree / "card.txt").write_text("the card's work\n", encoding="utf-8")
+    git(worktree, "add", "-A")
+    git(worktree, "commit", "-qm", "the card's work")
+    install_scripts(shared)
+    if state == "UNKNOWN":
+        # = = = the server cannot be asked at all: = = = the reader has no
+        # = = = answer to give, = = = and an empty read-back is never evidence
+        git(shared, "remote", "set-url", "origin", str(tmp / "no-such-remote.git"))
+    return shared
+
+
 def install_scripts(shared: Path, identity_answer: str | None = None) -> None:
     """Install the tree's own scripts into the fixture.
 
@@ -746,6 +800,57 @@ def main() -> int:
             run_code == 0,
             f"rc={run_code}",
         )
+
+        print("case 9: a base the landing MUST refuse (= = = DIVERGED and UNKNOWN)")
+        # = = = ⇒ ⇒ ⇒ AND THE REFUSAL OF A BASE NOBODY CAN LAND ON IS A
+        # = = = ⇒ CLAIM, = = = and it was armed by NOTHING. = = = ⇒ MEASURED
+        # = = = ⇒ 2026-12-10 (the review lane): = = = ⇒ the arm "the landable
+        # = = = ⇒ set accepts DIVERGED" and the arm "the landable set accepts
+        # = = = ⇒ UNKNOWN" = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = ⇒ ⇒ left EVERY suite green, = = = ⇒ = = = ⇒ and a later edit
+        # = = = ⇒ that adds either state to the set would land green, = = = ⇒
+        # = = = ⇒ = = = ⇒ so the landing would treat a tree whose ancestry
+        # = = = ⇒ cannot be read as a base. = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO THE CASE
+        # = = = ⇒ ⇒ DRIVES BOTH STATES THROUGH THE LANDING, = = = ⇒ = = = ⇒
+        # = = = ⇒ and asserts the refusal AND that main did not move.
+        for state in ("DIVERGED", "UNKNOWN"):
+            refused = make_refused_base_fixture(tmp / f"refused-{state}", state)
+            r = subprocess.run(
+                [
+                    "python3",
+                    str(refused / "Scripts" / "landing_base.py"),
+                    "--repo",
+                    str(refused),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            case(
+                f"the reader answers {state} (= = = the state the landing must refuse)",
+                r.stdout.splitlines()[0] == state if r.stdout.strip() else False,
+                r.stdout.splitlines()[0] if r.stdout.strip() else "",
+            )
+            refused_main_before = git(refused, "rev-parse", "refs/heads/main")
+            run_code, run_out = land(
+                refused, "true", worktree=refused / ".worktrees" / "t_card"
+            )
+            case(
+                f"the landing REFUSES the {state} base (= = = and it says which state)",
+                run_code == 71 and f"({state})" in run_out,
+                f"rc={run_code}",
+            )
+            case(
+                f"and the refusal leaves main where it was (= = = the {state} tree was not landed)",
+                git(refused, "rev-parse", "refs/heads/main") == refused_main_before,
+            )
+            reh_code, reh_out = rehearse(
+                refused, "t_card", "wt/t_card", refused / ".worktrees" / "t_card"
+            )
+            case(
+                f"the rehearsal refuses the same {state} base (= = = the two paths agree)",
+                reh_code == 71 and f"({state})" in reh_out,
+                f"rc={reh_code}",
+            )
 
     failed = PASSED.count(False)
     print(f"test_land_card_shape_a: {PASSED.count(True)}/{len(PASSED)} cases passed")
