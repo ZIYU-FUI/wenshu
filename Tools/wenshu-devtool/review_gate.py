@@ -588,6 +588,121 @@ def _relocation_body(diff: str, keyed: set[str]) -> tuple[str, int]:
     return "\n".join(kept), survived
 
 
+def _keyed_row_body(diff: str, keyed: set[str]) -> str:
+    """The change a diff carries, with a KEYED file's rows read without their place.
+
+    A file whose merge driver merges it by KEY gives a row its identity
+    from its key, so where the row sits in the file is not part of the
+    row, and a diff that adds the same rows in another order carries the
+    same change. Every other file keeps its rows in order, because there
+    the place of a line IS the meaning, and a reordering there is a real
+    change.
+
+    A keyed file's rows are read in the house's own two steps: the rows
+    that MOVED (= the same bytes added once and removed once) are
+    cancelled first, because a row that only changed its place is not an
+    edit, and the rows that are left are then read WITHOUT their order,
+    because the key is the row's identity.
+
+    The binary rule is the house's own: a binary file's blob hash stays
+    (= its payload IS its identity), and a text file's index line goes
+    (= its +/- lines carry the content).
+    """
+    kept: list[str] = []
+    for part in diff.split("diff --git ")[1:]:
+        section = "diff --git " + part
+        section_lines = section.split("\n")
+        binary = any(line.startswith("Binary files ") for line in section_lines)
+        paths = _section_paths(section_lines[0])
+        placed = (not binary) and any(p in keyed for p in paths)
+        adds: list[str] = []
+        removes: list[str] = []
+        in_hunk = False
+        for line in section_lines:
+            if line.startswith("@@"):
+                in_hunk = True
+                continue
+            if line.startswith("index "):
+                if not binary:
+                    continue
+                blob = _index_blob_line(line)
+                if blob is None:
+                    continue
+                kept.append(blob)
+                continue
+            if in_hunk and (line.startswith("+") or line.startswith("-")):
+                if line.startswith("+"):
+                    adds.append(line)
+                else:
+                    removes.append(line)
+                continue
+            kept.append(line)
+        if placed:
+            adds, removes = _cancel_pairs(adds, removes)
+            adds = sorted(adds)
+            removes = sorted(removes)
+        kept.extend(adds)
+        kept.extend(removes)
+        kept.append("")
+    return "\n".join(kept)
+
+
+def commit_change_ids(sha: str, main: str = "main") -> list[str] | None:
+    """The identity of EACH commit a sha's own range carries, in order.
+
+    A range's change is the SEQUENCE of its commits' changes, and a
+    replay (a rebase) rewrites every commit of the range: the same change
+    lands on a different parent, so the sha moves and the commit's own
+    diff is measured against a different tree. So the range's identity is
+    read COMMIT BY COMMIT (= each commit's own diff against its own
+    first parent), and a KEYED file's rows are read without their place
+    (= a keyed file gives a row its identity from its key).
+
+    Two ranges that carry the same change carry the same sequence, and
+    two ranges that do not carry the same change differ in it (= a replay
+    that drops a commit out of the range shortens the sequence, and a
+    replay that alters one changes one entry).
+
+    The keyed set is read per range, and it is the same set on both
+    sides of a comparison, because whether a path is keyed is a property
+    of the PATH (= its merge attribute) and not of the range that
+    mentions it. So the two sides read the same path the same way.
+
+    None when the range cannot be read, and the caller must not read an
+    unreadable identity as a match.
+    """
+    base = _merge_base(main, sha)
+    if base is None:
+        return None
+    out = _git_out(["rev-list", "--reverse", f"{base}..{sha}"])
+    if out is None:
+        return None
+    commits = [line for line in out.split() if line]
+    if not commits:
+        # = = = = = = = The sha carries no change at all, = = = = = = = = =
+        # = = = = = = = = = so it has no identity (= = = = = the house's own
+        # = = = = = = = = = `change_id` answers None for the same case, = =
+        # = = = = = = = = = and the caller falls back to comparing commit
+        # = = = = = = = = = ids). = = = = = = = = = = = = = = = = = = = =
+        return None
+    paths = _diff_paths(base, sha)
+    if paths is None:
+        return None
+    keyed = _keyed_paths(paths)
+    ids: list[str] = []
+    for commit in commits:
+        diff = _git_out(
+            ["diff", "--no-color", "-U0", "--full-index", f"{commit}^1", commit]
+        )
+        if diff is None:
+            return None
+        body = _keyed_row_body(diff, keyed)
+        ids.append(
+            hashlib.sha256(body.encode("utf-8", "surrogateescape")).hexdigest()
+        )
+    return ids
+
+
 def lane_edit_id(sha: str, main: str = "main") -> str | None:
     """The identity of the edit a sha carries, with a row move removed.
 

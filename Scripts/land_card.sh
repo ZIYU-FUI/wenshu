@@ -241,7 +241,20 @@ land_in_shape_a() {
     return 32
   fi
   # = = = = = = = ⇒ THE MERGE ITSELF. = = = = = = = = = = = = = = = = = = = = = =
-  if ! git -C "$tmp" merge --no-ff "$reviewed" -m "merge $branch into main" \
+  # = = ⇒ ⇒ ⇒ THE MERGE'S SUBJECT IS GIT'S OWN MERGE SUBJECT, = = and the
+  # = = ⇒ ⇒ ⇒ house's own CI job reads it: = = the `lint-commits` job skips a
+  # = = ⇒ ⇒ ⇒ subject that matches `^Merge`, = = and it skips it for exactly
+  # = = ⇒ ⇒ ⇒ this shape, = = because a merge commit is not a ticket's commit
+  # = = ⇒ ⇒ ⇒ (= = = a merge is git's own work, = = = and the house's own
+  # = = ⇒ ⇒ ⇒ history carries the same shape: = = = `Merge branch '...' into
+  # = = ⇒ ⇒ ⇒ main`). = = ⇒ ⇒ ⇒ MEASURED 2026-12-12 against the job's own
+  # = = ⇒ ⇒ ⇒ rule read out of `.github/workflows/ci.yml`: = = = = the subject
+  # = = ⇒ ⇒ ⇒ this merge used to write (= = = = `merge <branch> into main`)
+  # = = ⇒ ⇒ ⇒ matched NEITHER the job's skip (= = = = the job's `^Merge` is
+  # = = ⇒ ⇒ ⇒ case-sensitive) = = = = nor its nine conventional types, = = =
+  # = = ⇒ ⇒ ⇒ and the merge commit sits at the tip, = = = = so the landing
+  # = = ⇒ ⇒ ⇒ would turn the job red.
+  if ! git -C "$tmp" merge --no-ff "$reviewed" -m "Merge branch '$branch' into main" \
        >> "$LOGDIR/${card}_shape_a.log" 2>&1; then
     cat "$LOGDIR/${card}_shape_a.log"
     git -C "$REPO" worktree remove --force "$tmp"
