@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import sys
 from pathlib import Path
 
@@ -52,6 +53,95 @@ spec = importlib.util.spec_from_file_location("pre_review_gate", TOOL)
 assert spec is not None and spec.loader is not None
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
+
+
+def _removal_loop_keeps(command: str) -> bool:
+    """Does the removal loop keep this command in the list it RUNS?
+
+    The loop is the battery's own code, = so the arm runs it against a card
+    whose GATES section names this command, = and reads whether the command
+    is still in the list the battery will run. = = The loop is reached
+    through `main()`, = so the arm runs `main()` and reads what it prints.
+    """
+    card = "## GATES\n\n- `" + command + "`\n"
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+        handle.write(card)
+        path = handle.name
+    real_sh, real_argv = vars(gate)["sh"], sys.argv
+    buf = io.StringIO()
+
+    def _stub(inner_command, cwd=None):
+        if inner_command == "git status --porcelain":
+            return 0, ""
+        return 0, "Build complete!"
+
+    try:
+        vars(gate)["sh"] = _stub
+        sys.argv = ["pre_review_gate.py", "--card", path, "--base", "HEAD~1"]
+        with contextlib.redirect_stdout(buf):
+            gate.main()
+    finally:
+        vars(gate)["sh"], sys.argv = real_sh, real_argv
+        os.unlink(path)
+    printed = buf.getvalue()
+    if "the card names house instruments this gate runs itself" in printed:
+        # = = = the loop called it covered (= = = dropped it), = = = and that
+        # = = = is the defect this arm holds open.
+        return False
+    return command in printed or "the card's own gate" in printed
+
+
+
+def _battery_skips_the_placeholder() -> bool:
+    """Does the battery skip a placeholder command (= = and print that it did)?
+
+    The arm reads the battery's OWN output, = = because the rule is that a
+    skip is REPORTED: = = a silent skip is a hole. = = So the arm needs both
+    halves: = = the placeholder command was not run, = = and the battery
+    named it.
+    """
+    card = (
+        "## GATES\n\n"
+        "- `python3 Tools/wenshu-devtool/pre_review_gate.py --base HEAD~1 "
+        "--card <a card naming a filter>`\n"
+    )
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+        handle.write(card)
+        path = handle.name
+    real_sh, real_argv = vars(gate)["sh"], sys.argv
+    buf = io.StringIO()
+
+    def _stub(inner_command, cwd=None):
+        if inner_command == "git status --porcelain":
+            return 0, ""
+        return 0, "Build complete!"
+
+    try:
+        vars(gate)["sh"] = _stub
+        sys.argv = ["pre_review_gate.py", "--card", path, "--base", "HEAD~1"]
+        with contextlib.redirect_stdout(buf):
+            gate.main()
+    finally:
+        vars(gate)["sh"], sys.argv = real_sh, real_argv
+        os.unlink(path)
+    printed = buf.getvalue()
+    # = = = the placeholder must be NAMED as skipped, = = = and it must not
+    # = = = appear among the commands the battery RAN.
+    named = "PLACEHOLDER" in printed
+    ran_it = any(
+        line.startswith("  the card's own gate (") and "<a card naming a filter>" in line
+        for line in printed.splitlines()
+    )
+    covered = any(
+        "<a card naming a filter>" in line and "covered above" in printed
+        for line in printed.splitlines()
+    )
+    return named and not ran_it and not covered
+
 
 PASSED: list[bool] = []
 
@@ -300,6 +390,226 @@ def main() -> int:
         and shown.get("nfi-loc-check", "").endswith("exit 0")
         and "--- the comment-lineage battery" in printed,
         f"battery={shown.get('the comment-lineage battery')!r} loc={shown.get('nfi-loc-check')!r}",
+    )
+
+    # = = = THE REMOVAL LOOP MUST NOT DROP A CARD'S OWN NARROW SUITE. = = =
+    # = = = MEASURED 2026-12-09: = = = the loop's old test was a SUBSTRING
+    # = = = test (= = = "pre_review_gate.py" in "tests/test_pre_review_gate.py"),
+    # = = = so the card's OWN suite was dropped and never run, = = = and the
+    # = = = battery said "covered above" for a program it does not run. = = =
+    case(
+        "the removal loop keeps a card's OWN narrow suite (= = and does not call it a house instrument)",
+        not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/tests/test_pre_review_gate.py"
+        )
+        and not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/tests/test_ci_change_gate.py"
+        ),
+        "the reader must not read a card's own suite as the battery's program",
+    )
+    # = = = THE LOOP ITSELF, = = = NOT ONLY THE READER IT CALLS. = = = = = =
+    # = = = MEASURED 2026-12-09: = = = the loop dropped the card's own
+    # = = = suite and the battery said "covered above" for a program it does
+    # = = = not run, = = = so the suite was never measured. = = = = = = = = =
+    # = = = ⇒ ⇒ ⇒ AND THE ARM READS THE LOOP'S OWN EFFECT: = = = = = = = =
+    case(
+        "the removal loop does NOT drop a card's own suite from the commands it RUNS",
+        _removal_loop_keeps(
+            "python3 Tools/wenshu-devtool/tests/test_pre_review_gate.py"
+        ),
+        "the suite the card names must still be in the list the battery runs",
+    )
+    case(
+        "the reader still calls the battery's OWN programs house instruments",
+        all(
+            cgc.names_a_house_instrument(command)
+            for command in (
+                "python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting",
+                "python3 Tools/wenshu-devtool/comment_lineage.py --base main",
+                "python3 Tools/wenshu-devtool/nfi-loc-check.py --base main",
+                "python3 Tools/wenshu-devtool/verify-dead.py",
+                "python3 Tools/wenshu-devtool/merge-nfi-registry.py",
+                "python3 Tools/wenshu-devtool/pre_review_gate.py --base main",
+                "python3 Tools/wenshu-devtool/tests/test_comment_lineage_gate.py",
+            )
+        ),
+        "the battery's own programs must still be recognised",
+    )
+
+    # = = = A WRAPPED COMMAND IS CAPTURED WHOLE. = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09 (the review lane's board-wide measurement): =
+    # = = = 50 board cards write the command and put the flag's VALUE on the
+    # = = = next line, = = = and the reader stopped at the line break, = = = so
+    # = = = the captured text was "… --check" (= = = no value) and running it
+    # = = = exited 2. = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    case(
+        "a command WRAPPED across lines is captured with its flag's value",
+        cgc.house_instrument_commands(
+            "1. `python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check\n"
+            "   formatting` -> exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting"],
+        "the captured text must be the whole command",
+    )
+    case(
+        "a command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting` "
+            "-> formatting: the change adds no unformatted line exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting"],
+        "the result must be cut off",
+    )
+    case(
+        "a command's PROSE RESULT is not part of the command (= = and the prose has no comment and no full stop)",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components` "
+            "-> ui-components: 3 declarations checked, all alive exit 0"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "the prose after the arrow must not become the command's arguments",
+    )
+    case(
+        "a WRAPPED command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   -> nfi-loc-check: 1 row checked, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the arrow alone must end the command",
+    )
+    case(
+        "a command's TRAILING COMMENT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components "
+            "# must scan a non-zero file count, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a comment is prose, not an argument",
+    )
+    case(
+        "the NEXT command on a wrapped line is not part of this command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components\n"
+            "   bash Tools/wenshu-devtool/tests/test_nfi_registry.sh`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a second command must not be read as this one's arguments",
+    )
+
+    # = = = A PLACEHOLDER IS NOT A COMMAND. = = = = = = = = = = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = a card writes its gate with a
+    # = = = placeholder where a value goes, = = = and the battery ran it,
+    # = = = and the shell's syntax error became a failed gate. = = = = = = =
+    case(
+        "a command with a PLACEHOLDER is recognised as a placeholder",
+        cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <a card naming a filter>"
+        )
+        and cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <card>"
+        ),
+        "a placeholder must be recognised",
+    )
+    case(
+        "a command WITHOUT a placeholder is not one",
+        not cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card card.md"
+        )
+        and not cgc.is_a_placeholder(
+            "python3 Tools/wenshu-devtool/tests/test_gate.py"
+        ),
+        "a real command must not be read as a placeholder",
+    )
+    case(
+        "the battery SKIPS a placeholder command (= = and says so)",
+        _battery_skips_the_placeholder(),
+        "a placeholder must not be run as a gate",
+    )
+
+    case(
+        "a WRAPPED command's RESULT is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   -> nfi-loc-check: 1 row checked, exit 0`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the arrow alone must end the command",
+    )
+    case(
+        "a WRAPPED command's PROSE on the next line is not part of the command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/nfi-loc-check.py --base main\n"
+            "   = = the new file's registry row and its LOC cell`"
+        )
+        == ["python3 Tools/wenshu-devtool/nfi-loc-check.py --base main"],
+        "the house's own parenthesis is the result's separator",
+    )
+    case(
+        "a PROSE line that mentions an instrument is not a gate line",
+        cgc.house_instrument_commands(
+            "the row now names the house's own audit: = = `pre_review_gate.py "
+            "--base 41b82a8fa` exits 1 on the CJK audit"
+        )
+        == [],
+        "a sentence about the instrument is not the instrument",
+    )
+    case(
+        "the NEXT command on a wrapped line is not part of this command",
+        cgc.house_instrument_commands(
+            "- `python3 Tools/wenshu-devtool/verify-dead.py --ui-components\n"
+            "   bash Tools/wenshu-devtool/tests/test_nfi_registry.sh`"
+        )
+        == ["python3 Tools/wenshu-devtool/verify-dead.py --ui-components"],
+        "a second command must not be read as this one's arguments",
+    )
+    case(
+        "a command with a PLACEHOLDER is not a house instrument",
+        not cgc.names_a_house_instrument(
+            "python3 Tools/wenshu-devtool/pre_review_gate.py --base a46c77a90e --card <a card>"
+        ),
+        "a placeholder is not a value, = = so the line names no run",
+    )
+
+    # = = = THE BATTERY COVERS ONLY THE MEASUREMENT IT MAKES. = = = = = = =
+    # = = = MEASURED 2026-12-09: = = = the removal loop covered a card's
+    # = = = copy of a house instrument whatever its ARGUMENTS were, = = = and
+    # = = = the battery runs ONE shape of each program (= = = `verify-dead.py`
+    # = = = with no arguments, = = = `ci_change_gate.py --base B --check X`),
+    # = = = = = so `verify-dead.py SomeFile.swift` (= = = = which measures ONE
+    # = = = = file) was covered by `verify-dead.py` (= = = = which measures the
+    # = = = = tree), = = = = and the measurement was dropped: = = = = 300
+    # = = = = card/command pairs over the review lane. = = = = = = = = = = =
+    case(
+        "the battery covers a card's copy of the measurement it MAKES",
+        gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/verify-dead.py", "HEAD~1"
+        ),
+        "the battery runs verify-dead.py with no arguments",
+    )
+    case(
+        "the battery does NOT cover a DIFFERENT shape of the same program",
+        not gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/verify-dead.py Sources/WenshuApp/Shared/UI/PaneTabStripWidth.swift",
+            "HEAD~1",
+        ),
+        "a measurement over ONE file is not the measurement over the tree",
+    )
+    case(
+        "the battery does NOT cover a house instrument over a DIFFERENT window",
+        not gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/ci_change_gate.py --base main --check formatting",
+            "HEAD~1",
+        ),
+        "a different base is a different window",
+    )
+    case(
+        "the battery covers the card's copy of the ci_change_gate measurement it makes",
+        gate._the_battery_runs_this_shape(
+            "python3 Tools/wenshu-devtool/ci_change_gate.py --base HEAD~1 --check formatting",
+            "HEAD~1",
+        ),
+        "the same program over the same window with the same arguments is covered",
     )
 
     failed = PASSED.count(False)

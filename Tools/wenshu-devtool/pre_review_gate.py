@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 """
 pre_review_gate.py · Wenshu (文枢)
 
@@ -71,6 +73,44 @@ DEVTOOL = os.path.join(REPO, "Tools", "wenshu-devtool")
 # The marker swift test prints when the filter matched no test case.
 NO_MATCH = "No matching test cases were run"
 
+# = = = THE HOUSE'S MEASUREMENTS, = = = AS THE BATTERY NAMES THEM. = = = = =
+# = = = THIS LIST IS THE BATTERY'S OWN, = = = and `gate.py` READS IT FROM = =
+# = = = HERE (= = = it imports this module, = = = it does not carry a second = =
+# = = = copy). = = = A second list would be a second answer to "what does the = =
+# = = = house measure", = = = and that is the drift this file exists to end. = =
+# = = = The list is the EFFECT of the gate, = = = so it is named once, = = = in
+# = = = the module that measures it.
+INSTRUMENTS = (
+    "swift build --build-tests (= the build that builds the tests)",
+    "swift test --filter <the card's narrow suite> (= the suite that owns the file)",
+    "the card's own gate command (= a card that writes no Swift)",
+    "swift test in Vendor/MarkdownEngine (= the vendored engine's own suite)",
+    "ci_change_gate --check formatting",
+    "ci_change_gate --check pollution",
+    "ci_change_gate --check loc-cap",
+    "comment_lineage.py --base (= the CJK and lineage judge)",
+    "test_comment_lineage_gate.py (= the comment-lineage battery)",
+    "nfi-loc-check.py --base (= the registry's LOC column)",
+    "verify-dead.py (= the dead-code check)",
+    "merge-nfi-registry.py (= the registry's round-trip)",
+)
+
+# = = = THE HOUSE'S OWN INSTRUMENT PROGRAMS. = = = = = = = = = = = = = = = =
+# = = = = A card that names one of these by hand is naming a measurement this
+# = = = = battery makes itself, = = = = so the card's copy is covered, = = = =
+# = = = = not run again. = = = = The list lives HERE, = = = = in the module
+# = = = = that runs them, = = = = and `gate.py` reads it from here (= = = = it
+# = = = = does not carry a second copy).
+HOUSE_INSTRUMENT_PROGRAMS = (
+    "ci_change_gate.py",
+    "comment_lineage.py",
+    "test_comment_lineage_gate.py",
+    "nfi-loc-check.py",
+    "verify-dead.py",
+    "merge-nfi-registry.py",
+    "pre_review_gate.py",
+)
+
 # The reader of "what gate does this card ask for?" is SHARED with the
 # width gate (= `card_gate_command.py`), because the two gates used to
 # answer differently about the same card: the width gate accepted a card
@@ -119,6 +159,162 @@ def measure_tests(output):
     xctest = [int(n) for n in re.findall(r"Executed (\d+) tests?", output)]
     measured = max(swift_testing + xctest) if (swift_testing or xctest) else 0
     return measured, NO_MATCH in output
+
+def _same_base(command: str, base: str) -> bool:
+    """Does this command measure against the same base the gate measures?
+
+    A command that names no base (= `verify-dead.py`, = which reads the
+    tree and not a diff) measures the same tree the gate measures, = = so
+    it is covered. = A command that names a base names a WINDOW, = = and
+    the window is part of the measurement: = = the same program over two
+    bases is two measurements, = = and covering one with the other would
+    drop a window the card asked for.
+    """
+    if not base:
+        return True
+    match = re.search(r"--base\s+(\S+)", command or "")
+    if not match:
+        return True
+    named = match.group(1).strip("'\"")
+    return named == base
+
+
+def _battery_command_for(program: str, base: str) -> str | None:
+    """The command THIS battery runs for this program, = = or None.
+
+    ⇒ ⇒ ⇒ AND THE LIST IS THE BATTERY'S OWN COMMANDS, = = = not a list of
+    program names, = = because the SHAPE is part of the measurement. = = = =
+    = = = MEASURED 2026-12-09 (the review lane's board-wide measurement, = =
+    = = = and this change's own card is one of the 79): = = = = the removal
+    = = = = loop covered a card's copy of a house instrument (= = = the same
+    = = = = PROGRAM) whatever its arguments were, = = = = and the battery
+    = = = = runs ONE shape of each program: = = = = `verify-dead.py` with no
+    = = = = arguments, = = = = `ci_change_gate.py --base B --check X`, = = =
+    = = = = `comment_lineage.py --base B`, = = = = `nfi-loc-check.py --base
+    = = = = B`, = = = = `merge-nfi-registry.py B <file> <file>`. = = = = =
+    = = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A CARD THAT NAMES A DIFFERENT SHAPE (= = = =
+    = = = = `verify-dead.py SomeFile.swift`, = = = = which measures ONE
+    = = = = file) = = = = IS MEASURING SOMETHING THE BATTERY DOES NOT
+    = = = = MEASURE, = = = = so covering it drops that measurement. = = = =
+    = = = = = = MEASURED: = = = = 300 card/command pairs over the review
+    = = = = = = lane. = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    if program == "ci_change_gate.py":
+        return f"python3 {DEVTOOL}/ci_change_gate.py --base {base} --check formatting"
+    if program == "comment_lineage.py":
+        return f"python3 {DEVTOOL}/comment_lineage.py --base {base}"
+    if program == "nfi-loc-check.py":
+        return f"python3 {DEVTOOL}/nfi-loc-check.py --base {base}"
+    if program == "verify-dead.py":
+        return f"python3 {DEVTOOL}/verify-dead.py"
+    if program == "merge-nfi-registry.py":
+        return (
+            f"python3 {os.path.join(REPO, 'Scripts', 'merge-nfi-registry.py')} "
+            f"{base} docs/agents/nfi.md docs/agents/nfi.md"
+        )
+    if program == "test_comment_lineage_gate.py":
+        return f"python3 {DEVTOOL}/tests/test_comment_lineage_gate.py"
+    return None
+
+
+def _the_removal_loop_drops_this(command: str, base: str) -> bool:
+    """Does the battery's removal loop DROP this command?
+
+    = = = AND THE PROBE MUST ASK THIS QUESTION HERE, = = = = = = = = = = = =
+    = = = AND NOT ASK A COPY OF IT. = = = = = = = = = = = = = = = = = = = = =
+    = = = MEASURED 2026-12-09 (the review lane, on this change's own card): = = = =
+    = = = = the probe's `measurements_lost` asked "is this covered AND is this
+    = = = = = program not run", = = = = and "is this covered" WAS the shape
+    = = = = = rule (= = = = `pre_review_gate._the_battery_runs_this_shape`),
+    = = = = = so the pair was a CONTRADICTION and the predicate could never
+    = = = = = fire: = = = = = the probe printed 0 at the tip AND 0 under the
+    = = = = = mutation that drops the shape comparison (= = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = while a direct measurement showed that mutation losing 52
+    = = = = = card/command pairs. = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ SO THE LOOP'S OWN DECISION IS A NAMED
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = FUNCTION, = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = the loop calls it, = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = and the probe calls it, = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = so the two cannot answer differently. = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND THE SHAPE RULE IS
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = IN HERE, = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = so a mutation of it is a mutation of the
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    = = = = = = = = = = = = = = = = = thing the battery does. = = = = = = = =
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    if not card_gate_command.names_a_house_instrument(command):
+        return False
+    return _the_battery_runs_this_shape(command, base)
+
+
+def _the_battery_runs_this_shape(command: str, base: str) -> bool:
+    """Does the battery run THIS command's measurement (= = the same shape)?
+
+    A card's copy of a house instrument is covered only when the battery
+    makes THE SAME measurement: = = the same program, = = over the same
+    window, = = with the same arguments. = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE COMPARISON
+    IS BETWEEN TWO COMMANDS, = = = not between a command and a name, = = =
+    = = because a name does not carry the shape.
+    """
+    program = (command or "").rsplit("/", 1)[-1].split()[0]
+    battery = _battery_command_for(program, base)
+    if battery is None:
+        return False
+    if not _same_base(command, base):
+        return False
+    return _same_shape(command, battery)
+
+
+def _same_shape(command: str, battery_command: str) -> bool:
+    """Are these two commands the same measurement?
+
+    = = = The comparison is over the ARGUMENTS, = = = with the base's own
+    = = = value read as the window either names. = = = ⇒ ⇒ ⇒ ⇒ ⇒ AND A
+    = = = COMMAND THAT NAMES A FILE (= = = `verify-dead.py SomeFile.swift`)
+    = = = = = = = IS NOT THE SHAPE THE BATTERY RUNS (= = = `verify-dead.py`
+    = = = = = = = with no arguments), = = = = = = = so it is not covered. = =
+    """
+    left = _arguments_of(command)
+    right = _arguments_of(battery_command)
+    if not right:
+        return not left
+    return left == right
+
+
+def _arguments_of(command: str) -> tuple[str, ...]:
+    """A command's arguments, = = with the base's value read as the window."""
+    parts = (command or "").split()
+    if len(parts) < 3:
+        return ()
+    arguments = []
+    index = 2
+    while index < len(parts):
+        argument = parts[index]
+        if argument == "--base" and index + 1 < len(parts):
+            arguments.append("--base")
+            index += 2
+            continue
+        if argument.startswith("--base="):
+            arguments.append("--base")
+            index += 1
+            continue
+        arguments.append(argument)
+        index += 1
+    return tuple(arguments)
+
 
 def run_instruments(sh, base):
     """The two instruments that read the tree itself, run in order, each keeping its
@@ -181,14 +377,149 @@ def main():
     # = = = = (= the devtool's own test script, a pytest run, a docs link = = =
     # = = = = check). The width gate reads that card as NAMED (= = = = = = = =
     # = = = = `gate_width_gate.py`'s `named_other`), so this gate refused a = =
-    # = = = = card the other gate accepted, and the house reference calls = = =
-    # = = = = that a GATE GAP and not a card defect (= = = = = wenshu-parallel-dev/ =
+    # = = = = card the other gate accepted, and the house reference calls that = =
+    # = = = = a GATE GAP and not a card defect (= = = = wenshu-parallel-dev/ =
     # = = = = references/card-body-authoring.md). So the card's own command = =
-    # = = = is RUN here, and it must MEASURE something (= = = = a command that =
+    # = = = is RUN here, and it must MEASURE something (= = = = a command that = =
     # = = = = printed nothing measured nothing). = = = = = = = = = = = = = = =
+    # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = = BUT A CARD THAT NAMES ONE OF THE HOUSE'S OWN INSTRUMENTS = = = =
+    # = = = = IS NOT RUN TWICE. = = = = = = = = = = = = = = = = = = = = = = =
+    # = = = = This battery runs those instruments ITSELF (= = = the formatting, = =
+    # = = = = pollution and LOC-cap checks, = = = the comment-lineage judge, = =
+    # = = = = the LOC checker, = = = the dead-code check, = = = the registry's = =
+    # = = = = round-trip), = = = = so running the card's copy of one of them = =
+    # = = = = measures the SAME thing a second time. = = = =
+    # = = = = = = = = MEASURED (the review lane's own tool calls, = = = = 270
+    # = = = = = review sessions): = = = = 94 sessions ran this battery, = = = = =
+    # = = = = and 93 of them (= = = = 98%) ALSO ran at least one of these = = = =
+    # = = = = = instruments by hand, = = = = for 297 hand-run invocations on = =
+    # = = = = top of the battery's own, = = = = and 963 of the lane's 4213 = = = =
+    # = = = = = gate-bearing calls (= = = = 22%) were an EXACT duplicate. = = = =
+    # = = = = = = = = = = = = So the card's copy is REPORTED as covered (= = = =
+    # = = = = = so the reader knows the measurement was made), = = = = and NOT = =
+    # = = = = = run again. = = = = = = = = = = = = = = = = = = = = = = = = = =
     card_commands = []
+    covered_commands = []
     if args.card:
         card_commands = card_gate_command.own_commands(card_body)
+        # = = = A COMMAND WITH A PLACEHOLDER IS NOT A COMMAND, = = = AND IT
+        # = = = IS NOT A HOUSE INSTRUMENT EITHER. = = = = = = = = = = = = =
+        # = = = MEASURED 2026-12-09: = = = a card writes the SHAPE of its
+        # = = = gate (= = = "… --card <a card naming a filter that matches
+        # = = = nothing>"), = = = and the battery read it as a house
+        # = = = instrument, = = = and reported it as "covered above", = = =
+        # = = = and the card's own gate was never measured. = = = = = = = =
+        # = = = ⇒ ⇒ ⇒ ⇒ SO THE PLACEHOLDER IS TAKEN OUT FIRST, = = = = = =
+        # = = = = = = = because a line that names no runnable command names
+        # = = = = = no gate, = = = = = and the battery says so below. = = =
+        placeholders = [
+            command for command in card_commands
+            if card_gate_command.is_a_placeholder(command)
+        ]
+        if placeholders:
+            print("  the card names a gate with a PLACEHOLDER (= = = not a command to run):")
+            for command in placeholders:
+                print(f"    {command}")
+                print("      = = skipped, = = because a placeholder is not a value")
+            card_commands = [
+                command for command in card_commands
+                if command not in placeholders
+            ]
+        # = = = THE CARD'S COPY OF A HOUSE INSTRUMENT IS COVERED, = = = NOT
+        # = = = RUN. = = = The battery makes that measurement itself, = = = = =
+        # = = = = and this card's line names it a second time. = = = = = = = =
+        # = = = = The RECOGNITION view (= `house_instrument_commands`) is the
+        # = = = = one that reads a fenced block, = = = = because a card puts
+        # = = = = its gate commands inside a fence, = = = = and the execution
+        # = = = = whitelist reads a line at a time. = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        covered_commands = card_gate_command.house_instrument_commands(card_body)
+        # = = = AND A COMMAND THAT IS BOTH A HOUSE INSTRUMENT AND THE CARD'S
+        # = = = OWN GATE IS COVERED, = = = so it is not run twice. = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = BUT ONLY WHEN THE BASE MATCHES. = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = A card that names `ci_change_gate.py --base main` and this
+        # = = = battery running `--base <the sha under review>` are measuring
+        # = = = TWO DIFFERENT WINDOWS, = = = so the card's line is not
+        # = = = = covered, = = = and treating it as covered would DROP a
+        # = = = measurement the card asked for. = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        for command in list(card_commands):
+            # = = = THE HOUSE'S OWN PROGRAM IS RECOGNISED BY THE READER
+            # = = = THAT RECOGNISES IT (= = = `names_a_house_instrument`),
+            # = = = NOT BY A SUBSTRING TEST. = = = = = = = = = = = = = = = =
+            # = = = MEASURED 2026-12-09 (the review lane's board-wide
+            # = = = measurement, = = = and this change's own card is one of
+            # = = = the 37): = = = the old test read "pre_review_gate.py" in
+            # = = = "tests/test_pre_review_gate.py" as true, = = = so a
+            # = = = card's OWN narrow suite was dropped (= = = never run) and
+            # = = = reported as "covered above, = = = and NOT run again" for
+            # = = = a program this battery does not run. = = = = = = = = = =
+            # = = = 37 card/command pairs board-wide, = = = over 37 cards. = =
+            if card_gate_command.names_a_house_instrument(command):
+                # = = = AND THE BATTERY MUST MAKE THE SAME MEASUREMENT. = =
+                # = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+                # = = = = MEASURED 2026-12-09: = = = = the loop covered a
+                # = = = = = = card's copy of a house instrument whatever its
+                # = = = = = = arguments were, = = = = = = and the battery runs
+                # = = = = = = ONE shape of each program, = = = = = = so
+                # = = = = = = `verify-dead.py SomeFile.swift` (= = = = = = =
+                # = = = = = = = which measures ONE file) was covered by
+                # = = = = = = `verify-dead.py` (= = = = = = = which measures
+                # = = = = = = = the tree), = = = = = = and the measurement was
+                # = = = = = = dropped: = = = = = = 300 card/command pairs over
+                # = = = = = = = the review lane. = = = = = = = = = = = = = = =
+                if _the_removal_loop_drops_this(command, args.base):
+                    card_commands.remove(command)
+                    if command not in covered_commands:
+                        covered_commands.append(command)
+        # = = = AND A CARD THAT NAMES A HOUSE INSTRUMENT WITH A DIFFERENT
+        # = = = BASE IS REPORTED AS ITS OWN GATE, = = = so it still runs.
+        # = = = AND A CARD THAT NAMES A HOUSE INSTRUMENT WITH A DIFFERENT
+        # = = = BASE IS REPORTED AS ITS OWN GATE, = = = so it still runs.
+        # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        # = = = ⇒ ⇒ ⇒ ⇒ AND THE TEXT THAT RUNS IS THE EXECUTION READER'S
+        # = = = = = = TEXT, = = = NOT THE RECOGNITION READER'S. = = = = = =
+        # = = = = = = = MEASURED 2026-12-09: = = = the recognition reader's
+        # = = = = = = = tail stops at a line break, = = = so the text it
+        # = = = = = = = captured was "… --check" (= = = the flag with no
+        # = = = = = = = value), = = = and running that exits 2. = = = = = = =
+        # = = = = = = = 22 distinct captured commands exit non-zero, = = = =
+        # = = = = = = = over 85 card-occurrences in 79 cards. = = = = = = = =
+        different_base = [
+            command
+            for command in card_commands
+            if card_gate_command.names_a_house_instrument(command)
+            and not _same_base(command, args.base)
+        ]
+        if different_base:
+            print("  the card names a house instrument at a DIFFERENT base:")
+            for command in different_base:
+                print(f"    {command}")
+                print(f"      = = this gate measures against {args.base}, = = so it runs")
+            covered_commands = [
+                command for command in covered_commands if command not in different_base
+            ]
+            # = = = AND IT RUNS. = = = = = = = = = = = = = = = = = = = = = =
+            # = = = The card asked for THAT window, = = = and the battery's
+            # = = = window is a different one, = = = so the card's line is
+            # = = = the only measurement of it. = = = = = = = = = = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            # = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+            for command in different_base:
+                if command not in card_commands:
+                    card_commands.append(command)
+        if covered_commands:
+            print("  the card names house instruments this gate runs itself:")
+            for command in covered_commands:
+                print(f"    {command}")
+                print("      = = covered above, = = = and NOT run again")
+
 
     # = = = AND WHEN THE EXECUTION VIEW FINDS NOTHING, = = = THE RECOGNITION
     # = = = VIEW ANSWERS, = = = = = = = = = = = = = = = = = = = = = = = = =
