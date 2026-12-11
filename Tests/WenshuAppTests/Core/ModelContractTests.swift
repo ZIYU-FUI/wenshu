@@ -16,7 +16,7 @@
 //     the contract retracted. = = A retraction that can come back is
 //     not a retraction.
 //
-//  3. THE LIVENESS TABLE: = = each of the 21 declared classes reaches
+//  3. THE LIVENESS TABLE: = = each of the 14 declared classes reaches
 //     the layers the contract says it reaches. = = A class that gains
 //     a production constructor, = = or loses its insert, = = moves a
 //     row of that table.
@@ -96,14 +96,7 @@ struct ModelContractTests {
         "WSChatMessage": (true, true),
         "WSSummary": (true, true),
         "WSSubAgentRun": (true, true),
-        "WSBook": (false, false),
-        "WSBookShelf": (false, false),
-        "WSChapter": (true, false),
         "WSKanbanTask": (true, true),
-        "WSEntity": (true, false),
-        "WSBody": (true, false),
-        "WSReference": (true, false),
-        "WSCardCover": (false, false),
         "WSLayoutTreeState": (true, true),
         "WSLayoutNode": (true, true),
         "WSPaneNode": (true, true),
@@ -156,8 +149,8 @@ struct ModelContractTests {
     func livenessMatchesTheContract() throws {
         let declared = try ModelContractDetector.declaredClasses()
         #expect(
-            declared.count == 21,
-            Comment(rawValue: "the schema declares \(declared.count) classes, and the contract names 21")
+            declared.count == 14,
+            Comment(rawValue: "the schema declares \(declared.count) classes, and the contract names 14")
         )
         #expect(
             Set(declared) == Set(Self.declaredLiveness.keys),

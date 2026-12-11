@@ -134,8 +134,9 @@ model, and the shared data tier underneath it.
 
 The file tier is the truth for a chapter's body.
 
-`WSChapter` is in the SwiftData schema and holds **zero rows** on a live
-library: the store that would populate it (`FileSystemChapterStore`) is never
+The schema declares no `WSChapter` row, and the row it did declare held
+**zero rows** on a live library: the store that would populate it
+(`FileSystemChapterStore`) is never
 instantiated in production, so the table the migrations left empty stays
 empty. A client built on that row would read an empty library and never know
 why. The body of a chapter is a Markdown file under the book's `chapters/`
@@ -144,8 +145,8 @@ disagree about the shape (the writer emits one object, every reader expects an
 array, and the decode failure is swallowed into an empty list).
 
 So the client reads the same files the desktop app writes
-(`ChapterFileReader`), and the row path stays for a library that has been
-migrated.
+(`ChapterFileReader`), and the row path is gone from the store the app
+opens: the migration drops the table.
 
 The order is worth stating, because the two sides do not agree: the client
 takes the file name's order (= UUID order, because the file name is a

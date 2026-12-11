@@ -9,7 +9,6 @@
 
 import Foundation
 import Testing
-import WenshuData
 @testable import WenshuBoardKit
 
 @Suite("The board order key")
@@ -86,8 +85,8 @@ struct BoardOrderKeyTests {
 @Suite("A chapter becomes a column of cards")
 struct ChapterColumnTests {
 
-    private func chapter(body: String, title: String = "Chapter") -> WSChapter {
-        WSChapter(id: "ch-1", bookID: "book-1", title: title, position: 0, body: body)
+    private func chapter(body: String, title: String = "Chapter") -> ChapterFile {
+        ChapterFile(id: "ch-1", title: title, markdown: body)
     }
 
     @Test("A level-two heading starts a card")

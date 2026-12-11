@@ -368,8 +368,12 @@ enum ModelContractDetector {
         let source = try SourceLocator.read(
             "Sources/WenshuData/Sources/WenshuData/ModelsSchema.swift"
         )
+        // The file declares every snapshot the plan carries; = = the set
+        // the app OPENS is the current one, = = and the current snapshot
+        // is the last enum the file declares.
+        let current = source.components(separatedBy: "public enum ModelsSchema").last ?? source
         var classes: [String] = []
-        for line in source.components(separatedBy: "\n") where line.contains(".self") {
+        for line in current.components(separatedBy: "\n") where line.contains(".self") {
             for word in line.split(whereSeparator: { !$0.isLetter && !$0.isNumber }) {
                 let name = String(word)
                 if name.hasPrefix("WS"), !classes.contains(name) {

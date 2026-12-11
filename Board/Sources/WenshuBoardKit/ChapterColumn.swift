@@ -9,14 +9,13 @@
 //  is deliberately a pure function: the shared tier owns the data, the card
 //  layer owns the shape, and neither reaches into the other.
 //
-//  The file tier is the production path. A SwiftData chapter row exists, is
-//  in the schema, and holds zero rows on a live library (= the store that
-//  would populate it is never instantiated in production), so the row path
-//  below is for a migrated library, not for the common case.
+//  The file tier is the production path: the chapter's body is a Markdown
+//  file, and the Board reads that file. The shared schema declares no
+//  chapter row (= ModelsSchemaV2), so the file is the chapter's only
+//  representation.
 //
 
 import Foundation
-import WenshuData
 
 /// Builds a card column out of a Wenshu chapter.
 public enum ChapterColumnBuilder {
@@ -56,11 +55,6 @@ public enum ChapterColumnBuilder {
     /// The cards of a chapter read from the file tier.
     public static func cards(for file: ChapterFile) -> [BoardElement] {
         cards(id: file.id, body: file.markdown)
-    }
-
-    /// The cards of a chapter held in a SwiftData row.
-    public static func cards(for chapter: WSChapter) -> [BoardElement] {
-        cards(id: chapter.id, body: chapter.body)
     }
 
     /// The cards of a chapter body.

@@ -4,10 +4,10 @@
 //
 //  Where a chapter actually comes from.
 //
-//  The file tier is the truth. The SwiftData chapter row exists, is in the
-//  schema, and holds zero rows on a live library (= the store that would
-//  populate it is never instantiated in production, and the table it would
-//  populate is the one the migrations left empty). The body of a chapter is a
+//  The file tier is the truth. The schema declares no chapter row, and the
+//  row it did declare held zero rows on a live library (= the store that
+//  would populate it is never instantiated in production, and the table it
+//  would populate is the one the migrations left empty). The body of a chapter is a
 //  Markdown file under the book's `chapters/` folder, and the index beside
 //  it is a `chapters.json` whose writer and reader disagree about the shape.
 //

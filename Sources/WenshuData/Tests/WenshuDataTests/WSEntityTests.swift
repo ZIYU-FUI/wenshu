@@ -101,33 +101,3 @@ struct WSBodyTests {
         #expect(body.markdown.isEmpty)
     }
 }
-
-@Suite("WSEntity in Container (v2.3)")
-struct WSEntityContainerTests {
-
-    @Test func schemaContainsEntityAndBody() throws {
-        // Build an in-memory container with the production schema
-        // array; = if WSEntity / WSBody were missing from Container,
-        // this would fail to instantiate.
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(
-            for: WSPersistenceContainer.schema,
-            configurations: [config]
-        )
-        let context = ModelContext(container)
-        let body = WSBody(id: "b1", markdown: "hello")
-        let entity = WSEntity(id: "e1", bookID: "book-x", kind: "person", name: "A", bodyID: "b1")
-        context.insert(body)
-        context.insert(entity)
-        try context.save()
-
-        // Round-trip read.
-        let descriptor = FetchDescriptor<WSEntity>(
-            predicate: #Predicate { $0.id == "e1" }
-        )
-        let entities = try context.fetch(descriptor)
-        #expect(entities.count == 1)
-        #expect(entities.first?.name == "A")
-        #expect(entities.first?.bodyID == "b1")
-    }
-}

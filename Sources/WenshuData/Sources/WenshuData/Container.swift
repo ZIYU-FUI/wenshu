@@ -3,20 +3,20 @@
 //
 //   : ModelContainer setup (= the LAST phase 1 commit;
 //  = introduced Container.swift but no new @Model class).
-//  Schema contains 21 entity types (= every explicit @Model class
+//  Schema contains 14 entity types (= every explicit @Model class
 //  registered below; = no implicit join tables: each .self entry in
 //  Schema([...]) corresponds to an explicit @Model class declaration).
 //  Per AGENTS.md §11.4 SwiftData migration roadmap.
 //
 //  This is the FINAL commit of . It defines the ModelContainer
-//  (= single store) that aggregates all 21 @Model classes.
+//  (= single store) that aggregates all 14 @Model classes.
 //
 //  BEFORE SwiftData migration: 10 raw sqlite3 stores, 20+ tables, hand-rolled
 //  migration (= WenshuWorkspace.swift mega-store + 9 separate stores
 //  with duplicate tables for chat_messages / chat_summaries /
 //  sub_agent_runs / kanban_tasks / bookmarks / memory_entries).
 //
-//  AFTER SwiftData migration: 1 SwiftData ModelContainer holding all 21 @Model
+//  AFTER SwiftData migration: 1 SwiftData ModelContainer holding all 14 @Model
 //  classes. Tables still physically exist (= SwiftData uses Core Data's
 //  SQLite under the hood on macOS) but the API surface is unified:
 //  ModelContext.fetch(FetchDescriptor<WSXxx>()) replaces every per-store
@@ -55,11 +55,14 @@ private let wenshuLogger = Logger(subsystem: "com.wenshu", category: "container"
 /// Singleton ModelContainer (= held by AppState).
 /// Initialization is lazy (= defer until first access).
 public enum WSPersistenceContainer {
-    /// Schema listing all 21 @Model classes (= generated below).
+    /// Schema listing all 14 @Model classes (= generated below).
     /// Kept for backward compatibility (= callers that need a plain
     /// Schema without a plan still reach for this). The plan-aware
     /// ModelContainer init below builds its own Schema from
-    /// ModelsSchemaV1.models.
+    /// ModelsSchemaV2.models.
+    ///
+    /// The 14 classes that hold rows (= the seven shell classes left the
+    /// schema with ModelsSchemaV2; = see ModelsSchema.swift).
     public static let schema = Schema([
         // Tier 1: leaf entities (= no relationships)
         WSMemory.self,
@@ -72,18 +75,8 @@ public enum WSPersistenceContainer {
         WSChatMessage.self,
         WSSummary.self,
         WSSubAgentRun.self,
-        // Tier 3: book + descendants
-        WSBook.self,
-        WSBookShelf.self,
-        WSChapter.self,
+        // Tier 3: the book's own rows
         WSKanbanTask.self,
-        WSEntity.self,
-        WSBody.self,
-        WSReference.self,
-        // Generated cover art for a material-zone card (= additive:
-        // SwiftData migrates a new model class without a
-        // SchemaMigrationPlan, per Container.swift).
-        WSCardCover.self,
         // Tier 4: workspace layout tree (= 2026-10-05 #9 commit 1)
         // Replaces the hand-rolled JSON persistence in
         // State/LayoutTreeStore.swift. See
@@ -107,20 +100,18 @@ public enum WSPersistenceContainer {
             cloudKitDatabase: .none
         )
         do {
-            // Implicit lightweight init: SwiftData handles additive schema
-            // changes (= new optional properties, new @Model classes, new
-            // optional relationships) without any `SchemaMigrationPlan`.
-            // The current V1/V2 schema pair holds the same 29 @Model class
-            // set (= additive placeholder; = no real schema delta yet),
-            // so a plan would only produce duplicate-version checksums
-            // (= NSInvalidArgumentException at launch).
-            // + a future v2 snapshot stays undeclared until the first
-            // non-additive change (= rename, type change, cardinality
-            // flip), because it is not wired into the container
-            // initializer until a real delta ships.
-            let schemaV1 = Schema(ModelsSchemaV1.models)
+            // The container opens its store under the V2 schema (= the 14
+            // classes that hold rows) and the migration plan that carries
+            // a store written by a build that declared the seven shell
+            // classes (= the seven tables hold zero rows, = = so the move
+            // is a table drop, = = and the rows both schemas share survive;
+            // = = MEASURED on the real library's warehouse store, = = which
+            // reopens with its 16 messages and 8 todos intact and its
+            // seven empty tables gone).
+            let schemaV2 = Schema(versionedSchema: ModelsSchemaV2.self)
             return try ModelContainer(
-                for: schemaV1,
+                for: schemaV2,
+                migrationPlan: WenshuSchemaMigrationPlan.self,
                 configurations: [config]
             )
         } catch {
@@ -141,10 +132,10 @@ public enum WSPersistenceContainer {
                     // silently launches a non-functional SwiftData stack.
                     // Preserve as fatalError (= the only remaining P2-01
                     // site) because there is no graceful degradation here.
-                    // The message is Chinese (= user-facing; = the boss
-                    // OOB on 2026-10-06 chose 'user-experience-first' for
-                    // the SwiftData upgrade arc; = a user who reads a fatal
-                    // message deserves to read it in their own language).
+                    // The message is Chinese (= user-facing; = = the reading
+                    // of (see OOB.md #2026-10-06) puts the user's own
+                    // language first; = a user who reads a fatal message
+                    // deserves to read it in their own language).
                     // For the warehouse path (= the common case where the
                     // user picked a .ws library), the same failure also
                     // lands at makeContainer(at:) in this file (= the
@@ -162,9 +153,10 @@ public enum WSPersistenceContainer {
     @MainActor
     public static func makeInMemoryContainer() throws -> ModelContainer {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let schemaV1 = Schema(ModelsSchemaV1.models)
+        let schemaV2 = Schema(versionedSchema: ModelsSchemaV2.self)
         return try ModelContainer(
-            for: schemaV1,
+            for: schemaV2,
+            migrationPlan: WenshuSchemaMigrationPlan.self,
             configurations: [config]
         )
     }
@@ -245,7 +237,15 @@ public enum WSPersistenceContainer {
             allowsSave: !readOnly,
             cloudKitDatabase: .none
         )
-        return try ModelContainer(for: schema, configurations: [config])
+        // The warehouse store opens under the V2 schema (= the 14 classes
+        // that hold rows) with the migration plan that carries a store
+        // written by a build that declared the seven shell classes.
+        let schemaV2 = Schema(versionedSchema: ModelsSchemaV2.self)
+        return try ModelContainer(
+            for: schemaV2,
+            migrationPlan: WenshuSchemaMigrationPlan.self,
+            configurations: [config]
+        )
     }
 
     /// Factory: pick the right container for the current warehouse state.

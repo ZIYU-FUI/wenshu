@@ -60,16 +60,17 @@ swift test
 
 The file tier, not the SwiftData row.
 
-`WSChapter` is in the schema and holds **zero rows** on a live library: the
-store that would populate it (`FileSystemChapterStore`) is never instantiated
-in production, so the table the migrations left empty stays empty. A client
-built on that row would read an empty library and never know why.
+`WSChapter` is not in the schema the app opens: the store that would
+populate it (`FileSystemChapterStore`) is never instantiated in production, so
+the table held zero rows on every measured library, and the migration drops
+it. A client built on that row would read an empty library and never know
+why.
 
 So the client reads the same files the desktop app writes: a book's
 `chapters/` folder, one Markdown file per chapter. `ChapterFileReader` reads
 them, and `ChapterColumnBuilder` turns a chapter into a board and a column of
-cards. The row path is still there for a library that has been migrated, and
-it is marked as such.
+cards. The class survives in the tree only as the one the migration's source
+snapshot names, so the row path is gone from the store the app opens.
 
 ## The one rule
 

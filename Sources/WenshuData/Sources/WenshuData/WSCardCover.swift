@@ -29,8 +29,10 @@
 //  before that point and a picture written after it land in two
 //  different stores, and the card then finds one without the other.
 //
-//  The model stays in the schema so a library that already carries
-//  the table keeps opening. Nothing writes it any more.
+//  The model is not in the schema the app opens, so the table a
+//  migrated library carried is dropped. The class survives in the
+//  tree as the one the migration's source snapshot names, which is
+//  what keeps such a library opening. Nothing writes it any more.
 //
 
 import Foundation

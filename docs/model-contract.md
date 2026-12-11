@@ -259,7 +259,7 @@ their documents), = so this change writes nothing there.
 
 ## 6. Which model declarations survive in production
 
-The schema declares 21 `@Model` classes (`ModelsSchemaV1.models`). = Four layers say
+The schema declares 14 `@Model` classes (`ModelsSchemaV2.models`). = Four layers say
 whether each one lives:
 
 | layer | the question |
@@ -283,14 +283,14 @@ MEASURED over 652 production Swift files (= the roots `Sources/`, `Board/Sources
 | `WSChatMessage` | yes | yes | yes | yes (= 16) |
 | `WSSummary` | yes | yes | yes | no (= 0) |
 | `WSSubAgentRun` | yes | yes | yes | no (= 0) |
-| `WSBook` | yes | NO | no | no (= 0) |
-| `WSBookShelf` | yes | NO | no | no (= 0) |
-| `WSChapter` | yes | yes | NO | no (= 0) |
+| `WSBook` | no (= removed in v2) | NO | no | no (= 0) |
+| `WSBookShelf` | no (= removed in v2) | NO | no | no (= 0) |
+| `WSChapter` | no (= removed in v2) | yes | NO | no (= 0) |
 | `WSKanbanTask` | yes | yes | yes | no (= 0) |
-| `WSEntity` | yes | yes | NO | no (= 0) |
-| `WSBody` | yes | yes | NO | no (= 0) |
-| `WSReference` | yes | yes | NO | no (= 0) |
-| `WSCardCover` | yes | NO | no | no (= 0) |
+| `WSEntity` | no (= removed in v2) | yes | NO | no (= 0) |
+| `WSBody` | no (= removed in v2) | yes | NO | no (= 0) |
+| `WSReference` | no (= removed in v2) | yes | NO | no (= 0) |
+| `WSCardCover` | no (= removed in v2) | NO | no | no (= 0) |
 | `WSLayoutTreeState` | yes | yes | yes | no (= 0) |
 | `WSLayoutNode` | yes | yes | yes | no (= 0) |
 | `WSPaneNode` | yes | yes | yes | no (= 0) |
@@ -300,8 +300,8 @@ The four "reachable = NO" classes are the ones whose only constructor sits insid
 `guard let context = modelContext` branch of a `FileSystem*Store`
 (`FileSystemChapterStore.swift:246`, `FileSystemEntityStore.swift:143` and `:259`,
 `FileSystemReferenceStore.swift:92` and `:493`). = The three "constructed = NO"
-classes have no production constructor at all. = So the schema over-declares by 7
-classes, = and the store tier really holds 14.
+classes have no production constructor at all. = So the schema declares exactly the
+classes that hold rows, = and the store tier really holds 14.
 
 **The count a single label would have hidden:** = a "live" label cannot distinguish
 "the schema names it" from "production constructs it" from "a real disk holds rows",

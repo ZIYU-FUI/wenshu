@@ -19,12 +19,11 @@ import SwiftData
 /// One-stop entry point holding all 7 Repositories.
 /// Apps inject this via SwiftUI .environment(\.repositoryContainer).
 ///
-/// NOTE: 10 of the 21 SwiftData @Model classes have a Repository
+/// NOTE: 10 of the 14 SwiftData @Model classes have a Repository
 /// (= the 7 listed below; the chat repository covers four of them:
 /// WSSession / WSChatMessage / WSSummary / WSSubAgentRun).
-/// The remaining 11 (@Model classes for sub-types like WSEntity, WSBody,
-/// WSReference, etc. + WSBook / WSBookShelf
-/// which BookStore handles directly) are accessed directly via
+/// The remaining 4 (WSLayoutTreeState / WSLayoutNode / WSPaneNode /
+/// WSTabSpec) are accessed directly via
 /// WSPersistenceContainer.shared (= no repository layer needed; = they're either
 /// transient view data or simple CRUD wrappers).
 @MainActor
