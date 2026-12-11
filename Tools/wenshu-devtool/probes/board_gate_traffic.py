@@ -36,6 +36,24 @@ WHAT IT MEASURES, over the board's review-lane cards:
                      ITSELF, = = = not of a copy of the loop's rule: = = = = =
                      MEASURED 2026-12-09: = = = = = the old predicate was a
                      contradiction, = = = = = and the number could not move.
+                     = = = ⇒ ⇒ ⇒ AND IT IS 0 ONLY WHILE THE WINDOW IS RIGHT:
+                     = = = = = the make side is the battery's OWN program and
+                     = = = = = window, = = = = = so a run that names no window
+                     = = = = = ( = = = or the wrong one) drops a command the
+                     = = = = = battery does not measure, = = = = = and the
+                     = = = = = number says so: = = = MEASURED 2026-12-11: = = =
+                     = = = = = = the pushed predicate read 1032 at a base-less
+                     = = = = = = run (= = = = = = 961 on 2026-12-10), = = = = =
+                     = = = = = = and 0 at the window the cards name.
+  measurements_lost_shape_blind = = the same question under the OLD rule
+                     (= = = the removal loop dropped by PROGRAM, = = = with no
+                     shape comparison), = = = so the pairs that rule would drop
+                     for a measurement the battery does not make are published
+                     BESIDE the 0. = = = THIS NUMBER MOVES, = = = so the 0
+                     above is a measurement and not a constant.
+  measurements_lost_before_the_fix = = the OLD reader's answer, = = = so a
+                     reader that goes back to the substring test is a number
+                     and not a story.
   truncated        = = a captured house-instrument command whose flag carries
                      no value (= = = it exits 2, = = = argparse: "the
                      argument --check: expected one argument").
@@ -48,7 +66,16 @@ WHAT IT MEASURES, over the board's review-lane cards:
                      that only the EXECUTION view has.
 
 Usage:  python3 Tools/wenshu-devtool/probes/board_gate_traffic.py [--board <db>]
-Exit:   0 = every number was taken;  2 = the board could not be read.
+                    [--base <sha>]
+        The window (= = = the base) is the one the cards measure against: = = =
+        by default the MERGE BASE of the probe's OWN tree with the remote's
+        main, = = = read from the probe's own tree (= = = never from the
+        current directory). = = = MEASURED 2026-12-11: = = = the old probe
+        read it from the CWD, = = = and a CWD outside the tree made the base
+        NOTHING, = = = and the probe published its numbers anyway.
+Exit:   0 = every number was taken;  2 = the board could not be read, = = the
+        battery did not import, = = = or the probe could not name the window
+        (= = = and then it says NOTHING at all).
 """
 from __future__ import annotations
 
@@ -108,25 +135,40 @@ try:
         """
         return pre_review_gate._the_removal_loop_drops_this(command, base)
 
-    def _the_battery_makes_that_measurement(command: str, base: str) -> bool:
-        """Does the battery make THE measurement this command asks for?
+    def _the_batterys_own_command(program: str, base: str) -> str | None:
+        """The battery's OWN command for this program over this window.
+
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        = = = None when the battery does not run that program here at all.
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        """
+        return pre_review_gate._battery_command_for(program, base)
+
+    def _the_battery_runs_the_same_shape(command: str, battery_command: str) -> bool:
+        """Are these two commands THE SAME measurement?
 
         = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-        = = = The battery's OWN rule (= = = the same program, = = = over the
-        = = = same window, = = = with the same arguments), = = = read from the
-        = = = module that runs it. = = = = = = = = = = = = = = = = = = = = = =
-        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+        = = = The battery's OWN rule, = = = read from the module that runs it.
+        = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
         """
-        return pre_review_gate._the_battery_runs_this_shape(command, base)
+        return pre_review_gate._same_shape(command, battery_command)
 
     _BATTERY_BASE = None
+    _BATTERY_IMPORT_ERROR = None
     # = = = THE PROGRAMS THE BATTERY RUNS. = = = = = = = = = = = = = = = = =
     # = = = = = = = The list is the BATTERY'S OWN, = = = = read from the
     # = = = = = = = module that runs them, = = = = so the probe cannot answer
     # = = = = = = = differently from the battery. = = = = = = = = = = = = =
     _BATTERY_RUNS = tuple(pre_review_gate.HOUSE_INSTRUMENT_PROGRAMS)
     _THE_BATTERY_RUNS = ("test_comment_lineage_gate.py",)
-except Exception:  # pragma: no cover = = the battery is not importable
+except Exception as _battery_import_error:  # pragma: no cover = = the battery is not importable
+    # = = = ⇒ ⇒ ⇒ AND A PROBE THAT CANNOT ASK THE BATTERY SAYS NOTHING, = = =
+    # = = = ⇒ = = = = = = = not "0". = = = MEASURED 2026-12-11: = = = = = = =
+    # = = = ⇒ = = = = = = the old probe published a full set of numbers whose
+    # = = = ⇒ = = = = = = battery was not importable at all (= = = every one
+    # = = = ⇒ = = = = = = of them a false zero).
+    _BATTERY_IMPORT_ERROR = _battery_import_error
+    _BATTERY_BASE = None
     _BATTERY_RUNS = ()
     _THE_BATTERY_RUNS = ()
 
@@ -136,7 +178,10 @@ except Exception:  # pragma: no cover = = the battery is not importable
     def _the_removal_loop_drops_this(command: str, base: str) -> bool:
         return False
 
-    def _the_battery_makes_that_measurement(command: str, base: str) -> bool:
+    def _the_batterys_own_command(program: str, base: str) -> str | None:
+        return None
+
+    def _the_battery_runs_the_same_shape(command: str, battery_command: str) -> bool:
         return False
 
 _VALUELESS = re.compile(r"--(?:check|head|card)\s*$")
@@ -205,13 +250,68 @@ def review_cards(board: str):
             yield task_id, body
 
 
+_SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def _git(git_args: list[str]) -> str | None:
+    """One git answer, from the probe's OWN tree (= = = never the CWD's).
+
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    Only a SHA counts as an answer: = = = = = `git rev-parse HEAD` in a tree
+    with no commit prints the WORD "HEAD" on standard output and exits
+    non-zero, = = = = = and a window called "HEAD" is no window at all.
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    """
+    import subprocess as _subprocess
+
+    try:
+        finished = _subprocess.run(
+            ["git", "-C", HERE, *git_args], capture_output=True, text=True
+        )
+    except Exception:
+        return None
+    if finished.returncode != 0:
+        return None
+    answer = finished.stdout.strip()
+    return answer if _SHA.match(answer) else None
+
+
+def _the_window_the_cards_name() -> str | None:
+    """The sha of the window the review lane's cards measure against.
+
+    = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+    The window is the MERGE BASE of the probe's OWN tree with the remote's
+    main: = = = the cards measure against the tree the work stands on, = = =
+    not against the work itself. = = = ⇒ ⇒ ⇒ AND IT IS THE PROBE'S OWN TREE
+    THAT ANSWERS, = = = not the current directory: = = = MEASURED 2026-12-11
+    (= = = the review lane's own decision card): = = = = = = the old
+    probe read its base from the CWD, = = = and a CWD outside the tree made
+    the base NOTHING, = = = and the probe published its numbers anyway (= = =
+    1189 covered and 927 still run, = = = where the same tree at its own
+    window gives 242 covered and 1874 still run). = = = = = = ⇒ ⇒ ⇒ ⇒ ⇒ SO A
+    PROBE THAT CANNOT NAME THE WINDOW SAYS NOTHING.
+    """
+    for git_args in (
+        ["merge-base", "HEAD", "origin/main"],
+        ["merge-base", "HEAD", "main"],
+        ["rev-parse", "HEAD"],
+    ):
+        sha = _git(git_args)
+        if sha:
+            return sha
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--board", default=DEFAULT_BOARD)
     parser.add_argument(
         "--base",
         default=None,
-        help="the base the battery measures against (= = = the tree's tip by default)",
+        help=(
+            "the window the battery measures against (= = = the merge base of "
+            "this probe's own tree with the remote's main, by default)"
+        ),
     )
     args = parser.parse_args()
 
@@ -219,19 +319,20 @@ def main() -> int:
         print(f"board_gate_traffic: the board is not there: {args.board}")
         return 2
 
-    base = args.base
-    if base is None:
-        try:
-            import subprocess as _subprocess
+    if _BATTERY_IMPORT_ERROR is not None:
+        print(
+            "board_gate_traffic: the battery did not import, so no number here "
+            f"is true: {_BATTERY_IMPORT_ERROR!r}"
+        )
+        return 2
 
-            base = (
-                _subprocess.run(
-                    ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-                ).stdout.strip()
-                or None
-            )
-        except Exception:
-            base = None
+    base = args.base or _the_window_the_cards_name()
+    if not base:
+        print(
+            "board_gate_traffic: refusing to publish a number without a window: "
+            "the probe's own tree names no main (= = = pass --base <sha>)"
+        )
+        return 2
 
     global _BATTERY_BASE
     _BATTERY_BASE = base
@@ -245,6 +346,7 @@ def main() -> int:
     house_covered = 0
     cards_naming_house = 0
     lost_pairs = []
+    shape_blind_pairs = []
     old_lost = 0
     truncated = []
     prose = []
@@ -353,11 +455,35 @@ def main() -> int:
             # = = = ⇒ = DROP this, = = = = and does the battery NOT make that
             # = = = ⇒ = measurement?" = = = ⇒ = = = and the loop's own decision
             # = = = ⇒ = is the named function the probe calls. = = = ⇒ ⇒ ⇒ ⇒ ⇒
+            # = = = ⇒ MEASURED 2026-12-11 (the lane's own decision card): = = =
+            # = = = ⇒ = the make side is the battery's OWN program and window,
+            # = = = ⇒ = = and NOT its shape, = = = = = so the number reads 0
+            # = = = ⇒ = = ONLY while the probe measures the window the cards
+            # = = = ⇒ = = name: = = = = = 967 at a base-less run, = = = = = = 0
+            # = = = ⇒ = = at the window. = = = = = = = = = = = = = = = = = = =
             if _the_removal_loop_drops_this(command, base):
-                if not _the_battery_makes_that_measurement(command, base):
+                if not _the_battery_runs_that_program(command):
                     lost_pairs.append((task_id, command))
+            # = = = ⇒ ⇒ ⇒ AND THE SHAPE-BLIND ARM, = = = = = = = = = = = = = = =
+            # = = = ⇒ = = = = = so the number the shape rule closed is a NUMBER
+            # = = = ⇒ = = = = = and not a story: = = = the OLD removal loop
+            # = = = ⇒ = = = = = dropped by PROGRAM (= = = with no shape
+            # = = = ⇒ = = = = = comparison), = = = = = and the pairs that rule
+            # = = = ⇒ = = = = = would drop for a measurement the battery does
+            # = = = ⇒ = = = = = not make are published BESIDE the 0. = = = = = =
+            # = = = ⇒ = = = = = MEASURED 2026-12-11: = = = = = = = 101 pairs over
+            # = = = ⇒ = = = = = 95 cards (= = = = = = and 95 over 93 at
+            # = = = ⇒ = = = = = another window, = = = = = = so the arm MOVES).
+            if cgc.names_a_house_instrument(command) and _same_base(command, base):
+                battery_command = _the_batterys_own_command(
+                    command.rsplit("/", 1)[-1].split()[0], base
+                )
+                if battery_command is None or not _the_battery_runs_the_same_shape(
+                    command, battery_command
+                ):
+                    shape_blind_pairs.append((task_id, command))
             # = = = AND THE OLD READER'S ANSWER, = = = so the regression is a
-            # = = = NUMBER and not a story. = = = = = = = = = = = = = = = =
+            # = = = NUMBER and not a story. = = = = = = = = = = = = = = = = = =
             if any(program_name in command for program_name in OLD_PROGRAMS) and not cgc.names_a_house_instrument(command):
                 old_lost += 1
 
@@ -368,6 +494,7 @@ def main() -> int:
     before = gate_lines + house_lines - overlap
     after = own_kept + house_still_run
     saved = before - after
+    print(f"window: {base}")
     print(f"review_cards: {cards}")
     print(f"gate_lines: {gate_lines}")
     print(f"house_instrument_lines: {house_lines}")
@@ -385,6 +512,10 @@ def main() -> int:
         f"({round(100 * cards_naming_house / cards)}%)"
     )
     print(f"measurements_lost: {len(lost_pairs)}")
+    print(
+        f"measurements_lost_shape_blind: {len(shape_blind_pairs)} "
+        f"pairs over {len({pair[0] for pair in shape_blind_pairs})} cards"
+    )
     print(f"measurements_lost_before_the_fix: {old_lost}")
     # = = = ⇒ ⇒ ⇒ AND BOTH VIEWS ARE PUBLISHED, = = = = = = = = = = = = = =
     # = = = ⇒ = = = the RECOGNITION view's numbers and the EXECUTION view's,
