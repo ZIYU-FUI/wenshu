@@ -9,8 +9,11 @@ Two lanes were approved by the review lane and could not land. The landing
 asked its identity judge whether the replayed branch tip still carried the
 reviewed change, and the judge answered `DIFFERENT` for both. The landing
 refused them (`rc 32`, `THE_REPLAY_CHANGED_THE_CHANGE`), so `main` never
-moved and nothing landed. The lanes' own files were byte-identical between the
-reviewed tip and the landing's own merge; the verdict had already been earned.
+moved and nothing landed. The lanes' own ROWS were byte-identical between the
+reviewed tip and the landing's own merge (2 of 2 for the flow lane, 5 of 5 for
+the land lane); `docs/agents/nfi.md` as a FILE differs, because `main`'s own
+commits moved that shared registry (= = it is the one file every lane
+touches), and the verdict had already been earned.
 
 ## The root cause
 
@@ -56,9 +59,11 @@ Two defects, both in the landing tool, and neither of them in the lanes.
 | the shape-A merge's subject against CI's own `lint-commits` rule | `Bad commit subject` (rc 1) | `Commit message format check passed` (rc 0) |
 | the reviewed sha's reachability from `main` after the landing | — | the merge's second parent IS the reviewed sha |
 
-The order was measured, not reasoned: the flow lane lands first, because after
-it the land lane's reviewed sha and its replayed tip share one base, which is
-the condition the fixed judge needs to answer `SAME`.
+The order was measured, not reasoned: the flow lane lands first, and the ORDER
+is what the PRE-FIX judge needed (= = the whole-range comparison read
+`DIFFERENT` before the flow lane landed and `SAME` after it). The fixed judge
+answers `SAME` in EITHER order, so the fix (= = and not the order) is what let
+the land lane land.
 
 ## The tests
 
@@ -85,4 +90,8 @@ Named here, not fixed here (= adjacent, not causal).
   in `.worktrees/model-contract-x4d`.
 - The shared checkout's staged set and the three edits on top of it (= another
   lane's parked state).
-- `old-origin` (GitHub) is 7 commits behind `main`.
+- `old-origin` (GitHub): `main` carries its tip (= = `git merge-base
+  --is-ancestor old-origin/main main` exits 0). The count behind it was 7 at
+  the scope's window (= = `main` = `f1df7357c9ab`, measured 2026-12-11
+  18:30), and it is re-measured with `git rev-list --count
+  old-origin/main..main`.
