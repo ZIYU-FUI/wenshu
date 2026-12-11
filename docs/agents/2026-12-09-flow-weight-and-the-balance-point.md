@@ -29,7 +29,7 @@ for the same measurement twice, = = and in a rule nobody could execute.
 | The house's gates | 20 rows in AGENTS.md §7, = = 51 python programs + 16 shell scripts behind them | the tree: = = `grep -c '^\| 7\.' AGENTS.md`, = = `ls Tools/wenshu-devtool/*.py \| wc -l`, = = `ls Scripts/*.sh \| wc -l` |
 | The review lane's gate calls | 1640, = = of which 71 (= = 4%) were an EXACT duplicate (= = the same command, the same arguments, the same session) | `probes/lane_gate_traffic.py` |
 | Sessions that ran the battery | 94, = = of which 88 (= = 94%) ALSO ran one of the battery's own instruments by hand (= = 668 extra invocations) | `probes/lane_gate_traffic.py` |
-| Review cards | 1176, = = of which 61% name a house instrument the battery already runs (= = 2101 house-instrument lines, = = of which 234 are the same measurement and do not run again) | `probes/board_gate_traffic.py` |
+| Review cards | 1183, = = of which 61% name a house instrument the battery already runs (= = 2116 house-instrument lines, = = of which 242 are the same measurement and do not run again) | `probes/board_gate_traffic.py` |
 | The tool calls | median 61.5 per review session, = = p90 183, = = max 871; = = terminal = 76% of all of them | `probes/lane_gate_traffic.py` |
 | The dual-axis audit (AGENTS.md 7.4, §8.7) | 0 `delegate_task` calls, = = 0 `code-review` / `codebase-design` loads, = = across the review lane's own sessions | `probes/lane_gate_traffic.py` |
 | The three-round cap | it lived only in `sdlc-review`'s prose; = = the gate this change ships reads 186 deliverables over the cap, = = and the worst reached 21 rounds | `probes/lane_gate_traffic.py` (= = and the round gate's own key) |
@@ -40,12 +40,16 @@ for the same measurement twice, = = and in a rule nobody could execute.
 = = (= = the review profile's own session database, = = and the board's own run
 rows), = = and the board's half by
 = = `Tools/wenshu-devtool/probes/board_gate_traffic.py`. = = ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ AND
-THE READING IS DATED, = = because the lane keeps working (= = a board with 1176
+THE READING IS DATED, = = because the lane keeps working (= = a board with 1183
 cards grows while the measurement runs), = = so the lane-side probe prints its
 own `measured_at`, = = and a re-run takes a LATER reading (= = = not a
 different measurement). = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE BOARD-SIDE FIGURES ARE THE
 TREE'S OWN AT THIS COMMIT: = = the probe reads the board, = = and the board's
-card set is what it is at this commit.
+card set is what it is at this commit. = = ⇒ ⇒ ⇒ ⇒ ⇒ AND THE BOARD-SIDE
+READING ALSO NAMES ITS WINDOW: = = = the probe prints the sha it measured
+against, = = = and that sha is the merge base of the tree with the remote's
+main (= = = the window the cards name), = = = so a reader can take the
+reading back after the board moves.
 
 ⇒ ⇒ ⇒ ⇒ ⇒ AND THE SSOT'S OWN ROW 7.20 STILL PUBLISHES THE OLD READER'S
 COUNT, = = = = = (= = 3 deliverables over the cap, = = = = = the worst at 12
@@ -120,14 +124,18 @@ the machine, = = and so the reviewer ran it by hand. = = = = = = = = = = =
 window, = = with the same verdicts. = = A replay over the board's review
 cards, = = taken by the instrument the tree carries (= = =
 `Tools/wenshu-devtool/probes/board_gate_traffic.py`, = = = which prints every
-number below):
+number below), = = = at the window the cards name (= = = the merge base of
+the tree with the remote's main, = = = = a46c77a90e27fc8009c10b87638e3968c67ba215):
 
 ```bash
-python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
+/opt/homebrew/bin/python3.13 Tools/wenshu-devtool/probes/board_gate_traffic.py \
+  --base a46c77a90e27fc8009c10b87638e3968c67ba215
 ```
 
-- review cards: = = 1176
-- separate gate invocations: = = 5068 -> 2586 (= = **49% fewer**)
+- window: = = a46c77a90e27fc8009c10b87638e3968c67ba215 (= = = the sha the
+  cards name, = = = so the reading is re-takeable after the board moves)
+- review cards: = = 1183
+- separate gate invocations: = = 5123 -> 2602 (= = **49% fewer**)
   (= = `separate_before` = = = gate lines + house-instrument lines - the
   lines counted twice; = = `separate_after` = = = the cards' own commands the
   battery still runs + the house instruments it still runs for them)
@@ -135,15 +143,37 @@ python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
   (= = = a card/command pair the battery's removal loop drops for a
   measurement it does not make; = = = **39 before the fix below**, = = = and
   the probe prints both)
+- measurements lost under the OLD shape-blind rule (= = = the pairs that rule
+  would drop for a measurement the battery does not make): = = 101 pairs over
+  95 cards
 - house-instrument lines covered (= = the same measurement, = = not run
-  again): 234
+  again): 242
 - house-instrument lines still run (= = a different window or a different
-  shape, = = not dropped): 1867
+  shape, = = not dropped): 1874
 - captured commands whose flag carries no value (= = = they exit 2): 0
   (= = = in the RECOGNITION view AND 0 in the EXECUTION view, = = = and the
-  probe prints both; = = = **65 over 62 cards** before the fix below, = = =
-  in the EXECUTION view = = = the view the battery RUNS, = = = re-takeable
-  from the parent tree)
+  probe prints both; = = = the review's own reading of the OLD reader was
+  **65 over 62 cards** on 2026-12-09, = = = and NO probe in this tree
+  re-takes that number (= = = the tree the old reader lived in does not
+  publish the execution view), = = = so it is named here as a dated reading
+  and not as a measurement this tree can take back)
+
+⇒ ⇒ ⇒ ⇒ ⇒ AND THE 0 HAS A WITNESS BESIDE IT, = = = = = so a reader can tell a
+measurement from a constant: = = = = = the probe publishes the same question
+under the OLD rule (= = = = = the removal loop dropped by PROGRAM, = = = = =
+with no shape comparison) beside the 0, = = = = = and that arm **MOVES**:
+= = = = = 101 pairs over 95 cards at the window above, = = = = = 95 over 93 at
+another window, = = = = = so the 0 is a reading and not a frozen number.
+
+⇒ ⇒ ⇒ ⇒ ⇒ AND THE PROBE SAYS NOTHING WHEN IT CANNOT MEASURE: = = = = = it
+names its window from its OWN tree (= = = = = never from the current
+directory, = = = = = and MEASURED 2026-12-11: = = = = = the old probe read
+its base from the current directory, = = = = = so a run from a directory that
+is not a tree measured against NO window = = = = = and published its numbers
+anyway (= = = = = 1189 covered and 927 still run, = = = = = where the same
+tree at its own window gives 242 and 1874)), = = = = = and a probe with no
+window exits 2 and prints no number, = = = = = and so does a probe whose
+battery did not import.
 
 ⇒ ⇒ ⇒ ⇒ ⇒ AND THE FIGURES THAT WERE PUBLISHED BEFORE DID NOT REPRODUCE.
 = = = = = = MEASURED 2026-12-09 (the review lane's own re-derivation at the
@@ -165,6 +195,20 @@ python3 Tools/wenshu-devtool/probes/board_gate_traffic.py
   same three probes and the same message
 - `agents_gate.py --file AGENTS.md` exits 0 (= = and on `Mobile/AGENTS.md`)
 - the round gate on a live first-round card: = = inside the cap
+- the measurement's own two negative arms (= = = the ones that must NOT go
+  green): = = = a tree with no commit (= = = no HEAD, = = = no main) exits 2
+  and prints no number, = = = and a probe whose battery does not import exits
+  2 and prints no number. = = = The reproduction: copy
+  `Tools/wenshu-devtool` into an empty `git init` tree and run the probe there
+  (it exits 2), = = then delete `pre_review_gate.py` from that copy and run it
+  again (it exits 2).
+
+⇒ ⇒ ⇒ ⇒ ⇒ AND THE MEASUREMENT HAS A WINDOW, = = = = = so the reading says
+which tree it describes: = = = = = the probe prints it (= = = `window:`), = = =
+= = = = = and the default is the merge base of the probe's own tree with the
+remote's main, = = = = = read from that tree (= = = = = never from the current
+directory), = = = = = and the number this record publishes was taken at
+`a46c77a90e27fc8009c10b87638e3968c67ba215`.
 
 ## Where the reader is
 
