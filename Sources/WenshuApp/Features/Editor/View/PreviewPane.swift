@@ -76,6 +76,22 @@ struct PreviewPane: View {
     /// = = tests working.
     let bookDocuments: BookDocumentStore
 
+    /// The SHELF scope's ONE list of documents (= = every book's every
+    /// folder under the shelf), held by a store the pane loads ONCE per
+    /// shelf change.
+    ///
+    /// = = The store is passed IN (= = `AssetsPane` owns it, = = so the
+    /// = = chrome's card count reads the SAME list the cards grid draws),
+    /// = = and the default keeps the previews and the unit tests working.
+    let shelfDocuments: ShelfDocumentStore
+
+    /// The REFERENCE scope's ONE list of documents (= = the library's
+    /// entities), held by a store the pane loads ONCE per library change.
+    ///
+    /// = = The store is passed IN (= = `AssetsPane` owns it, = = so the
+    /// = = chrome's card count reads the SAME list the cards grid draws).
+    let referenceDocuments: ReferenceDocumentStore
+
     /// scope of documents to display. Driven by sidebar selection (=
     /// WorkspaceView computes from sidebarSelection).
     let scope: PreviewScope
@@ -129,7 +145,9 @@ struct PreviewPane: View {
         activeTag: Binding<String?> = .constant(nil),
         coverServices: CoverPaneServices = CoverPaneServices.live(),
         libraryDocuments: LibraryDocumentStore = LibraryDocumentStore(),
-        bookDocuments: BookDocumentStore = BookDocumentStore()
+        bookDocuments: BookDocumentStore = BookDocumentStore(),
+        shelfDocuments: ShelfDocumentStore = ShelfDocumentStore(),
+        referenceDocuments: ReferenceDocumentStore = ReferenceDocumentStore()
     ) {
         self.scope = scope
         self.onDoubleClick = onDoubleClick
@@ -140,6 +158,8 @@ struct PreviewPane: View {
         _coverServicesHolder = State(initialValue: coverServices)
         self.libraryDocuments = libraryDocuments
         self.bookDocuments = bookDocuments
+        self.shelfDocuments = shelfDocuments
+        self.referenceDocuments = referenceDocuments
     }
 
     /// The width at which the pane switches to two columns. The spec says the
@@ -157,6 +177,26 @@ struct PreviewPane: View {
     /// them does not.
     private var libraryListTaskID: String {
         "\(scope)|\(libraryChangeTick)|\(previewSortOrder.rawValue)"
+    }
+
+    /// What the shelf scope's document load depends on.
+    ///
+    /// The scope (= = the shelf the scope names) and the library-change
+    /// tick (= = the library changed on disk). = = The shelf's books
+    /// arrive in their own state (= = `cachedShelfBooks`), = = so the
+    /// load waits for them (= = a shelf with no books yet has no
+    /// documents to read).
+    private var shelfDocumentsTaskID: String {
+        "\(scope)|\(libraryChangeTick)|\(cachedShelfBooks.count)"
+    }
+
+    /// What the reference scope's document load depends on.
+    ///
+    /// The library-change tick (= = the library changed on disk). = = The
+    /// entities are the same for every reference scope, = = so the tag
+    /// scope and the category scope read the same list.
+    private var referenceDocumentsTaskID: String {
+        "\(libraryChangeTick)"
     }
 
     /// What the book scope's document load depends on.
@@ -395,8 +435,20 @@ struct PreviewPane: View {
         switch scope {
         case let .referenceScope(category):
             referenceScopeView(category: category)
+                .task(id: referenceDocumentsTaskID) {
+                    await referenceDocuments.loadNow(
+                        key: referenceDocumentsTaskID,
+                        bookStore: bookStore
+                    )
+                }
         case let .tagScope(tag):
             referenceScopeView(category: nil, tagOverride: tag)
+                .task(id: referenceDocumentsTaskID) {
+                    await referenceDocuments.loadNow(
+                        key: referenceDocumentsTaskID,
+                        bookStore: bookStore
+                    )
+                }
         case let .bookScope(bookId, folderName: folderName):
             bookScopeView(bookId: bookId, folderName: folderName)
                 .task(id: bookDocumentsTaskID) {
@@ -411,8 +463,13 @@ struct PreviewPane: View {
         case let .shelfScope(shelfId):
             shelfScopeView(shelfId: shelfId)
                 .id(shelfId)
-                .task(id: shelfId) {
-                    await loadShelfBooksAsync(shelfId: shelfId)
+                .task(id: shelfDocumentsTaskID) {
+                    await shelfDocuments.loadNow(
+                        key: shelfDocumentsTaskID,
+                        shelvesRoot: bookStore.stores.shelvesRoot,
+                        shelfId: shelfId,
+                        books: cachedShelfBooks[shelfId] ?? []
+                    )
                 }
         case .allLibraryScope:
             // The whole library's documents (= the 资料库's, then each

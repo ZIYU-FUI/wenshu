@@ -59,6 +59,23 @@ struct AssetsPane: View {
     /// = = for the frame that drew the chat zone's tab switch.
     @State private var bookDocuments = BookDocumentStore()
 
+    /// The SHELF scope's ONE list of documents (= = every book's every
+    /// folder under the shelf), held by a store the pane loads ONCE per
+    /// shelf change.
+    ///
+    /// = = The pane OWNS the store (= = so the chrome's card count reads
+    /// = = the SAME list the cards grid draws), = = and the shelf's
+    /// = = documents are read once per scope change instead of once per
+    /// = = body pass.
+    @State private var shelfDocuments = ShelfDocumentStore()
+
+    /// The REFERENCE scope's ONE list of documents (= = the library's
+    /// entities), held by a store the pane loads ONCE per library change.
+    ///
+    /// = = The pane OWNS the store (= = so the chrome's card count reads
+    /// = = the SAME list the cards grid draws).
+    @State private var referenceDocuments = ReferenceDocumentStore()
+
     private var bookStore: BookStore? {
         envBookStore
     }
@@ -97,12 +114,28 @@ struct AssetsPane: View {
                 bookDocuments.documents,
                 query: envAppState.searchText
             ).count
+        case let .shelfScope(shelfId):
+            // The shelf scope reads the ONE list the store holds (= = the
+            // same list the cards grid draws), = = because the count used
+            // to walk the shelf a SECOND time per body pass (= = and read
+            // every .md's full body again).
+            //
+            // ⇒ ⇒ ⇒ AND A COUNT FROM A LIST THAT IS NOT HERE YET IS 0:
+            // = = the grid is drawing the loading placeholder while the
+            // = = list arrives, = = so the count has nothing to count yet.
+            guard shelfDocuments.shelfId == shelfId else { return 0 }
+            return PreviewPaneOps.searchFilteredBookDocs(
+                shelfDocuments.documents,
+                query: envAppState.searchText
+            ).count
         default:
-            return PreviewPaneOps.countCardsInScope(
-                scope: previewScope(),
-                bookStore: bookStore,
-                searchQuery: envAppState.searchText
-            )
+            // The reference scope and the tag scope read the ONE list the
+            // store holds (= = the same list the cards grid draws).
+            guard referenceDocuments.isLoaded else { return 0 }
+            return PreviewPaneOps.searchFilteredEntities(
+                referenceDocuments.documents,
+                query: envAppState.searchText
+            ).count
         }
     }
 
@@ -364,7 +397,9 @@ struct AssetsPane: View {
                 // card make one image call, not two).
                 coverServices: coverServices,
                 libraryDocuments: libraryDocuments,
-                bookDocuments: bookDocuments
+                bookDocuments: bookDocuments,
+                shelfDocuments: shelfDocuments,
+                referenceDocuments: referenceDocuments
             )
             // 2026-10-12 boss directive "在素材栏也加一个底栏,
             // … (= 45 rationale lines collapsed; = A112 docblock collapse per §1.8)
