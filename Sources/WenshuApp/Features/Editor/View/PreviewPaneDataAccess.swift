@@ -56,12 +56,12 @@ extension PreviewPane {
     // (beginBookDocDelete extracted to PreviewPaneCardActions.swift in A80; = see that file)
 
 
-    /// helper for shelfScopeView. Returns the books that live under the given
-    /// shelf (= the books whose `.shelfId` matches). Reads from the same
-    /// BookStore.sidebarLoadAllBooks source the sidebar already uses (= single
-    /// source of truth; = no parallel book list). Returns [] (= empty shelf =
-    /// empty-state card grid) when the lookup fails (= disk error) so the
-    /// caller doesn't have to do its own error-handling.
+    /// Loads the books that live under the given shelf (= the books whose
+    /// `.shelfId` matches) and writes them into `cachedShelfBooks[shelfId]`,
+    /// so the shelf scope's view reads that map instead of loading the shelf
+    /// itself. Reads from the same BookStore.sidebarLoadAllBooks source the
+    /// sidebar already uses (= single source of truth; = no parallel book
+    /// list). A lookup that fails (= disk error) yields no books for the shelf.
     func loadShelfBooksAsync(shelfId: UUID) async {
         let result = await PreviewPaneOps.loadShelfBooksAsync(bookStore: bookStore, shelfId: shelfId)
         cachedShelfBooks[shelfId] = result.books
