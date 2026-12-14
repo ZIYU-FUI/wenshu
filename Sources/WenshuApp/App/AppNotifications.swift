@@ -125,14 +125,6 @@ enum LayoutEvents: String, CaseIterable {
     /// Toggle layout edit mode (= View menu "Layout edit mode" entry,
     /// ⌘⇧\ hotkey). Listened by WorkspaceView's LayoutEditMode singleton.
     case toggleEditMode = "com.wenshu.toggleEditMode"
-
-    /// Editor expand/shrink toggle (= editor top-bar right-side expand icon).
-    /// Object payload: Bool (= true = expand, false = shrink). Posted by
-    /// EditorExpandShrinkTrailingButton when @AppStorage("wenshu.editorMaximized")
-    /// changes. The notification is still posted (= the @AppStorage key is still
-    /// observed by EditorExpandShrinkTrailingButton) but is no longer
-    /// consumed by any production subscriber.
-    case editorMaximizedChanged = "com.wenshu.editorMaximizedChanged"
 }
 
 // MARK: - Backward-compat accessors
@@ -205,7 +197,6 @@ extension Notification.Name {
     // LayoutEvents
     static let wenshuResetLayout = Notification.Name(LayoutEvents.resetLayout.rawValue)
     static let wenshuToggleEditMode = Notification.Name(LayoutEvents.toggleEditMode.rawValue)
-    static let wenshuEditorMaximizedChanged = Notification.Name(LayoutEvents.editorMaximizedChanged.rawValue)
 }
 
 // MARK: - Convenience factory

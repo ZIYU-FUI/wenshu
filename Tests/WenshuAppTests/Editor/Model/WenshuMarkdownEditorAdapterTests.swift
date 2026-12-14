@@ -927,17 +927,16 @@ struct WenshuMarkdownEditorAdapterTests {
 
     // MARK: - ed-smc-defaults T-02: format toolbar pinned + 12-button contract
 
-    /// The 12-button format toolbar (= Pages / Numbers / Keynote
-    /// document-chrome idiom). Each button posts a `MarkdownEditorBus`
-    /// request name that the engine observes internally. The toolbar
-    /// must cover exactly 12 actions (= the engine's full format
-    /// surface: bold / italic / highlight / strikethrough /
-    /// inline-code / heading / blockquote / unordered-list /
-    /// ordered-list / link / code-block / horizontal-rule). If
-    /// anyone adds a 13th case, this test fails (= the toolbar
-    /// contract drift surface). If anyone drops a case, this test
-    /// fails (= the toolbar silently loses a button).
-    @Test("EditorFormatAction covers the engine's 12-button format surface (= T-02)")
+    /// The 12-command format surface (= Pages / Numbers / Keynote
+    /// document-chrome idiom). Each command names one of the engine's
+    /// markdown commands. The vocabulary must cover exactly 12 actions
+    /// (= the engine's full format surface: bold / italic / highlight /
+    /// strikethrough / inline-code / heading / blockquote /
+    /// unordered-list / ordered-list / link / code-block /
+    /// horizontal-rule). If anyone adds a 13th case, this test fails
+    /// (= the format-surface contract drift surface). If anyone drops a
+    /// case, this test fails (= the surface silently loses a command).
+    @Test("EditorFormatAction covers the engine's 12-command format surface (= T-02)")
     func formatActionCoverage() throws {
         let actionPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorFormatAction.swift")
         let action = try String(contentsOfFile: actionPath, encoding: .utf8)
@@ -970,58 +969,23 @@ struct WenshuMarkdownEditorAdapterTests {
     ///
     /// The engine DROPS a heading request with no level
     /// (`userInfo["level"] as? Int`) and writes `[text]()` for a link
-    /// request with no URL (`userInfo["url"]`), so a dispatch that
-    /// posts either command without its value is a command that
-    /// silently does the wrong thing.
-    @Test("The heading and link commands carry the value the engine reads (= the 12-command contract's two value-bearing cases)")
+    /// request with no URL (`userInfo["url"]`), so the engine's own
+    /// context menu has to name the value. The vocabulary names the
+    /// command; = the value travels with the request the engine posts.
+    @Test("The heading and link commands are named in the vocabulary (= the 12-command contract's two value-bearing cases)")
     func valueBearingCommandsCarryTheirValue() throws {
         let actionPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorFormatAction.swift")
         let action = try String(contentsOfFile: actionPath, encoding: .utf8)
         #expect(
-            action.contains("userInfo: [\"level\": headingLevel]"),
-            "The heading command must post the level the engine reads (= userInfo[\"level\"])"
+            action.contains("case heading"),
+            "The heading command must be one of the twelve (= the engine reads its level from the request)"
         )
         #expect(
-            action.contains("userInfo: [\"url\": linkURL]"),
-            "The link command must post the target the engine reads (= userInfo[\"url\"])"
+            action.contains("case link"),
+            "The link command must be one of the twelve (= the engine reads its target from the request)"
         )
     }
 
-    /// The toolbar dispatches via `FormatDispatcher` (= canonical helper
-    /// in EditorActions.swift) and the raw `bus.apply…Request`
-    /// notification names. Source-content test gates both the helper
-    /// use (= bold) AND the bus-name dispatch (= the other 11).
-    @Test("EditorFormatAction dispatches via FormatDispatcher + bus names (= T-02)")
-    func formatActionDispatchContract() throws {
-        let actionPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorFormatAction.swift")
-        let action = try String(contentsOfFile: actionPath, encoding: .utf8)
-        #expect(
-            action.contains("FormatDispatcher(bus: bus)"),
-            "EditorFormatAction must construct FormatDispatcher (= canonical bus-dispatch helper)"
-        )
-        #expect(
-            action.contains("post(bus.applyBoldRequest)")
-                || action.contains("dispatcher.applyBold()"),
-            "Bold dispatch must be wired (= the engine's contract for format-surface parity)"
-        )
-        // The toolbar must reach into every bus name at least once
-        // (= the contract is "12 names, 12 dispatches"). Source-grep
-        // each so a future dropped case fails this test.
-        let busNames = [
-            "applyItalicRequest", "applyHighlightRequest",
-            "applyStrikethroughRequest", "applyInlineCodeRequest",
-            "applyHeadingRequest", "applyBlockquoteRequest",
-            "applyUnorderedListRequest", "applyOrderedListRequest",
-            "applyLinkRequest", "applyCodeBlockRequest",
-            "applyHorizontalRuleRequest"
-        ]
-        for name in busNames {
-            #expect(
-                action.contains("bus.\(name)"),
-                "EditorFormatAction must reference `bus.\(name)` (= dropped case in the 12-command contract)"
-            )
-        }
-    }
 
     /// `EditorEditContent` (= the edit-mode wrapper) must forward the
     /// `editorPlaceholder` slot added in T-02 so the start-writing

@@ -13,23 +13,21 @@
 //  and a vocabulary that outlives the row it was drawn in belongs in a
 //  file named after the vocabulary.
 //
-//  WHAT A COMMAND CARRIES
+//  WHAT A COMMAND NAMES
 //
-//  Two of the twelve carry a value, and the engine reads that value out
-//  of the notification's userInfo:
+//  A command names itself: = the case is the whole surface, = and the
+//  engine's markdown surface is what a command is FOR. = The two
+//  commands that need a value (= the heading's level, = the link's
+//  target) read that value where the command is applied, = not here.
 //
-//    - `.heading` reads `userInfo["level"]` (= an Int). The engine DROPS
-//      a heading request that carries no level, so the heading command
-//      has to name its level.
-//    - `.link` reads `userInfo["url"]` (= a String). The engine writes
-//      `[text]()` for a link request that carries no URL, so the link
-//      command has to name its target.
+//  WHY THE COMMANDS ARE NOT POSTED FROM HERE
 //
-//  The other ten carry nothing: the request name is the whole message.
+//  The engine applies a format command from its own context menu
+//  (= the engine owns the action and the undo history), = so the
+//  vocabulary holds no bus request and no dispatcher.
 //
 
 import Foundation
-import MarkdownEngine
 
 /// One format command the engine's markdown surface can apply.
 ///
@@ -119,66 +117,6 @@ enum EditorFormatAction: String, CaseIterable, Identifiable {
         NSLocalizedString(
             "editor.format.\(rawValue).a11y",
             comment: "VoiceOver label for the \(rawValue) format command"
-        )
-    }
-
-    /// Post this command's request on the bus.
-    ///
-    /// - Parameters:
-    ///   - headingLevel: the level for `.heading` (= 1...6, = the
-    ///     engine's own heading scale). The command is NOT posted
-    ///     without it, because the engine drops a heading request that
-    ///     carries no level.
-    ///   - linkURL: the target for `.link`. The command is NOT posted
-    ///     without it, because the engine writes `[text]()` for a link
-    ///     request that carries no URL.
-    func dispatch(
-        bus: MarkdownEditorBus,
-        headingLevel: Int? = nil,
-        linkURL: String? = nil
-    ) {
-        let dispatcher = FormatDispatcher(bus: bus)
-        switch self {
-        case .bold:
-            dispatcher.applyBold()
-        case .italic:
-            post(bus.applyItalicRequest)
-        case .highlight:
-            post(bus.applyHighlightRequest)
-        case .strikethrough:
-            post(bus.applyStrikethroughRequest)
-        case .inlineCode:
-            post(bus.applyInlineCodeRequest)
-        case .heading:
-            guard let name = bus.applyHeadingRequest, let headingLevel else { return }
-            post(name, userInfo: ["level": headingLevel])
-        case .blockquote:
-            post(bus.applyBlockquoteRequest)
-        case .unorderedList:
-            post(bus.applyUnorderedListRequest)
-        case .orderedList:
-            post(bus.applyOrderedListRequest)
-        case .link:
-            guard let name = bus.applyLinkRequest, let linkURL else { return }
-            post(name, userInfo: ["url": linkURL])
-        case .codeBlock:
-            post(bus.applyCodeBlockRequest)
-        case .horizontalRule:
-            post(bus.applyHorizontalRuleRequest)
-        }
-    }
-
-    /// Post one request name (= the engine watches the bus by name, =
-    /// so the request carries no object).
-    private func post(
-        _ name: Notification.Name?,
-        userInfo: [AnyHashable: Any]? = nil
-    ) {
-        guard let name else { return }
-        NotificationCenter.default.post(
-            name: name,
-            object: nil,
-            userInfo: userInfo
         )
     }
 }

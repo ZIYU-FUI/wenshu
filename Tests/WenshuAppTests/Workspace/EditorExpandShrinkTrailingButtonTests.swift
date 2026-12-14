@@ -63,14 +63,14 @@ struct EditorExpandShrinkTrailingButtonTests {
                 "body must instantiate PaneTrailingIconButton (= the shared helper from v0.34)")
     }
 
-    @Test("toggle action posts .wenshuEditorMaximizedChanged notification")
-    func toggleActionPostsNotification() throws {
+    @Test("toggle action writes the SceneStorage key (= the button's own state)")
+    func toggleActionWritesSceneStorage() throws {
         let sourcePath = SourceLocator.path("Sources/WenshuApp/Features/Editor/View/EditorExpandShrinkTrailingButton.swift")
         let source = try String(contentsOfFile: sourcePath, encoding: .utf8)
-        #expect(source.contains("NotificationCenter.default.post"),
-                "toggle action must post NotificationCenter notification (= Q33 fix)")
-        #expect(source.contains(".wenshuEditorMaximizedChanged"),
-                "notification name must be .wenshuEditorMaximizedChanged (= canonical name)")
+        #expect(source.contains("editorMaximized.toggle()"),
+                "toggle action must write the maximized state (= the button owns it)")
+        #expect(!source.contains("NotificationCenter.default.post"),
+                "the maximized state is the button's own (= no notification to post)")
     }
 
     @Test("tooltip uses String(localized:) (= AGENTS.md §11 English-only invariant + i18n parity)")

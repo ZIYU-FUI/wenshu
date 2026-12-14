@@ -1,10 +1,9 @@
 // Sources/WenshuApp/Features/Editor/Service/EditorActions.swift
 //
-// SMC ticket 003 -- editor action functions that close the
-// confirmed red paths from the SMC audit. All three are
-// pure helpers (= no SwiftUI View lifecycle dependencies) so the
-// focused test target can exercise them without spinning up the
-// engine's NSViewRepresentable stack.
+// Editor action functions that close the confirmed red paths from the
+// SMC audit. Both are pure helpers (= no SwiftUI View lifecycle
+// dependencies) so the focused test target can exercise them without
+// spinning up the engine's NSViewRepresentable stack.
 //
 // Surface:
 //   - WikiLinkNavigation.handle(displayName:)
@@ -24,20 +23,12 @@
 //       caller can use to update documentPath). The path is
 //       computed deterministically so subsequent saves overwrite
 //       the same file (= atomic write per product convention).
-//   - MarkdownEditorBusBridge.bind(bus:formatToolbar:findReplace:)
-//       Subscribes the host's format-toolbar / find / replace UI
-//       to the bus's Notification.Names. Returns an opaque token
-//       the host retains to keep the subscriptions alive (=
-//       NotificationCenter holds weak references; the closure
-//       storage keeps the observer reachable for the bus's
-//       lifetime).
 //
-// Design constraint: all three are pure Foundation/MarkdownEngine
-// imports (= zero SwiftUI, zero AppKit) so they unit-test cleanly
-// under Swift Testing's @Test suite.
+// Design constraint: both are pure Foundation imports (= zero SwiftUI,
+// zero AppKit) so they unit-test cleanly under Swift Testing's @Test
+// suite.
 
 import Foundation
-import MarkdownEngine
 
 // MARK: - WikiLinkNavigation
 //
@@ -240,75 +231,6 @@ enum DraftPersistence {
     }
 }
 
-// (MarkdownEditorBusBridge removed 2026-10 in q99-spec-p0-batch2 —
-//  verify-dead.py confirmed 0 external callers; = the bridge class
-//  was retained as the "host format/find toolbar -> NSTextView
-//  via NotificationCenter" SMC ticket 003 affordance (= bridges
-//  host-side closures into the engine-side NSTextView edits) but
-//  no host subscriber ever instantiated MarkdownEditorBusBridge;
-//  = the format/find toolbar flows through FormatDispatcher +
-//  FindReplaceDispatcher directly (= retained since they're
-//  consumed in SMC003EditorActionsTests). See wenshu-pocock-workflow
-//  references/v3.0-design-system-rule.md + wenshu-dead-code-cleanup
-//  SKILL.md.)
-
-// MARK: FormatDispatcher + FindReplaceDispatcher
-//
-// Public dispatcher structs that own the request side of the bus.
-// Each method posts the corresponding Notification.Name (= pure
-// NotificationCenter pattern). The engine observes the same name
-// and applies the action inside its own NSTextView (= undo + 
-// selection restore are owned by the engine).
-
-struct FormatDispatcher {
-    let bus: MarkdownEditorBus
-    init(bus: MarkdownEditorBus) { self.bus = bus }
-    func applyBold() {
-        guard let name = bus.applyBoldRequest else { return }
-        NotificationCenter.default.post(name: name, object: nil)
-    }
-}
-
-struct FindReplaceDispatcher {
-    let bus: MarkdownEditorBus
-    init(bus: MarkdownEditorBus) { self.bus = bus }
-
-    func runFind(query: String, currentIndex: Int? = nil) {
-        guard let name = bus.findQuery else { return }
-        var info: [AnyHashable: Any] = ["query": query]
-        if let currentIndex = currentIndex {
-            info["currentIndex"] = currentIndex
-        }
-        NotificationCenter.default.post(
-            name: name, object: nil,
-            userInfo: info
-        )
-    }
-
-    func replaceCurrent(
-        query: String, replacement: String, currentIndex: Int? = nil
-    ) {
-        guard let name = bus.replaceCurrent else { return }
-        var info: [AnyHashable: Any] = [
-            "query": query,
-            "replacement": replacement
-        ]
-        if let currentIndex = currentIndex {
-            info["currentIndex"] = currentIndex
-        }
-        NotificationCenter.default.post(
-            name: name, object: nil,
-            userInfo: info
-        )
-    }
-
-    func replaceAll(query: String, replacement: String) {
-        guard let name = bus.replaceAll else { return }
-        NotificationCenter.default.post(
-            name: name, object: nil,
-            userInfo: ["query": query, "replacement": replacement]
-        )
-    }
-
-
-}
+// The bus's format and find requests are posted by the engine's own
+// context menu (= the engine owns the action and the undo history),
+// so the host side holds no dispatcher for them.

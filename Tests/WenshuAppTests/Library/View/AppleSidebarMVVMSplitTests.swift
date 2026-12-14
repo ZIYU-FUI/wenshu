@@ -269,9 +269,9 @@ struct AppleSidebarMVVMSplitTests {
         // The shelf book loader lives in PreviewPaneDataAccess.swift
         // (= the data accessors were extracted from PreviewPane.swift).
         let dataAccess = try SourceLocator.read("Sources/WenshuApp/Features/Editor/View/PreviewPaneDataAccess.swift")
-        #expect(dataAccess.contains("func loadBooksInShelf(shelfId: UUID)")
-                && dataAccess.contains("PreviewPaneOps.loadBooksInShelf"),
-                "the shelf book loader MUST live in PreviewPaneDataAccess and delegate to PreviewPaneOps.loadBooksInShelf(= the helper that filters BookStore.sidebarLoadAllBooks by shelfId; = per ADR-0009)")
+        #expect(dataAccess.contains("func loadShelfBooksAsync(shelfId: UUID)")
+            && dataAccess.contains("PreviewPaneOps.loadShelfBooksAsync"),
+            "the shelf book loader MUST live in PreviewPaneDataAccess and delegate to PreviewPaneOps.loadShelfBooksAsync(= the helper that filters BookStore.sidebarLoadAllBooks by shelfId; = per ADR-0009)")
     }
 
     @Test("previewPane_shelfScopeView_empty_state_uses_shelf_specific_copy")

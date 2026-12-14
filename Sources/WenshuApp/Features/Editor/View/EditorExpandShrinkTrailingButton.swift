@@ -57,20 +57,11 @@ struct EditorExpandShrinkTrailingButton: View {
             tooltip: editorMaximized
                 ? String(localized: "workspace.editor.restore_layout")
                 : String(localized: "workspace.editor.expand_fullscreen"),
-            // The action writes `@SceneStorage` AND posts
-            // `.wenshuEditorMaximizedChanged`. Previously consumed by
-            // `PaneNSController.handleEditorMaximizedChanged` (= the
-            // wenshu-summary NSSplitView abstraction; = deleted in
-            // commit 6f). The notification is still posted (= the
-            // `wenshu.editorMaximized` SceneStorage key is still the
-            // source of truth) but is no longer consumed by any
-            // production listener.
+            // The action writes `@SceneStorage` only. The maximized
+            // state is the button's own (= the window restores it), = so
+            // the toggle posts nothing.
             action: {
                 editorMaximized.toggle()
-                NotificationCenter.default.post(
-                    name: .wenshuEditorMaximizedChanged,
-                    object: editorMaximized
-                )
             }
         )
     }

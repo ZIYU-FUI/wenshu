@@ -141,30 +141,4 @@ struct SMC003EditorActionsTests {
         #expect(bus.replaceCurrent != nil)
         #expect(bus.replaceAll != nil)
     }
-
-    @Test("FormatDispatcher applyBold posts bus name")
-    func formatBold() async throws {
-        let bus = MarkdownEditorBus.wenshu
-        let format = FormatDispatcher(bus: bus)
-        var received = false
-        let token = NotificationCenter.default.addObserver(
-            forName: bus.applyBoldRequest, object: nil, queue: nil
-        ) { _ in received = true }
-        format.applyBold()
-        #expect(received)
-        NotificationCenter.default.removeObserver(token)
-    }
-
-    @Test("FindReplaceDispatcher runFind carries query")
-    func findQuery() async throws {
-        let bus = MarkdownEditorBus.wenshu
-        let find = FindReplaceDispatcher(bus: bus)
-        var capturedQuery: String?
-        let token = NotificationCenter.default.addObserver(
-            forName: bus.findQuery, object: nil, queue: nil
-        ) { note in capturedQuery = note.userInfo?["query"] as? String }
-        find.runFind(query: "Anna")
-        #expect(capturedQuery == "Anna")
-        NotificationCenter.default.removeObserver(token)
-    }
 }

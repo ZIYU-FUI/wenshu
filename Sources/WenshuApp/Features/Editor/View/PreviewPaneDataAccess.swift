@@ -1,20 +1,19 @@
 //
 //  PreviewPaneDataAccess.swift
 //
-//  3 data accessor helpers extracted from PreviewPane.swift
+//  2 data accessor helpers extracted from PreviewPane.swift
 //  (= §6.6 god-class split + discoverability: ensureCardService +
-//  loadBooksInShelf + loadShelfBooksAsync moved out of the main
-//  file into this dedicated cross-file `extension PreviewPane`
-//  module).
+//  loadShelfBooksAsync moved out of the main file into this
+//  dedicated cross-file `extension PreviewPane` module).
 //
 //  Why extracted (= §6.6 god-class split + discoverability): the main
 //  `struct PreviewPane: View` is 1063 LOC = 1.77x the 600-LOC cap. The
-//  3 data accessors are a single concern (= "load books + the
+//  data accessors are a single concern (= "load books + the
 //  SidebarService that manages them"). Putting them in a dedicated
 //  file named after the concern (= PreviewPaneDataAccess.swift) lets
 //  the next reader find the data-access logic by name.
 //
-//  The 3 funcs are instance methods on `PreviewPane` (as a cross-file
+//  The funcs are instance methods on `PreviewPane` (as a cross-file
 //  extension). The `private func` was relaxed to `func` (= internal
 //  scope; = required for the cross-file extension access).
 //
@@ -63,14 +62,8 @@ extension PreviewPane {
     /// source of truth; = no parallel book list). Returns [] (= empty shelf =
     /// empty-state card grid) when the lookup fails (= disk error) so the
     /// caller doesn't have to do its own error-handling.
-    func loadBooksInShelf(shelfId: UUID) -> [Book] {
-        return PreviewPaneOps.loadBooksInShelf(bookStore: bookStore, shelfId: shelfId).books
-    }
-
     func loadShelfBooksAsync(shelfId: UUID) async {
         let result = await PreviewPaneOps.loadShelfBooksAsync(bookStore: bookStore, shelfId: shelfId)
         cachedShelfBooks[shelfId] = result.books
     }
-
-
 }
