@@ -449,46 +449,39 @@ struct EditorView: View {
         // A document inside the open book opens the real file (= the
         // editor edits it in place; = a detached preview tab would
         // drop the edits).
-        if case let .bookDocument(_, relativePath) = result.source,
+        if case let .bookDocument(bookId, relativePath) = result.source,
            let bookDirectory = bookStore.currentBookDirectory
         {
             let path = bookDirectory.appendingPathComponent(relativePath).path
-            if let existingIdx = appState.openTabs.firstIndex(where: {
-                $0.documentPath == path
-            }) {
-                appState.activeTabId = appState.openTabs[existingIdx].id
-                return
-            }
-            let documentTab = EditorTab(
-                id: UUID(),
-                documentPath: path,
-                draft: result.body,
-                originalBody: result.body,
-                mode: .edit,
-                title: result.title.isEmpty ? nil : result.title
+            // ⇒ ⇒ ⇒ AND THE CARD OWNER OPENS IT: = = the zone keeps
+            // = ONE rule for "is this document already open" (= = the
+            // = owner's 200-character fingerprint), = = and the tab
+            // = carries the scope it was opened from (= = the
+            // = read-only guard and the active-book answer read it).
+            _ = CardOpenOps.openTab(
+                triad: CardOpenOps.CardTriad(
+                    path: path,
+                    content: result.body,
+                    title: result.title
+                ),
+                previewScope: .bookScope(bookId: bookId, folderName: nil),
+                appState: appState,
+                mode: .edit
             )
-            appState.openTabs.append(documentTab)
-            appState.activeTabId = documentTab.id
             return
         }
-        let fingerprint = String(result.body.prefix(200))
-        if let existingIdx = appState.openTabs.firstIndex(where: {
-            String($0.originalBody.prefix(200)) == fingerprint
-        }) {
-            appState.activeTabId = appState.openTabs[existingIdx].id
-            return
-        }
-        let newTab = EditorTab(
-            id: UUID(),
-            documentPath: nil,
-            draft: result.body,
-            originalBody: result.body,
-            mode: .preview,
-            // Pass the wiki-link target title so the tab strip shows the linked
-            // entity / chapter name.
-            title: result.title.isEmpty ? nil : result.title
+        // ⇒ ⇒ ⇒ AND THE REFERENCE TARGET OPENS THROUGH THE OWNER TOO:
+        // = = the same fingerprint rule, = = and the same scope the
+        // = owner's own cards carry.
+        _ = CardOpenOps.openTab(
+            triad: CardOpenOps.CardTriad(
+                path: nil,
+                content: result.body,
+                title: result.title
+            ),
+            previewScope: .referenceScope(nil),
+            appState: appState,
+            mode: .preview
         )
-        appState.openTabs.append(newTab)
-        appState.activeTabId = newTab.id
     }
 }

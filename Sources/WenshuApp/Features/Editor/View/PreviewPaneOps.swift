@@ -79,93 +79,32 @@ enum PreviewPaneOps {
         return LoadBodyResult(body: bookStore.loadReferenceBody(id: entity.id))
     }
 
-    /// Load the book docs for one book (= the doc list source; = file scan).
+    /// Load one book's documents (= = every .md in its folders).
+    ///
+    /// = = ⇒ AND THE READ IS THE HEAD-ONLY ONE: = = the card needs the
+    /// = = chip tag (= = the H1's text) and the summary (= = the first
+    /// = = 200 characters of the body after that H1), = = and both live
+    /// = = in the file's HEAD (= = `BookDocumentHead.headHoldsTheCard`
+    /// = = answers exactly that, = = and falls back to the whole file
+    /// = = when the head cannot hold it). = = So the list is read
+    /// = = through `BookDocumentLoader` (= = the reader the book list
+    /// = = already uses), = = and the whole body is read ONLY for the
+    /// = = documents whose head cannot hold the card.
     static func loadBookDocs(
         bookStore: BookStore?,
         bookId: UUID,
         folderName: String?
     ) -> LoadBookDocsResult {
         guard let bookStore else { return LoadBookDocsResult(docs: []) }
-        // Walk shelves root to find which shelf this bookId lives in. Layout =
-        // shelves/<shelf-uuid>/books/<book-uuid>/...
         let shelvesRoot = bookStore.stores.shelvesRoot
         guard FileManager.default.fileExists(atPath: shelvesRoot.path) else {
             return LoadBookDocsResult(docs: [])
         }
-        let bookDirs: [URL]
-        if let shelfDirs = try? FileManager.default.contentsOfDirectory(
-            at: shelvesRoot,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) {
-            bookDirs = shelfDirs.compactMap { shelfDir in
-                let candidate = shelfDir
-                    .appendingPathComponent("books")
-                    .appendingPathComponent(bookId.uuidString)
-                return FileManager.default.fileExists(atPath: candidate.path)
-                    ? candidate
-                    : nil
-            }
-        } else {
-            bookDirs = []
-        }
-        guard let bookDir = bookDirs.first else { return LoadBookDocsResult(docs: []) }
-
-        // Determine which folders to scan.
-        let folders: [String]
-        if let folderName {
-            folders = [folderName]
-        } else {
-            folders = BookFolder.allCases.map(\.directoryName)
-        }
-
-        var docs: [BookDoc] = []
-        for folder in folders {
-            let dir = bookDir.appendingPathComponent(folder)
-            guard let entries = try? FileManager.default.contentsOfDirectory(
-                at: dir,
-                includingPropertiesForKeys: [
-                    URLResourceKey.contentModificationDateKey,
-                    URLResourceKey.creationDateKey,
-                ],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-            for url in entries where url.pathExtension == "md" {
-                let rawBody = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-                // 2026-10-12 boss directive "书的卡片, 和资料库的卡片样式 不同, 标签还在用 #加文字显示, 向资料库卡片对齐.
-                // 统一样式" = the book's first H1 is the canonical single-
-                // tag source for the chip row. Strip the leading "# "
-                // (= raw markdown syntax never appears on a card
-                // surface) and lift the rest of the H1 text into the
-                // `tags` array. Strip the H1 line from the body so the
-                // summary body no longer starts with "# 大纲\n" (= the
-                // same literal text would otherwise reappear in the
-                // summary row).
-                let (firstH1, bodyWithoutH1) = PreviewPaneOps.splitFirstH1(rawBody)
-                let body = bodyWithoutH1
-                let tags: [String] = firstH1.map { [$0] } ?? []
-                let attrs = try? url.resourceValues(forKeys: [
-                    URLResourceKey.contentModificationDateKey,
-                    URLResourceKey.creationDateKey,
-                ])
-                let modifiedAt = attrs?.contentModificationDate ?? Date.distantPast
-                let createdAt = attrs?.creationDate ?? Date.distantPast
-                docs.append(BookDoc(
-                    id: stableBookDocId(
-                        bookId: bookId,
-                        folderName: folder,
-                        fileName: url.lastPathComponent
-                    ),
-                    bookId: bookId,
-                    folderName: folder,
-                    fileName: url.lastPathComponent,
-                    modifiedAt: modifiedAt,
-                    createdAt: createdAt,
-                    tags: tags,
-                    body: body
-                ))
-            }
-        }
+        let docs = BookDocumentLoader.load(
+            shelvesRoot: shelvesRoot,
+            bookId: bookId,
+            folderName: folderName
+        )
         return LoadBookDocsResult(docs: docs)
     }
 
