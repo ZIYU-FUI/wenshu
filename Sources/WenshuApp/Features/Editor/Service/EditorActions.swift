@@ -231,6 +231,6 @@ enum DraftPersistence {
     }
 }
 
-// The bus's format and find requests are posted by the engine's own
-// context menu (= the engine owns the action and the undo history),
-// so the host side holds no dispatcher for them.
+// The host posts the bus's format and find requests (= the engine observes
+// the name and applies the command inside its own NSTextView, = = the engine
+// owns the action and the undo history), so the host side holds no dispatcher.

@@ -969,9 +969,9 @@ struct WenshuMarkdownEditorAdapterTests {
     ///
     /// The engine DROPS a heading request with no level
     /// (`userInfo["level"] as? Int`) and writes `[text]()` for a link
-    /// request with no URL (`userInfo["url"]`), so the engine's own
-    /// context menu has to name the value. The vocabulary names the
-    /// command; = the value travels with the request the engine posts.
+    /// request with no URL (`userInfo["url"]`), so the host that posts
+    /// the request has to name the value. The vocabulary names the
+    /// command; = the value travels with the request the host posts.
     @Test("The heading and link commands are named in the vocabulary (= the 12-command contract's two value-bearing cases)")
     func valueBearingCommandsCarryTheirValue() throws {
         let actionPath = resolve("Sources/WenshuApp/Features/Editor/View/EditorFormatAction.swift")

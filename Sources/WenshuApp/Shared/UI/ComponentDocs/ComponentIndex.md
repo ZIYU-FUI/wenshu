@@ -389,7 +389,7 @@ The Workspace editor surface is decomposed into 9 single-file sub-views (= extra
 
 ### 9.5 EditorExpandShrinkTrailingButton
 - **Path**: `Sources/WenshuApp/Views/Workspace/EditorExpandShrinkTrailingButton.swift`
-- **Purpose**: The trailing button on the editor pane's top-right that toggles "Expand Fullscreen" <-> "Restore Layout". Backed by 2 @AppStorage (= editorMaximized Bool + editorExpandSnapshotJSON; = the button writes them and posts nothing).
+- **Purpose**: The trailing button on the editor pane's top-right that toggles "Expand Fullscreen" <-> "Restore Layout". Backed by 2 @AppStorage (= editorMaximized Bool + editorExpandSnapshotJSON; = the button writes its own @SceneStorage maximized flag and posts nothing, = = and it writes no snapshot JSON).
 - **Use when**: Building a pane expand/shrink trailing button.
 - **API**: `EditorExpandShrinkTrailingButton()`
 

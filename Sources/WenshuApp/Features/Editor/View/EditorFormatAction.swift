@@ -22,9 +22,9 @@
 //
 //  WHY THE COMMANDS ARE NOT POSTED FROM HERE
 //
-//  The engine applies a format command from its own context menu
-//  (= the engine owns the action and the undo history), = so the
-//  vocabulary holds no bus request and no dispatcher.
+//  The host posts the format command on the bus (= the engine observes
+//  the name and applies it inside its own NSTextView, = = the engine owns
+//  the action and the undo history), = so no request is posted from here.
 //
 
 import Foundation
