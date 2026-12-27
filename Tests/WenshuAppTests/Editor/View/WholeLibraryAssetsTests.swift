@@ -250,7 +250,7 @@ struct WholeLibraryAssetsTests {
             scope: .allLibraryScope,
             onDoubleClick: { _ in },
             previewSortOrder: .constant(.modifiedAt),
-            searchQuery: .constant(nil),
+            searchQuery: .constant(""),
             activeTag: .constant(nil),
             libraryDocuments: libraryDocuments
         )

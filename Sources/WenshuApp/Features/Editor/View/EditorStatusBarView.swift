@@ -103,50 +103,70 @@ struct EditorStatusBarView: View {
         "\(wordCount.formatted(.number)) 字"
     }
 
-    /// Autosave icon name (= the deterministic state machine = the
-    /// band shows one of three SF Symbols).
+    /// Autosave icon name (= the band's one state, = = and the band
+    /// shows one of three SF Symbols).
     private var autosaveIcon: String {
-        if isAutosaving {
-            return "clock"
+        switch autosaveState {
+        case .saving: return "clock"
+        case .dirty: return "circle.fill"
+        case .clean: return "checkmark.circle"
         }
-        if isDirty {
-            return "circle.fill"
-        }
-        return "checkmark.circle"
     }
 
     /// Autosave color (= the band's icon tint).
+    ///
+    /// = = ⇒ AND THE ICON AND THE LABEL SAY THE SAME THING: = = the
+    /// = = clean state is GREEN, = = and every other state reads as the
+    /// = = work it names (= = the saving state is the band's quiet
+    /// = = grey, = = the dirty state is orange). = = The two used to
+    /// = = disagree (= = the icon's clean state was green and the
+    /// = = label's clean state was the band's grey), = = so the same
+    /// = = moment read as two different things.
     private var autosaveColor: IconColor {
-        if isAutosaving {
-            return .secondary
+        switch autosaveState {
+        case .saving: return .secondary
+        case .dirty: return .orange
+        case .clean: return .green
         }
-        if isDirty {
-            return .orange
-        }
-        return .green
     }
 
     /// Autosave color as a `Color` (= for `.foregroundStyle(...)`,
     /// which takes a `ShapeStyle`; = `IconColor` is not one).
     private var autosaveColorShapeStyle: Color {
-        if isAutosaving {
-            return .secondary
+        switch autosaveState {
+        case .saving: return .secondary
+        case .dirty: return .orange
+        case .clean: return .green
         }
-        if isDirty {
-            return .orange
-        }
-        return .secondary
     }
 
     /// Autosave label (= "Saved" / "Unsaved" / "Saving...").
     private var autosaveLabel: String {
-        if isAutosaving {
-            return String(localized: "editor.statusBar.autosave.saving")
+        switch autosaveState {
+        case .saving: return String(localized: "editor.statusBar.autosave.saving")
+        case .dirty: return String(localized: "editor.statusBar.autosave.unsaved")
+        case .clean: return String(localized: "editor.statusBar.autosave.saved")
         }
-        if isDirty {
-            return String(localized: "editor.statusBar.autosave.unsaved")
-        }
-        return String(localized: "editor.statusBar.autosave.saved")
+    }
+
+    /// The band's ONE autosave state (= = the two flags the host
+    /// hands over, = = folded into the three the band shows).
+    ///
+    /// = = ⇒ AND THE STATE IS ONE VALUE: = = the icon, = = the color
+    /// = = and the label read this one, = = so they cannot disagree
+    /// = = about what the band is saying. = = A save in flight wins
+    /// = = over the dirty flag (= = the band is saving, = = and that
+    /// = = is what the reader is told).
+    private enum AutosaveState {
+        case saving
+        case dirty
+        case clean
+    }
+
+    private var autosaveState: AutosaveState {
+        if isAutosaving { return .saving }
+        if isDirty { return .dirty }
+        return .clean
     }
 
     // MARK: - External change

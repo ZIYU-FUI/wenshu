@@ -359,9 +359,9 @@ struct AssetsPane: View {
                     openCardInEditor(source: source)
                 },
                 previewSortOrder: $workspaceUI.previewSortOrder,
-                searchQuery: Binding<String?>(
+                searchQuery: Binding<String>(
                     get: { envAppState.searchText },
-                    set: { newValue in envAppState.searchText = newValue ?? "" }
+                    set: { newValue in envAppState.searchText = newValue }
                 ),
                 customLeadingSearch: AnyView(
                     // Column-top chrome band wrapping the search field

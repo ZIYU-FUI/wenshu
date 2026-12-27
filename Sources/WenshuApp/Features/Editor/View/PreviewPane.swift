@@ -109,9 +109,15 @@ struct PreviewPane: View {
     /// spec), and the grid owns it.
     @Binding var previewSortOrder: EntitySortOrder
 
-    /// The search query for the preview pane. PreviewPane owns it: an optional
-    /// external binding, with the legacy internal `@State` as the nil fallback.
-    @Binding var searchQuery: String?
+    /// The search query for the preview pane.
+    ///
+    /// = = ⇒ AND THE QUERY IS ONE BINDING: = = the pane reads one
+    /// = = value, = = and the host's binding (= = the material pane's
+    /// = = own search text) is that value. = = There is no second
+    /// = = query hidden behind a nil branch (= = the legacy internal
+    /// = = `@State` had one, = = and nothing wrote it, = = so the
+    /// = = branch was a dead end that only the tests could reach).
+    @Binding var searchQuery: String
 
     /// The SidebarItem.tag preview-pane filter: the active tag filter (= the
     /// user picked one, or the "all" filter, which shows all references).
@@ -121,18 +127,9 @@ struct PreviewPane: View {
     /// below the title and the divider, above the first card.
     var customLeadingSearch: AnyView?
 
-    /// The legacy internal search state. It is used when `searchQuery` is nil, so
-    /// the pane reads the same query either way.
-    @State private var previewSearchQuery: String = ""
-
-    /// Resolved search query used by `searchFilteredEntities`. Reads from the
-    /// external Binding when present, else from the legacy internal `@State`.
-    var resolvedSearchQuery: String {
-        if let external = searchQuery {
-            return external
-        }
-        return previewSearchQuery
-    }
+    /// Resolved search query used by `searchFilteredEntities` (= = the one
+    /// binding, = = read).
+    var resolvedSearchQuery: String { searchQuery }
 
     /// Whether the pane renders its own handwritten search field. The binding
     /// still works for the unit tests and the previews.
@@ -140,7 +137,7 @@ struct PreviewPane: View {
         scope: PreviewScope,
         onDoubleClick: @escaping (CardSource) -> Void,
         previewSortOrder: Binding<EntitySortOrder>,
-        searchQuery: Binding<String?> = .constant(nil),
+        searchQuery: Binding<String> = .constant(""),
         customLeadingSearch: AnyView? = nil,
         activeTag: Binding<String?> = .constant(nil),
         coverServices: CoverPaneServices = CoverPaneServices.live(),
