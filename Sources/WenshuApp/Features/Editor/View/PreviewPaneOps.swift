@@ -100,11 +100,31 @@ enum PreviewPaneOps {
         guard FileManager.default.fileExists(atPath: shelvesRoot.path) else {
             return LoadBookDocsResult(docs: [])
         }
-        let docs = BookDocumentLoader.load(
-            shelvesRoot: shelvesRoot,
-            bookId: bookId,
-            folderName: folderName
-        )
+        // The folders to scan: = = the one folder when the caller named
+        // it (= = the book scope's folder view), = = and every folder
+        // when it did not (= = the whole book).
+        let folders: [String]
+        if let folderName {
+            folders = [folderName]
+        } else {
+            folders = BookFolder.allCases.map(\.directoryName)
+        }
+        // ⇒ ⇒ ⇒ AND EACH FOLDER IS READ THROUGH THE HEAD-ONLY READER:
+        // = = the card needs the chip tag (= = the H1's text) and the
+        // = = summary (= = the first 200 characters of the body after
+        // = = that H1), = = and both live in the file's HEAD (= =
+        // = = `BookDocumentHead.headHoldsTheCard` answers exactly that,
+        // = = and falls back to the whole file when the head cannot
+        // = = hold it). = = So the whole body is read ONLY for the
+        // = = documents whose head cannot hold the card.
+        var docs: [BookDoc] = []
+        for folder in folders {
+            docs.append(contentsOf: BookDocumentLoader.load(
+                shelvesRoot: shelvesRoot,
+                bookId: bookId,
+                folderName: folder
+            ))
+        }
         return LoadBookDocsResult(docs: docs)
     }
 
