@@ -39,6 +39,116 @@
 
 import Foundation
 
+// MARK: - The harness
+
+/// The commit the numbers describe (= the probe prints it at run time, = =
+/// so a re-run on a later tree prints that later commit).
+func sourceCommit() -> String {
+    let r = Process()
+    r.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    r.arguments = ["rev-parse", "--short=12", "HEAD"]
+    r.currentDirectoryURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    let pipe = Pipe()
+    r.standardOutput = pipe
+    try? r.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    r.waitUntilExit()
+    let out = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    return out.isEmpty ? "unknown" : out
+}
+
+let name = "preview_scope_disk_reads"
+print("probe: \(name)  source_commit: \(sourceCommit())")
+
+// MARK: - The production fragments this probe measures
+
+/// The production code's own lines, = = checked against the LIVE source
+/// BEFORE any number is printed (= the house rule for a probe that
+/// reproduces a production shape: = = a number that cannot be tied to
+/// the code it claims to measure is not a measurement of it).
+///
+/// Each entry is (file, needle) = = and a tree that has moved any of them
+/// reports NO NUMBER and exits 2.
+let FRAGMENTS: [(file: String, needle: String)] = [
+    // The SHELF scope's walk runs OFF the main thread (= = the chat
+    // zone's tab switch keeps its frame).
+    (
+        "Features/Editor/View/PreviewPaneScopeStores.swift",
+        "Task.detached(priority: .userInitiated)"
+    ),
+    // The REFERENCE scope's index is read through the app's own door
+    // (= = the library's own reader, = = which is main-actor isolated).
+    (
+        "Features/Editor/View/PreviewPaneScopeStores.swift",
+        "PreviewPaneOps.loadAllEntities(bookStore: bookStore).entities"
+    ),
+    // The SHELF scope's body reads the store (= = not a walk in the body).
+    (
+        "Features/Editor/View/PreviewPaneScopeViews.swift",
+        "let allDocs = shelfDocuments.documents"
+    ),
+    // The REFERENCE scope's body reads the store (= = not a walk in the body).
+    (
+        "Features/Editor/View/PreviewPaneScopeViews.swift",
+        "let searched = PreviewPaneOps.searchFilteredEntities(referenceDocuments.documents, query: resolvedSearchQuery)"
+    ),
+    // The chrome count reads the SAME list (= = not a second walk).
+    (
+        "Features/Editor/View/AssetsPane.swift",
+        "referenceDocuments.documents,"
+    ),
+    // The shelf's books arrive before the shelf's documents are read
+    // (= = the store's load waits for them).
+    (
+        "Features/Editor/View/PreviewPane.swift",
+        "await loadShelfBooksAsync(shelfId: shelfId)"
+    ),
+]
+
+/// The repository root (= the probe's own directory, = = up four levels).
+func sourceRoot() -> URL {
+    URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // probes/
+        .deletingLastPathComponent() // wenshu-devtool/
+        .deletingLastPathComponent() // Tools/
+        .deletingLastPathComponent() // the repo root
+}
+
+/// The production fragments this probe measures, checked against the LIVE
+/// source BEFORE any number is printed (= the house rule for a probe that
+/// reproduces a production shape: = = a number that cannot be tied to
+/// the code it claims to measure is not a measurement of it).
+///
+/// Each entry is (file, needle) = = the production code's own lines, = =
+/// so a tree that has moved any of them reports NO NUMBER and exits 2.
+func checkFragments() -> [String] {
+    var problems: [String] = []
+    let base = sourceRoot().appendingPathComponent("Sources/WenshuApp")
+    for fragment in FRAGMENTS {
+        let path = base.appendingPathComponent(fragment.file)
+        guard let text = try? String(contentsOf: path, encoding: .utf8) else {
+            problems.append("\(fragment.file) does not exist")
+            continue
+        }
+        if !text.contains(fragment.needle) {
+            problems.append("\(fragment.file) does not contain \(fragment.needle)")
+        }
+    }
+    return problems
+}
+
+let disagreements = checkFragments()
+if !disagreements.isEmpty {
+    print("the production source no longer matches what this probe measures:")
+    for problem in disagreements {
+        print("  \(problem)")
+    }
+    print("NO NUMBER REPORTED (= the source moved)")
+    exit(2)
+}
+
+print("source_fragments: \(FRAGMENTS.count)/\(FRAGMENTS.count) match")
+
 func fact(_ label: String, _ value: String) {
     print("\(label): \(value)")
 }
@@ -192,30 +302,86 @@ for rep in 0 ..< shelfReps {
 fact("A the SHELF scope's disk reads per body pass: BEFORE", "\(allShelfFiles.count) files (= every book's every folder, = = re-read on every body pass)")
 fact("A the SHELF scope's bytes per body pass: BEFORE", "\(shelfBytesRead) (= every .md's FULL body)")
 fact("A the SHELF scope's cost per body pass: BEFORE", summarize(shelfSamples))
-fact("A the SHELF scope's disk reads per body pass: AFTER", "0 (= the shelf's documents are read ONCE per shelf change, = = off the main actor, = = and the scope view reads the list the store holds)")
+fact("A the SHELF scope's disk reads per body pass: AFTER", "0 (= the shelf's documents are read ONCE per shelf change, = = off the main actor (= = the walk runs on a background task), = = and the scope view reads the list the store holds)")
 fact("A the SHELF scope's bytes per body pass: AFTER", "0 (= the list is already in memory)")
 fact("A the SHELF scope's cost per body pass: AFTER", "0.000 ms (= = = = the body pass reads NOTHING)")
 
 // MARK: - B. The REFERENCE scope's reads per body pass
 
-/// The REFERENCE scope's read (= = the layer's INDEX file, = = which
-/// carries every entity's own fields).
-func referenceScopeRead() -> Int {
-    guard let index = referenceIndex() else { return 0 }
-    return (try? Data(contentsOf: index).count) ?? 0
+/// The reference library's layers (= = the two the corpus holds, = =
+/// `raw` and `entities`), = = each with its own directory under
+/// `reference-library/`.
+let REFERENCE_LAYERS = ["raw", "entities"]
+
+/// The reference library's INDEXES (= = one per layer).
+///
+/// = = ⇒ AND THE READ IS THE PRODUCTION ONE: = = the production door
+/// = = (`PreviewPaneOps.loadAllEntities` → `bookStore.loadAllReferences()`
+/// = = → `FileSystemReferenceStore.loadAllReferencesFromFileSystem`) = =
+/// = = reads EVERY layer's index, = = and then enumerates each layer's
+/// = = directory for the bodies the index does not list (= = the
+/// = = membership). = = So the read touches one index file PER LAYER,
+/// = = and the bodies are found by a directory walk.
+func referenceIndexes() -> [URL] {
+    REFERENCE_LAYERS.compactMap { layer in
+        let url = REFERENCE_LIBRARY
+            .appendingPathComponent(layer, isDirectory: true)
+            .appendingPathComponent("entities.json")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}
+
+/// The bodies in each layer's directory (= = the membership's own walk).
+///
+/// = = The walk is RECURSIVE (= = the legacy layout put bodies in
+/// = = `entities/<category>/<uuid>.md`), = = and it takes only `.md`
+/// = = files (= = the index itself is a `.json`).
+func referenceLayerBodies(_ layer: String) -> [URL] {
+    let directory = REFERENCE_LIBRARY.appendingPathComponent(layer, isDirectory: true)
+    guard let walker = FileManager.default.enumerator(
+        at: directory,
+        includingPropertiesForKeys: nil,
+        options: [.skipsHiddenFiles]
+    ) else { return [] }
+    var bodies: [URL] = []
+    for case let url as URL in walker where url.pathExtension == "md" {
+        bodies.append(url)
+    }
+    return bodies
+}
+
+/// The REFERENCE scope's read (= = every layer's index, = = and each
+/// layer's bodies, = = which is what the production door reads).
+func referenceScopeRead() -> (files: Int, bytes: Int) {
+    var files = 0
+    var bytes = 0
+    for index in referenceIndexes() {
+        files += 1
+        bytes += (try? Data(contentsOf: index).count) ?? 0
+    }
+    for layer in REFERENCE_LAYERS {
+        for body in referenceLayerBodies(layer) {
+            files += 1
+            bytes += (try? Data(contentsOf: body).count) ?? 0
+        }
+    }
+    return (files, bytes)
 }
 
 var refSamples: [Double] = []
+var refFilesRead = 0
 var refBytesRead = 0
 for _ in 0 ..< shelfReps {
     let start = DispatchTime.now().uptimeNanoseconds
-    refBytesRead = referenceScopeRead()
+    let read = referenceScopeRead()
+    refFilesRead = read.files
+    refBytesRead = read.bytes
     let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1000.0
     refSamples.append(elapsed)
 }
 
-fact("B the REFERENCE scope's disk reads per body pass: BEFORE", "1 file (= the layer's INDEX, = = re-read on every body pass)")
-fact("B the REFERENCE scope's bytes per body pass: BEFORE", "\(refBytesRead) (= the index, = = not the bodies)")
+fact("B the REFERENCE scope's disk reads per body pass: BEFORE", "\(refFilesRead) files (= every layer's index (= = \(referenceIndexes().count) of them) + = the bodies each layer's directory holds (= = the membership's own walk), = = re-read on every body pass)")
+fact("B the REFERENCE scope's bytes per body pass: BEFORE", "\(refBytesRead) (= the indexes and the bodies, = = not one index alone)")
 fact("B the REFERENCE scope's cost per body pass: BEFORE", summarize(refSamples))
 fact("B the REFERENCE scope's disk reads per body pass: AFTER", "0 (= the entities are read ONCE per library change, = = and the scope view reads the store's list)")
 fact("B the REFERENCE scope's bytes per body pass: AFTER", "0 (= the list is already in memory)")
@@ -225,7 +391,7 @@ fact("B the REFERENCE scope's bytes per body pass: AFTER", "0 (= the list is alr
 /// The chrome count's walk (= = the SAME scope, = = a SECOND time, = =
 /// beside the grid that draws it).
 func chromeCountRead(_ index: Int) -> Int {
-    shelfScopeRead(index) + referenceScopeRead()
+    shelfScopeRead(index) + referenceScopeRead().bytes
 }
 
 var chromeSamples: [Double] = []
@@ -248,4 +414,4 @@ fact("C the chrome count's bytes per body pass: AFTER", "0")
 let beforeTotal = summarize(chromeSamples)
 fact("D ONE body pass in the SHELF or REFERENCE scope: BEFORE", beforeTotal)
 fact("D ONE body pass in the SHELF or REFERENCE scope: AFTER", "0.000 ms (= = = = the body pass reads NOTHING, = = and the list is already in memory)")
-fact("D the multiplier removed", "\(allShelfFiles.count) files + 1 index per body pass (= = and the bytes they carry)")
+fact("D the multiplier removed", "\(allShelfFiles.count) files + \(refFilesRead) reference files per body pass (= = and the bytes they carry)")

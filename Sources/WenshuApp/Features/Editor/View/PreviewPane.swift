@@ -463,6 +463,9 @@ struct PreviewPane: View {
         case let .shelfScope(shelfId):
             shelfScopeView(shelfId: shelfId)
                 .id(shelfId)
+                .task(id: shelfId) {
+                    await loadShelfBooksAsync(shelfId: shelfId)
+                }
                 .task(id: shelfDocumentsTaskID) {
                     await shelfDocuments.loadNow(
                         key: shelfDocumentsTaskID,

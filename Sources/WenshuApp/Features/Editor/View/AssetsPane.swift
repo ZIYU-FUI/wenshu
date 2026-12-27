@@ -130,12 +130,30 @@ struct AssetsPane: View {
             ).count
         default:
             // The reference scope and the tag scope read the ONE list the
-            // store holds (= = the same list the cards grid draws).
+            // store holds (= = the same list the cards grid draws), = =
+            // and the count applies the SCOPE's filter (= = the grid's
+            // own filter, = = so the footer's number and the grid's
+            // cards are the same set).
             guard referenceDocuments.isLoaded else { return 0 }
-            return PreviewPaneOps.searchFilteredEntities(
+            // ⇒ ⇒ ⇒ AND THE COUNT IS THE GRID'S COUNT: = = the grid
+            // filters search → tag → category, = = and the count
+            // filters the same way (= = one door, = = the same list and
+            // the same order).
+            var entities = PreviewPaneOps.searchFilteredEntities(
                 referenceDocuments.documents,
                 query: envAppState.searchText
-            ).count
+            )
+            switch previewScope() {
+            case let .referenceScope(category):
+                if let category {
+                    entities = entities.filter { $0.category == category }
+                }
+            case let .tagScope(tag):
+                entities = entities.filter { $0.tags.contains(tag) }
+            default:
+                break
+            }
+            return entities.count
         }
     }
 

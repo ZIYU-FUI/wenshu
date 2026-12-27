@@ -25,10 +25,15 @@
 //  read them a SECOND time beside it. = = The reference scope read the
 //  layer's index (= = 3.3 KB) per body pass.
 //
-//  ⇒ ⇒ ⇒ AND THE READ RUNS OFF THE MAIN ACTOR: = = the walk touches no
-//  actor state (= = a URL, = = a file name, = = a date), = = so it runs
-//  on a background task = = and the main thread is free for the frame
-//  that drew the zone.
+//  ⇒ ⇒ ⇒ AND WHERE EACH READ RUNS IS SAID EXACTLY: = = the shelf's
+//  document walk touches no actor state (= = a URL, = = a file name, = =
+//  a date), = = so it runs on a background task = = and the main thread
+//  is free for the frame that drew the zone. = = ⇒ The reference
+//  library's index is read through the APP'S OWN REFERENCE DOOR (= =
+//  `bookStore.loadAllReferences()`), = = and that door is main-actor
+//  isolated (= = the library's store is), = = so that read runs ON the
+//  main actor = = once per library change (= = and never once per body
+//  pass).
 //
 //  WHY ONE FILE (= = and not two)
 //
@@ -72,6 +77,14 @@ final class ShelfDocumentStore {
     /// library-change tick).
     @ObservationIgnored private var loadedKey: String?
 
+    /// Which load is the newest one (= = the sibling store's shape).
+    ///
+    /// ⇒ ⇒ ⇒ A STALE READ IS DROPPED: = = the shelf's books arrive in
+    /// their own state (= = `cachedShelfBooks`), = = so two loads can
+    /// overlap (= = the one that starts first can land second), = = and
+    /// the older one must not answer for the newer shelf.
+    @ObservationIgnored var currentLoadGeneration: Int = 0
+
     /// Load the shelf's documents.
     ///
     /// The read is the HEAD read (= = `BookDocumentHead`), = = because
@@ -87,12 +100,24 @@ final class ShelfDocumentStore {
     ) async {
         guard loadedKey != key || !isLoaded else { return }
         loadedKey = key
+        currentLoadGeneration &+= 1
+        let generation = currentLoadGeneration
         await Task.yield()
-        documents = ShelfDocumentLoader.load(
-            shelvesRoot: shelvesRoot,
-            shelfId: shelfId,
-            books: books
-        )
+        // ⇒ ⇒ ⇒ THE WALK RUNS OFF THE MAIN ACTOR (= = the sibling
+        // store's shape): = = the walk touches no actor state (= = a URL,
+        // = = a file name, = = a date), = = so it runs on a background
+        // task = = and the main thread is free for the frame that drew
+        // the zone.
+        let loaded = await Task.detached(priority: .userInitiated) {
+            ShelfDocumentLoader.load(
+                shelvesRoot: shelvesRoot,
+                shelfId: shelfId,
+                books: books
+            )
+        }.value
+        // ⇒ ⇒ ⇒ AND A STALE READ DOES NOT ANSWER FOR THE NEWER SHELF.
+        guard currentLoadGeneration == generation else { return }
+        documents = loaded
         self.shelfId = shelfId
         isLoaded = true
     }
@@ -171,6 +196,13 @@ final class ReferenceDocumentStore {
     /// The key of the load that is current (= = the library-change tick).
     @ObservationIgnored private var loadedKey: String?
 
+    /// Which load is the newest one (= = the sibling store's shape).
+    ///
+    /// ⇒ ⇒ ⇒ A STALE READ IS DROPPED: = = the library can change while a
+    /// read runs, = = so the older read must not answer for the newer
+    /// library.
+    @ObservationIgnored var currentLoadGeneration: Int = 0
+
     /// Load the library's entities.
     ///
     /// The read is the INDEX (= = the layer's `entities.json`), = = because
@@ -183,8 +215,19 @@ final class ReferenceDocumentStore {
     ) async {
         guard loadedKey != key || !isLoaded else { return }
         loadedKey = key
+        currentLoadGeneration &+= 1
+        let generation = currentLoadGeneration
         await Task.yield()
-        documents = PreviewPaneOps.loadAllEntities(bookStore: bookStore).entities
+        // ⇒ ⇒ ⇒ THE INDEX IS READ THROUGH THE APP'S OWN REFERENCE DOOR
+        // (= = `bookStore.loadAllReferences()`, = = the reader the
+        // library itself uses): = = that door is main-actor isolated (= =
+        // the library's store is), = = so this read runs ON the main
+        // actor = = once per library change (= = and never once per body
+        // pass, = = which is what the body pass's cost depends on).
+        let loaded = PreviewPaneOps.loadAllEntities(bookStore: bookStore).entities
+        // ⇒ ⇒ ⇒ AND A STALE READ DOES NOT ANSWER FOR THE NEWER LIBRARY.
+        guard currentLoadGeneration == generation else { return }
+        documents = loaded
         isLoaded = true
     }
 }

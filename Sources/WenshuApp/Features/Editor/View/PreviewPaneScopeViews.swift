@@ -40,8 +40,9 @@ extension PreviewPane {
         // previewSearchQuery) on top of the category filter. Both filters
         // compose (= all entities → search filter → category filter).
         // The entities come from the store's ONE list (= = the index is
-        // read once per library change, = = off the main actor, = = and the
-        // body pass reads nothing). = = A scope view that read the index
+        // read once per library change, = = on the main actor (= = the
+        // library's own door is main-actor isolated), = = and the body
+        // pass reads nothing). = = A scope view that read the index
         // here would re-read it on every observation tick.
         let searched = PreviewPaneOps.searchFilteredEntities(referenceDocuments.documents, query: resolvedSearchQuery)
         // SidebarItem.tag preview-pane filter: apply the tag filter (= self.activeTag OR
