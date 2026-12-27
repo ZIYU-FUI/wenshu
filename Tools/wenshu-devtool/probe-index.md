@@ -871,6 +871,7 @@ Taken against commit `66ea6781b8` (= = the tree whose editor zone's preview draw
 
 ```
 probe: preview_scope_disk_reads  source_commit: 66ea6781b8
+source_fragments: 6/6 match
 fact: shelves in the library = 2
 fact: books across them = 2
 fact: book .md files the SHELF scope reads = 20
@@ -880,12 +881,12 @@ fact: the reference INDEX's bytes per read = 3353
 fact: A the SHELF scope's disk reads per body pass: BEFORE = 20 files (= every book's every folder, = = re-read on every body pass)
 fact: A the SHELF scope's cost per body pass: BEFORE = min 0.248 ms / median 0.268 ms / p95 1.659 ms
 fact: A the SHELF scope's disk reads per body pass: AFTER = 0 (= the shelf's documents are read ONCE per shelf change, = = off the main actor (= = the walk runs on a background task), = = and the scope view reads the list the store holds)
-fact: B the REFERENCE scope's disk reads per body pass: BEFORE = 7 files (= every layer's index (= = 1 of them) + = the bodies each layer's directory holds (= = the membership's own walk), = = re-read on every body pass)
-fact: B the REFERENCE scope's bytes per body pass: BEFORE = 52131 (= the indexes and the bodies, = = not one index alone)
-fact: B the REFERENCE scope's cost per body pass: BEFORE = min 0.020 ms / median 0.021 ms / p95 0.027 ms
+fact: B the REFERENCE scope's disk reads per body pass: BEFORE = 8 files (= every layer's index (= = 2 of them) + = the bodies each layer's directory holds (= = the membership's own walk), = = re-read on every body pass)
+fact: B the REFERENCE scope's bytes per body pass: BEFORE = 52134 (= the indexes and the bodies, = = not one index alone)
+fact: B the REFERENCE scope's cost per body pass: BEFORE = min 0.310 ms / median 0.370 ms / p95 0.495 ms
 fact: C the chrome count's cost per body pass: BEFORE = min 0.078 ms / median 0.770 ms / p95 1.922 ms
 fact: C the chrome count's disk reads per body pass: AFTER = 0 (= the count reads the SAME list the grid draws)
-fact: D the multiplier removed = 20 files + 7 reference files per body pass (= = and the bytes they carry)
+fact: D the multiplier removed = 20 files + 8 reference files per body pass (= = and the bytes they carry)
 ```
 
 ⇒ ⇒ ⇒ AND THE READ IS THE PRODUCTION ONE: = = the shelf scope's read is every book's every folder (= = the shape `PreviewPaneOps.loadBookDocs` walks), = = and the reference scope's read is every layer's index PLUS the bodies each layer's directory holds (= = the shape `FileSystemReferenceStore.loadAllReferencesFromFileSystem` reads, = = because the MEMBERSHIP is what is on disk and not the index alone).

@@ -322,11 +322,15 @@ let REFERENCE_LAYERS = ["raw", "entities"]
 /// = = directory for the bodies the index does not list (= = the
 /// = = membership). = = So the read touches one index file PER LAYER,
 /// = = and the bodies are found by a directory walk.
+///
+/// = = ⇒ AND THE INDEX IS NAMED AFTER ITS LAYER: = = the production
+/// = = reader's own path is `<layer>/<layer>.json` (= = `entities/entities.json`
+/// = = and `raw/raw.json`), = = so the probe reads the same two files.
 func referenceIndexes() -> [URL] {
     REFERENCE_LAYERS.compactMap { layer in
         let url = REFERENCE_LIBRARY
             .appendingPathComponent(layer, isDirectory: true)
-            .appendingPathComponent("entities.json")
+            .appendingPathComponent("\(layer).json")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 }
