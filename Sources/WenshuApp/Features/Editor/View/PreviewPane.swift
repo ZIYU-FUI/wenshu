@@ -129,7 +129,9 @@ struct PreviewPane: View {
 
     /// Resolved search query used by `searchFilteredEntities` (= = the one
     /// binding, = = read).
-    var resolvedSearchQuery: String { searchQuery }
+    var resolvedSearchQuery: String {
+        searchQuery
+    }
 
     /// Whether the pane renders its own handwritten search field. The binding
     /// still works for the unit tests and the previews.

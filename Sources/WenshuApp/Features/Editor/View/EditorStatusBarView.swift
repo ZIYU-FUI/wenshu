@@ -118,10 +118,9 @@ struct EditorStatusBarView: View {
     /// = = ⇒ AND THE ICON AND THE LABEL SAY THE SAME THING: = = the
     /// = = clean state is GREEN, = = and every other state reads as the
     /// = = work it names (= = the saving state is the band's quiet
-    /// = = grey, = = the dirty state is orange). = = The two used to
-    /// = = disagree (= = the icon's clean state was green and the
-    /// = = label's clean state was the band's grey), = = so the same
-    /// = = moment read as two different things.
+    /// = = grey, = = the dirty state is orange). = = The icon, = = the
+    /// = = tint and the label all read the one state, = = so the band
+    /// = = cannot say two different things about the same moment.
     private var autosaveColor: IconColor {
         switch autosaveState {
         case .saving: return .secondary
@@ -164,8 +163,12 @@ struct EditorStatusBarView: View {
     }
 
     private var autosaveState: AutosaveState {
-        if isAutosaving { return .saving }
-        if isDirty { return .dirty }
+        if isAutosaving {
+            return .saving
+        }
+        if isDirty {
+            return .dirty
+        }
         return .clean
     }
 
