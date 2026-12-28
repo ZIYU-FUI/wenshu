@@ -39,7 +39,12 @@ extension PreviewPane {
         //  — 'search,': apply the search filter (=
         // previewSearchQuery) on top of the category filter. Both filters
         // compose (= all entities → search filter → category filter).
-        let searched = PreviewPaneOps.searchFilteredEntities(PreviewPaneOps.loadAllEntities(bookStore: bookStore).entities, query: resolvedSearchQuery)
+        // The entities come from the store's ONE list (= = the index is
+        // read once per library change, = = on the main actor (= = the
+        // library's own door is main-actor isolated), = = and the body
+        // pass reads nothing). = = A scope view that read the index
+        // here would re-read it on every observation tick.
+        let searched = PreviewPaneOps.searchFilteredEntities(referenceDocuments.documents, query: resolvedSearchQuery)
         // SidebarItem.tag preview-pane filter: apply the tag filter (= self.activeTag OR
         // tagOverride from PreviewScope.tagScope) on top of the search +
         // category filter. tag nil = show all (= the user picked the reference
@@ -317,8 +322,12 @@ extension PreviewPane {
         // identity for the subtree (= SwiftUI skips body re-evaluation
         // entirely when the shelfId is unchanged = the cached state survives
         // every observation tick).
-        let books = cachedShelfBooks[shelfId] ?? []
-        let allDocs = books.flatMap { PreviewPaneOps.loadBookDocs(bookStore: bookStore, bookId: $0.id, folderName: nil).docs }
+        // The documents come from the store's ONE list (= = every book's
+        // every folder, = = read once per shelf change, = = off the main
+        // actor, = = and the body pass reads nothing). = = A scope view
+        // that read every document here would re-read them on every
+        // observation tick.
+        let allDocs = shelfDocuments.documents
         let filteredDocs = PreviewPaneOps.searchFilteredBookDocs(allDocs, query: resolvedSearchQuery)
         if filteredDocs.isEmpty {
             // Empty shelf branch (= no books under the shelf, or every book has no .md
