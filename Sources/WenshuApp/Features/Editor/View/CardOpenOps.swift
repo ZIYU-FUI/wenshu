@@ -73,9 +73,10 @@ enum CardOpenOps {
         /// a silent no-op = no content in scope OR a duplicate-tab
         /// switch).
         let openedTabId: UUID?
-        /// True when an existing tab was reused (= the duplicate-
-        /// tab fingerprint matched; = the call did NOT create a new
-        /// tab but DID switch activeTabId).
+        /// True when an existing tab was reused (= the owner's duplicate
+        /// rule matched: = the triad's canonical file when it names one,
+        /// = the body's first characters when it does not; = the call did
+        /// NOT create a new tab but DID switch activeTabId).
         let didSwitchExistingTab: Bool
         /// Length of the resolved content (= 0 = silent no-op; >0
         /// = a tab was opened or an existing tab was switched to).
@@ -267,9 +268,11 @@ enum CardOpenOps {
     /// activeTabId mutation):
     /// 1. Guard `!triad.content.isEmpty` (= silent no-op per (see OOB.md #2026-09-03)
     ///    9/3 'no .alert noise').
-    /// 2. Duplicate-tab check (= first-200-char fingerprint vs
-    ///    `appState.openTabs[*].originalBody.prefix(200)`); when
-    ///    matched, switch `activeTabId` to that tab + return
+    /// 2. Duplicate-tab check (= the triad's canonical file against
+    ///    `appState.openTabs[*].documentPath` when the triad names a
+    ///    file, = = and the first-200-char fingerprint against
+    ///    `appState.openTabs[*].originalBody.prefix(200)` when it does
+    ///    not); when matched, switch `activeTabId` to that tab + return
     ///    `didSwitchExistingTab=true`.
     /// 3. Otherwise, create `EditorTab(id: UUID(), documentPath:
     ///    triad.path, draft: triad.content, originalBody:
@@ -305,8 +308,8 @@ enum CardOpenOps {
         // A triad that carries a path names that file, so a tab already
         // holding the same path is the same document (= = switch to it,
         // whatever the file's bytes are now: = = the body may have been
-        // rewritten behind the tab). A triad without a path (= = a
-        // reference card) names no file, so its identity is the body
+        // rewritten behind the tab). A triad without a path (= = a tag
+        // or auxiliary card) names no file, so its identity is the body
         // itself, and the first 200 characters are that identity.
         let existingIdx: Int? = {
             if let path {
@@ -365,7 +368,7 @@ enum CardOpenOps {
         // = .bookScope (bookId, folder) for book docs, etc.
         newTab.sourceScope = previewScope
         // Always append a new tab (= Safari multi-tab strip behavior). Duplicate-tab
-        // detection (= the fingerprint check earlier in this function) handles
+        // detection (= the duplicate-tab check earlier in this function) handles
         // the "switch to existing tab if same .md is open" case (= check
         // whether an existing tab already opened the current MD). = no
         // replacement of the active tab; = no "second click fails" race.

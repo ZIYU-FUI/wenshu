@@ -59,13 +59,16 @@ struct ActiveBookIdentityTests {
 
     /// The production open path: a manuscript card double-clicked in the grid.
     ///
-    /// WHY THE BODY IS UNIQUE PER CALL. `openTab` dedupes by the first 200
-    /// characters of the tab's on-disk content, and the tabs' record is one
-    /// process-global key that other suites also write, so a shared literal
-    /// makes this open SWITCH to someone else's tab instead of opening its
-    /// own (= measured 2026-11-19: with the same literal as
-    /// `InspectorStylePageIdentityTests`, that suite's open came back with
-    /// no new tab id once this suite had persisted a tab of the same body).
+    /// WHY THE BODY IS UNIQUE PER CALL. The tabs' record is one
+    /// process-global key that other suites also write, and this helper
+    /// names a unique file (= = its path carries a fresh UUID), so the
+    /// owner's duplicate rule (= = the triad's canonical file, = = and
+    /// the body's first characters when a triad names no file) cannot
+    /// match another suite's tab: = = the file half matches nothing and
+    /// the body half matches nothing (= = measured 2026-11-19: with
+    /// the same literal as `InspectorStylePageIdentityTests`, that
+    /// suite's open came back with no new tab id once this suite had
+    /// persisted a tab of the same body).
     @discardableResult
     private func openManuscript(ofBook bookId: UUID, in appState: AppState) -> CardOpenOps.OpenCardResult {
         CardOpenOps.openTab(

@@ -473,8 +473,10 @@ struct EditorView: View {
             return
         }
         // ⇒ ⇒ ⇒ AND THE REFERENCE TARGET OPENS THROUGH THE OWNER TOO:
-        // = = the same fingerprint rule, = = and the same scope the
-        // = = owner's own cards carry. = = The target's canonical file
+        // = = the same owner and the same scope the owner's own cards
+        // = = carry, = = and the owner's rule applies (= = the file
+        // = = when the triad names one, = = the body's first characters
+        // = = when it does not). = = The target's canonical file
         // = = travels with it (= = the reference's id names the file),
         // = = so the tab that opens it saves back to that file and not
         // = = to a path the owner would have to guess.
