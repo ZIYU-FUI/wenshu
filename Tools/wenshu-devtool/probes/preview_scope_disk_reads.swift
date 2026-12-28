@@ -227,13 +227,15 @@ let shelves = (try? FileManager.default.contentsOfDirectory(
 /// The reference library's entity BODIES (= = what a reader of a card
 /// opens, = = NOT what the scope view reads).
 ///
-/// = = The scope view reads the INDEX (= = `entities/entities.json`),
-/// = = because the index carries every entity's own fields (= = the
-/// = = title, = = the summary, = = the tags, = = the category, = = the
-/// = = layer) = = and the body is only needed when a reader OPENS one.
-/// = = So the probe prices the INDEX (= = the production read), = = and
-/// = = it prices the bodies separately (= = so the number that matters
-/// = = and the number that does not are never confused).
+/// = = The scope view reads EVERY LAYER'S OWN INDEX (= =
+/// = `entities/entities.json` + `raw/raw.json`), = = because the
+/// = indexes carry every entity's own fields (= = the title, = = the
+/// = summary, = = the tags, = = the category, = = the layer) = = and
+/// = the membership (= = the bodies each layer's directory holds) = =
+/// = is what the reader's own door walks afterwards. = = So the probe
+/// = prices them TOGETHER (= = the production read), = = and it names
+/// = the bodies on their own too (= = so the number that matters and
+/// = the number that does not are never confused).
 func referenceBodies() -> [URL] {
     let dir = REFERENCE_LIBRARY.appendingPathComponent("entities", isDirectory: true)
     guard let entries = try? FileManager.default.contentsOfDirectory(
@@ -242,14 +244,6 @@ func referenceBodies() -> [URL] {
         options: [.skipsHiddenFiles]
     ) else { return [] }
     return entries.filter { $0.pathExtension == "md" }
-}
-
-/// The reference library's INDEX (= = the file the scope view reads).
-func referenceIndex() -> URL? {
-    let url = REFERENCE_LIBRARY
-        .appendingPathComponent("entities", isDirectory: true)
-        .appendingPathComponent("entities.json")
-    return FileManager.default.fileExists(atPath: url.path) ? url : nil
 }
 
 let shelfDirs = shelves.filter {
@@ -273,8 +267,29 @@ fact("book .md files the SHELF scope reads", "\(allShelfFiles.count)")
 fact("book .md bytes the SHELF scope reads", "\(bytesOf(allShelfFiles))")
 fact("reference .md files (the BODIES, = = read when a reader OPENS one)", "\(refFiles.count)")
 fact("reference .md bytes (the bodies)", "\(bytesOf(refFiles))")
-fact("the reference INDEX the scope view reads", referenceIndex()?.lastPathComponent ?? "none")
-fact("the reference INDEX's bytes per read", "\(referenceIndex().map { (try? Data(contentsOf: $0).count) ?? 0 } ?? 0)")
+/// The reference library's layers (= = the two the corpus holds, = =
+/// `raw` and `entities`), = = each with its own directory under
+/// `reference-library/`.
+let REFERENCE_LAYERS = ["raw", "entities"]
+
+/// The reference library's INDEXES (= = the files the scope view reads,
+/// = = one per layer).
+///
+/// = = ⇒ AND THE INDEX IS NAMED AFTER ITS LAYER: = = the production
+/// = = reader's own path is `<layer>/<layer>.json` (= =
+/// = = `entities/entities.json` and `raw/raw.json`), = = so the probe
+/// = = reads the same two files.
+func referenceIndexes() -> [URL] {
+    REFERENCE_LAYERS.compactMap { layer in
+        let url = REFERENCE_LIBRARY
+            .appendingPathComponent(layer, isDirectory: true)
+            .appendingPathComponent("\(layer).json")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}
+
+fact("the reference INDEXES the scope view reads (= = one per layer)", referenceIndexes().map(\.lastPathComponent).joined(separator: " + "))
+fact("the reference INDEXES' bytes per read", "\(referenceIndexes().reduce(0) { sum, url in sum + ((try? Data(contentsOf: url).count) ?? 0) })")
 
 // MARK: - A. The SHELF scope's reads per body pass
 
@@ -307,33 +322,6 @@ fact("A the SHELF scope's bytes per body pass: AFTER", "0 (= the list is already
 fact("A the SHELF scope's cost per body pass: AFTER", "0.000 ms (= = = = the body pass reads NOTHING)")
 
 // MARK: - B. The REFERENCE scope's reads per body pass
-
-/// The reference library's layers (= = the two the corpus holds, = =
-/// `raw` and `entities`), = = each with its own directory under
-/// `reference-library/`.
-let REFERENCE_LAYERS = ["raw", "entities"]
-
-/// The reference library's INDEXES (= = one per layer).
-///
-/// = = ⇒ AND THE READ IS THE PRODUCTION ONE: = = the production door
-/// = = (`PreviewPaneOps.loadAllEntities` → `bookStore.loadAllReferences()`
-/// = = → `FileSystemReferenceStore.loadAllReferencesFromFileSystem`) = =
-/// = = reads EVERY layer's index, = = and then enumerates each layer's
-/// = = directory for the bodies the index does not list (= = the
-/// = = membership). = = So the read touches one index file PER LAYER,
-/// = = and the bodies are found by a directory walk.
-///
-/// = = ⇒ AND THE INDEX IS NAMED AFTER ITS LAYER: = = the production
-/// = = reader's own path is `<layer>/<layer>.json` (= = `entities/entities.json`
-/// = = and `raw/raw.json`), = = so the probe reads the same two files.
-func referenceIndexes() -> [URL] {
-    REFERENCE_LAYERS.compactMap { layer in
-        let url = REFERENCE_LIBRARY
-            .appendingPathComponent(layer, isDirectory: true)
-            .appendingPathComponent("\(layer).json")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-}
 
 /// The bodies in each layer's directory (= = the membership's own walk).
 ///
