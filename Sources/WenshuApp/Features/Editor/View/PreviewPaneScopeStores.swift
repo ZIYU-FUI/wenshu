@@ -20,20 +20,19 @@
 //  per scope change.
 //
 //  ⇒ ⇒ ⇒ MEASURED (the probe `preview_scope_disk_reads.swift`, = = on the
-//  boss's own library): = = the shelf scope read 20 files (= = every
-//  book's every folder) = = 58 KB per body pass, = = and the chrome count
-//  read them a SECOND time beside it. = = The reference scope read the
-//  layer's index (= = 3.3 KB) per body pass.
+//  boss's own library): = = the shelf scope read 20 files (= = every book's
+//  every folder) = = 58 KB per body pass, = = the chrome count read them a
+//  SECOND time beside it, = = and the reference scope read every layer's own index and the bodies each layer holds.
 //
 //  ⇒ ⇒ ⇒ AND WHERE EACH READ RUNS IS SAID EXACTLY: = = the shelf's
 //  document walk touches no actor state (= = a URL, = = a file name, = =
 //  a date), = = so it runs on a background task = = and the main thread
 //  is free for the frame that drew the zone. = = ⇒ The reference
-//  library's index is read through the APP'S OWN REFERENCE DOOR (= =
-//  `bookStore.loadAllReferences()`), = = and that door is main-actor
-//  isolated (= = the library's store is), = = so that read runs ON the
-//  main actor = = once per library change (= = and never once per body
-//  pass).
+//  library's indexes and bodies are read through the APP'S OWN REFERENCE
+//  DOOR (= = `bookStore.loadAllReferences()`), = = and that door is
+//  main-actor isolated (= = the library's store is), = = so that read runs
+//  ON the main actor = = once per library change (= = and never once per
+//  body pass).
 //
 //  WHY ONE FILE (= = and not two)
 //
@@ -205,10 +204,11 @@ final class ReferenceDocumentStore {
 
     /// Load the library's entities.
     ///
-    /// The read is the INDEX (= = the layer's `entities.json`), = = because
-    /// the index carries every entity's own fields (= = the title, = = the
-    /// summary, = = the tags, = = the category, = = the layer) = = and the
-    /// body is only needed when a reader OPENS one.
+    /// The read is EVERY LAYER'S OWN INDEX (= = `entities/entities.json` +
+    /// `raw/raw.json`), = = because the indexes carry every entity's own
+    /// fields (= = the title, = = the summary, = = the tags, = = the category,
+    /// = = the layer), = = and the membership (= = the bodies each layer holds)
+    /// = = is what the reader's own door walks.
     func loadNow(
         key: String,
         bookStore: BookStore?
