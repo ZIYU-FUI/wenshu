@@ -189,7 +189,9 @@ struct WikiLinkNavigationTests {
 
     @Test("handle trims surrounding whitespace before lookup (= SMC robust-input contract)")
     func handleTrimsWhitespaceBeforeLookup() {
+        let matchedID = UUID()
         let store = MockReferenceStore.fixture(
+            entityID: matchedID,
             title: "Tariq",
             summary: "trader",
             body: "Tariq is a silver-tongued trader"
@@ -207,15 +209,17 @@ struct WikiLinkNavigationTests {
                 "trimmed lookup must surface the original title")
         #expect(result?.body == "Tariq is a silver-tongued trader",
                 "matched result must surface the body (= the full markdown, not just summary)")
-        #expect(result?.source == .referenceLibrary,
-                "matched result must declare referenceLibrary source")
+        #expect(result?.source == .referenceLibrary(id: matchedID),
+                "matched result must declare the referenceLibrary source (= = with the id that names its file)")
     }
 
     // MARK: - Reference-library hit
 
     @Test("handle returns reference result when title matches the reference library (= SMC primary path)")
     func handleReturnsReferenceResultWhenMatchInReferenceLibrary() {
+        let matchedID = UUID()
         let store = MockReferenceStore.fixture(
+            entityID: matchedID,
             title: "Lin",
             summary: "scholar",
             body: "Lin walks the river road at dusk"
@@ -230,7 +234,7 @@ struct WikiLinkNavigationTests {
         #expect(result?.body == "Lin walks the river road at dusk")
         // Equatable check on the Source enum (= the case matters
         // for the host's tab-routing decision: reference vs chapter).
-        #expect(result?.source == .referenceLibrary)
+        #expect(result?.source == .referenceLibrary(id: matchedID))
     }
 
     @Test("handle falls back to summary when the body file is missing on disk (= SMC robustness)")
@@ -297,7 +301,9 @@ struct WikiLinkNavigationTests {
         // assert the stronger property: reference lookup is
         // attempted before the book lookup (= no behavior change
         // when book lookup becomes non-trivial in a future ticket).
+        let matchedID = UUID()
         let store = MockReferenceStore.fixture(
+            entityID: matchedID,
             title: "River",
             summary: "in the world layer",
             body: "The river runs north"
@@ -318,7 +324,7 @@ struct WikiLinkNavigationTests {
             // The only valid source for a reference-store match is
             // .referenceLibrary (= if this were .bookChapter,
             // the priority invariant would be violated).
-            #expect(source == .referenceLibrary,
+            #expect(source == .referenceLibrary(id: matchedID),
                     "reference-library match must surface as .referenceLibrary (= priority invariant)")
         }
     }

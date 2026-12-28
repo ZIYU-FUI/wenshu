@@ -45,7 +45,11 @@ struct WikiLinkNavigationResult: Equatable, Sendable {
         /// The link target matched a reference-library entity
         /// (= wenshu's library-public LLM Wiki layer; = the body
         /// comes from reference-library/entities/<id>.md).
-        case referenceLibrary
+        ///
+        /// The id travels with the match (= = it names the canonical
+        /// file, = = and the host needs it: = = a tab that opens the
+        /// target without that file saves to the wrong place).
+        case referenceLibrary(id: UUID)
         /// The link target matched a book chapter (= the active
         /// book's chapters/<uuid>.md file).
         case bookChapter(bookId: UUID)
@@ -135,7 +139,7 @@ enum WikiLinkNavigation {
         return WikiLinkNavigationResult(
             title: match.title,
             body: body,
-            source: .referenceLibrary
+            source: .referenceLibrary(id: match.id)
         )
     }
 

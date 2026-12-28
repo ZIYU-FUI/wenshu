@@ -455,9 +455,11 @@ struct EditorView: View {
             let path = bookDirectory.appendingPathComponent(relativePath).path
             // ⇒ ⇒ ⇒ AND THE CARD OWNER OPENS IT: = = the zone keeps
             // = ONE rule for "is this document already open" (= = the
-            // = owner's 200-character fingerprint), = = and the tab
-            // = carries the scope it was opened from (= = the
-            // = read-only guard and the active-book answer read it).
+            // = owner's rule, = = which is the file when the triad
+            // = names one, = = and the body's first characters when it
+            // = does not), = = and the tab carries the scope it was
+            // = opened from (= = the read-only guard and the
+            // = active-book answer read it).
             _ = CardOpenOps.openTab(
                 triad: CardOpenOps.CardTriad(
                     path: path,
@@ -472,10 +474,24 @@ struct EditorView: View {
         }
         // ⇒ ⇒ ⇒ AND THE REFERENCE TARGET OPENS THROUGH THE OWNER TOO:
         // = = the same fingerprint rule, = = and the same scope the
-        // = owner's own cards carry.
+        // = = owner's own cards carry. = = The target's canonical file
+        // = = travels with it (= = the reference's id names the file),
+        // = = so the tab that opens it saves back to that file and not
+        // = = to a path the owner would have to guess.
+        let referencePath: String? = {
+            if case let .referenceLibrary(id) = result.source {
+                return FileSystemReferenceStore
+                    .referenceFileURL(
+                        id: id,
+                        referenceLibraryRoot: bookStore.stores.referenceLibraryRoot
+                    )
+                    .path
+            }
+            return nil
+        }()
         _ = CardOpenOps.openTab(
             triad: CardOpenOps.CardTriad(
-                path: nil,
+                path: referencePath,
                 content: result.body,
                 title: result.title
             ),

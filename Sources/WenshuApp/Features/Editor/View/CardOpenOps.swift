@@ -301,37 +301,41 @@ enum CardOpenOps {
                                  contentLength: 0)
         }
 
-        // Duplicate-tab check ((see OOB.md #2026-09-03) — core requirement). If any
-        // existing tab's `originalBody` (= the on-disk content = canonical
-        // identity, more stable than draft which can be dirty) matches our new
-        // content, switch to that tab instead of opening a duplicate. Safari
-        // behavior. Content fingerprint = first 200 chars (= fast; =
-        // sufficient since the chance of two distinct .md files sharing the
-        // first 200 chars is negligible).
-        let fingerprint = String(content.prefix(200))
-        if let existingIdx = appState.openTabs.firstIndex(where: {
-            String($0.originalBody.prefix(200)) == fingerprint
-        }) {
-            // 2026-10-14: doc-truth-git ticket. The previous behavior was to switch to
-            // the existing tab without updating its `documentPath`. With
-            // the new single-file truth location (= this `CardTriad.path`
-            // is now the doc-truth per-reference file path produced by
-            // `FileSystemReferenceStore .referenceFileURL`), an existing
-            // tab opened by an older build may still carry `documentPath =
-            // nil` (= the pre-doc-truth-git reference tab shape; = the
-            // `EditorPersistence.save` path-aware write fell through to
-            // `/tmp/wenshu-preview-sample.md` for those tabs; = the user's
-            // edits were lost across relaunch). Force the existing tab to
-            // adopt the new `documentPath` (= the doc-truth file) so
-            // subsequent auto-saves land in the right place. The
-            // `originalBody` is also refreshed (= the file content on the
-            // doc-truth disk is the new canonical baseline; = otherwise
-            // the tab would appear dirty on first edit after the migration
-            // and the user would have to re-save the migrated body to
-            // clear the 已保存 -> 未保存 indicator).
-            appState.openTabs[existingIdx].documentPath = path
-            appState.openTabs[existingIdx].originalBody = content
-            appState.openTabs[existingIdx].draft = content
+        // Duplicate-tab check (= = the canonical document is one file).
+        // A triad that carries a path names that file, so a tab already
+        // holding the same path is the same document (= = switch to it,
+        // whatever the file's bytes are now: = = the body may have been
+        // rewritten behind the tab). A triad without a path (= = a
+        // reference card) names no file, so its identity is the body
+        // itself, and the first 200 characters are that identity.
+        let existingIdx: Int? = {
+            if let path {
+                return appState.openTabs.firstIndex { $0.documentPath == path }
+            }
+            let fingerprint = String(content.prefix(200))
+            return appState.openTabs.firstIndex {
+                String($0.originalBody.prefix(200)) == fingerprint
+            }
+        }()
+        if let existingIdx {
+            // The matched tab keeps its own file (= = the boss's
+            // 2026-10-14 doc-truth ruling: = = a tab that must save to
+            // = a file keeps that file, = = dirty or not). = = The body
+            // = = is another matter: = = a path-less triad (= = a tag
+            // = = or auxiliary card) carries no file to adopt, = = and
+            // = = writing the incoming body over the matched tab.s
+            // = = draft would drop edits the reader has not saved.
+            // = = So the body is adopted only into a tab that holds
+            // = = no unsaved edit.
+            if let path {
+                appState.openTabs[existingIdx].documentPath = path
+            }
+            if appState.openTabs[existingIdx].draft == appState.openTabs[existingIdx].originalBody {
+                // The matched tab is clean (= = it holds no unsaved
+                // edit), so the incoming body is the newer truth for it.
+                appState.openTabs[existingIdx].originalBody = content
+                appState.openTabs[existingIdx].draft = content
+            }
             appState.activeTabId = appState.openTabs[existingIdx].id
             return OpenCardResult(openedTabId: nil,
                                  didSwitchExistingTab: true,

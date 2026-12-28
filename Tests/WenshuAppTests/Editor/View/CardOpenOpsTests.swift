@@ -259,4 +259,83 @@ struct CardOpenOpsTests {
         )
         #expect(appState.openTabs.first?.mode == .edit)
     }
+
+    // MARK: - The owner's duplicate rule
+
+    @Test("a path-less triad keeps the matched tab's file and its unsaved edits")
+    func pathlessTriadKeepsTheMatchedTabIntact() {
+        let appState = AppState()
+        let canonical = "/tmp/wenshu-references/9B0E311E-8713-4B58-AC03-31C32E519A3E.md"
+        let body = String(repeating: "b", count: 300)
+        appState.openTabs = [EditorTab(
+            id: UUID(),
+            documentPath: canonical,
+            draft: body + " unsaved",
+            originalBody: body,
+            mode: .edit,
+            title: "三牲"
+        )]
+        let result = CardOpenOps.openTab(
+            triad: CardOpenOps.CardTriad(path: nil, content: body, title: "三牲"),
+            previewScope: .referenceScope(nil),
+            appState: appState
+        )
+        #expect(result.didSwitchExistingTab == true)
+        #expect(appState.openTabs.count == 1, "the matched tab is reused, not duplicated")
+        #expect(appState.openTabs[0].documentPath == canonical,
+                "a path-less triad carries no file to adopt, so the matched tab keeps its own")
+        #expect(appState.openTabs[0].draft == body + " unsaved",
+                "the matched tab's unsaved edits survive the switch")
+    }
+
+    @Test("a triad with a path keeps the matched tab's unsaved edits and its file")
+    func pathCarryingTriadKeepsTheDirtyTabIntact() {
+        let appState = AppState()
+        let file = "/tmp/wenshu-references/9B0E311E-8713-4B58-AC03-31C32E519A3E.md"
+        let body = String(repeating: "e", count: 300)
+        appState.openTabs = [EditorTab(
+            id: UUID(),
+            documentPath: file,
+            draft: body + " unsaved",
+            originalBody: body,
+            mode: .edit,
+            title: "三牲"
+        )]
+        let result = CardOpenOps.openTab(
+            triad: CardOpenOps.CardTriad(path: file, content: body, title: "三牲"),
+            previewScope: .referenceScope(nil),
+            appState: appState
+        )
+        #expect(result.didSwitchExistingTab == true)
+        #expect(appState.openTabs.count == 1)
+        #expect(appState.openTabs[0].documentPath == file,
+                "the tab keeps the file it must save to (= = the doc-truth ruling)")
+        #expect(appState.openTabs[0].draft == body + " unsaved",
+                "the incoming body does not overwrite the reader's unsaved edits")
+    }
+
+    @Test("a triad with a path matches the tab holding that file, whatever the bytes are now")
+    func pathCarryingTriadMatchesByPathNotByBody() {
+        let appState = AppState()
+        let file = "/tmp/wenshu-book/chapters/54AF6D88-73C5-4301-94BF-21C5271DBCE5.md"
+        let opened = String(repeating: "c", count: 300)
+        let rewritten = String(repeating: "d", count: 300)
+        appState.openTabs = [EditorTab(
+            id: UUID(),
+            documentPath: file,
+            draft: opened,
+            originalBody: opened,
+            mode: .edit,
+            title: "Chapter"
+        )]
+        let result = CardOpenOps.openTab(
+            triad: CardOpenOps.CardTriad(path: file, content: rewritten, title: "Chapter"),
+            previewScope: .bookScope(bookId: UUID(), folderName: nil),
+            appState: appState
+        )
+        #expect(result.didSwitchExistingTab == true)
+        #expect(appState.openTabs.count == 1,
+                "two tabs bound to one file would have both autosaved to it")
+        #expect(appState.openTabs[0].documentPath == file)
+    }
 }
