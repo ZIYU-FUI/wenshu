@@ -23,9 +23,12 @@ three answers that are NOT the same question:
 
    = = THE NAME A SCOPE RESOLVES: = = the issue file body first, = = the
    index row as the fallback, = = one name per ticket, = = and the ticket
-   set is the index's rows (= = an issue file the index does not name is
-   a leftover, = = and the gate resolves no name for it). = = The census
-   reads that through the gate's own `read_tickets`.
+   set is the index's PARSED ROWS (= = an issue file the index does not
+   name is a leftover, = = and the gate resolves no name for it) = = =
+   EXCEPT when the index parses to ZERO rows (= = then the issue files
+   ARE the ticket set, = = nothing is unlisted, = = and every one of them
+   is read and resolved body-first). = = The census reads all of that
+   through the gate's own `read_tickets`.
 
 THE THREE VERDICTS
 ==================
@@ -182,12 +185,15 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
     unioned `index_branch` over the index rows and `named_branch` over
     EVERY issue file body. = = MEASURED 2026-12-29 by the review lane:
     the gate resolves ONE name per ticket (= = body first, = = index row
-    as the fallback), = = and its ticket set is the INDEX'S ROW SET (= = an
-    issue file the index does not name is a leftover, = = and the gate
-    resolves no name for it). = = So the union named two names where the
-    gate resolves one, = = and named a name the gate does not resolve at
-    all. = = The census.s job is to say which branches may be cleaned, = =
-    and a name the gate does not resolve does not hold a ticket open.
+    as the fallback), = = and its ticket set is the INDEX'S PARSED ROWS
+    (= = an issue file the index does not name is a leftover, = = and the
+    gate resolves no name for it) = = = EXCEPT when the index parses to
+    ZERO rows (= = then the issue files ARE the ticket set, = = nothing is
+    unlisted, = = and each of them is read and resolved body-first).
+    So the union named two names where the gate resolves one, = = and
+    named a name the gate does not resolve at all. = = The census.s job
+    is to say which branches may be cleaned, = = and a name the gate does
+    not resolve does not hold a ticket open.
 
     ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
     paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a

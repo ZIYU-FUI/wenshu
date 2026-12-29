@@ -549,9 +549,12 @@ read:
 
 ⇒ ⇒ ⇒ AND THE NAME A SCOPE RESOLVES: = = the issue file body first, = =
 the index row as the fallback, = = one name per ticket, = = and the
-ticket set is the index's rows (= = an issue file the index does not name
-is a leftover). = = The census reads that through the gate's own
-`read_tickets`, = = so the two cannot answer differently.
+ticket set is the index's PARSED ROWS (= = an issue file the index does
+not name is a leftover) = = = EXCEPT when the index parses to ZERO rows
+(= = then the issue files ARE the ticket set, = = nothing is unlisted, = =
+and each of them is read and resolved body-first). = = The census reads
+all of that through the gate's own `read_tickets`, = = so the two cannot
+answer differently.
 
 ```bash
 python3 Tools/wenshu-devtool/branch_residue.py
