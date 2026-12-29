@@ -119,24 +119,104 @@ def worktrees() -> dict[str, str]:
 
 
 def named_by_a_scope_row() -> dict[str, list[str]]:
-    """branch name -> the scopes whose index row names it."""
+    """branch name -> the scopes whose index row names it.
+
+    TWO SOURCES, because the gate reads TWO:
+
+    1. a scope's plan of record (= = `.scratch/<scope>/issues/_index.md`),
+       and
+    2. a card body on the board.
+
+    ⇒ ⇒ ⇒ AND THE SECOND SOURCE IS NOT OPTIONAL: = = `closeout_gate.py`'s
+    `scope_cards` reads a card's BODY first (= = and the body is where a
+    review card names the branch it reviews), = = so a branch named only
+    in a card body is a name the gate resolves. = = Measured 2026-12-29:
+    = = 34 live local branches are named in a card body and in no index
+    row, = = so a census that reads only the index calls them RESIDUE
+    (= = "safe to delete") = = while the gate reads the name.
+
+    ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
+    paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a
+    branch. = = So the map is intersected with the local branches.
+    """
     named: dict[str, list[str]] = {}
+    live = set(branches())
     scratch = REPO / ".scratch"
-    if not scratch.is_dir():
-        return named
-    for index in sorted(scratch.glob("*/issues/_index.md")):
-        scope = index.parent.parent.name
-        for line in index.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("|"):
-                continue
-            cells = [c.strip() for c in line.split("|")]
-            for cell in cells:
-                name = cell.strip("`")
-                if re.fullmatch(_TOKEN, name) and "/" in name:
-                    named.setdefault(name, [])
-                    if scope not in named[name]:
-                        named[name].append(scope)
+    if scratch.is_dir():
+        for index in sorted(scratch.glob("*/issues/_index.md")):
+            scope = index.parent.parent.name
+            for line in index.read_text(encoding="utf-8").splitlines():
+                if not line.startswith("|"):
+                    continue
+                cells = [c.strip() for c in line.split("|")]
+                for cell in cells:
+                    name = cell.strip("`")
+                    if re.fullmatch(_TOKEN, name) and "/" in name and name in live:
+                        named.setdefault(name, [])
+                        if scope not in named[name]:
+                            named[name].append(scope)
+    for name, scopes in named_in_a_card_body(live).items():
+        for scope in scopes:
+            named.setdefault(name, [])
+            if scope not in named[name]:
+                named[name].append(scope)
     return named
+
+
+def named_in_a_card_body(live: set[str]) -> dict[str, list[str]]:
+    """The live branches a card body names.
+
+    The board is read read-only, = = and a card that cannot be read is
+    skipped (= = the census then says LESS, = = never more).
+
+    ⇒ ⇒ ⇒ AND THE SOURCE IS NAMED, = = not the scope: = = a card body is
+    not keyed by a scope (= = a card may name a branch of another scope's
+    lane), = = so the label is the SOURCE (= = "a card body"), = = and the
+    scope's own index rows keep their scope name.
+    """
+    found: dict[str, list[str]] = {}
+    bodies = _card_bodies()
+    if not bodies:
+        return found
+    for name in live:
+        if any(name in text for text in bodies):
+            found.setdefault(name, [])
+            if "a card body" not in found[name]:
+                found[name].append("a card body")
+    return found
+
+
+def _card_bodies() -> list[str]:
+    """Every card body on the board, as text."""
+    import sqlite3
+
+    from product_lines import DEFAULT_BOARD, board_db
+
+    path = board_db(DEFAULT_BOARD)
+    if not path or not os.path.exists(path):
+        return []
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT title, body FROM tasks").fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except sqlite3.Error:
+                pass
+    bodies: list[str] = []
+    for row in rows:
+        body = row["body"]
+        if isinstance(body, (bytes, bytearray)):
+            body = body.decode("utf-8", "replace")
+        if not isinstance(body, str):
+            continue
+        bodies.append(body + "\n" + (row["title"] or ""))
+    return bodies
 
 
 def on_main(branch: str) -> bool:
