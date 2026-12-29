@@ -163,26 +163,24 @@ def worktrees() -> dict[str, str]:
 def named_by_a_scope_row() -> dict[str, list[str]]:
     """branch name -> the scopes that name it.
 
-    THREE SOURCES, because the gate reads THREE:
+    THE SOURCES ARE THE GATE'S, = = and only the gate's: = = a scope's
+    index row (= = `closeout_gate.index_branch`) and a scope's issue file
+    body (= = `closeout_gate.named_branch`). = = The census names what
+    the gate resolves, = = because the census.s job is to say which
+    branches may be cleaned, = = and a name the gate does not resolve
+    does not hold a ticket open.
 
-    1. a scope's index row (= = `closeout_gate.index_branch`),
-    2. a scope's ISSUE FILE body (= = `closeout_gate.named_branch`), = =
-       and
-    3. a card body on the board.
-
-    ⇒ ⇒ ⇒ AND THE READERS ARE THE GATE'S OWN: = = `index_branch` and
-    `named_branch` are imported from `closeout_gate.py`, = = so the census
-    and the gate cannot answer differently about the same name (= = one
-    reader, = = one answer). = = MEASURED 2026-12-29: = = a branch named
-    ONLY in a scope's issue file body (= = its index row's branch cell
-    reads "—") = = is a name the gate resolves, = = and a census that
-    reads only the index row calls it RESIDUE (= = "safe to delete").
-
-    ⇒ ⇒ ⇒ AND THE SECOND SOURCE IS NOT OPTIONAL EITHER: = =
-    `closeout_gate.py`'s `scope_cards` reads a card's BODY first, = = and
-    a review card names the branch it reviews there. = = Measured
-    2026-12-29: = = 34 live local branches are named in a card body and in
-    no index row.
+    ⇒ ⇒ ⇒ AND A CARD BODY IS NOT ONE OF THEM: = = an earlier version read
+    the board's card bodies too (= = 34 live branches were "named" that
+    way). = = MEASURED 2026-12-29: = = **no gate path parses a branch
+    from a card body** (= = `closeout_gate.py`'s readers are the index
+    row and the issue file body, = = and nothing else), = = so those 34
+    names were the census's own, = = found by a bare substring test
+    (= = which also "names" the trunk `main`, = = because 1243 card
+    bodies mention it, = = and which counts a name as named when it is
+    a SUBSTRING of another branch's name). = = ⇒ ⇒ ⇒ AND THE VERDICT IS
+    THE GATE'S VERDICT: = = the census and the gate now answer about the
+    same names, = = from the same readers.
 
     ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
     paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a
@@ -195,11 +193,6 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
             named.setdefault(branch, [])
             if scope not in named[branch]:
                 named[branch].append(scope)
-    for name, scopes in named_in_a_card_body(live).items():
-        for scope in scopes:
-            named.setdefault(name, [])
-            if scope not in named[name]:
-                named[name].append(scope)
     return named
 
 
@@ -233,62 +226,6 @@ def _scope_branches() -> list[tuple[str, str]]:
             if branch:
                 found.append((scope, branch))
     return found
-
-
-def named_in_a_card_body(live: set[str]) -> dict[str, list[str]]:
-    """The live branches a card body names.
-
-    The board is read read-only, = = and a card that cannot be read is
-    skipped (= = the census then says LESS, = = never more).
-
-    ⇒ ⇒ ⇒ AND THE SOURCE IS NAMED, = = not the scope: = = a card body is
-    not keyed by a scope (= = a card may name a branch of another scope's
-    lane), = = so the label is the SOURCE (= = "a card body"), = = and the
-    scope's own index rows keep their scope name.
-    """
-    found: dict[str, list[str]] = {}
-    bodies = _card_bodies()
-    if not bodies:
-        return found
-    for name in live:
-        if any(name in text for text in bodies):
-            found.setdefault(name, [])
-            if "a card body" not in found[name]:
-                found[name].append("a card body")
-    return found
-
-
-def _card_bodies() -> list[str]:
-    """Every card body on the board, as text."""
-    import sqlite3
-
-    from product_lines import DEFAULT_BOARD, board_db
-
-    path = board_db(DEFAULT_BOARD)
-    if not path or not os.path.exists(path):
-        return []
-    conn = None
-    try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT title, body FROM tasks").fetchall()
-    except sqlite3.Error:
-        return []
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-    bodies: list[str] = []
-    for row in rows:
-        body = row["body"]
-        if isinstance(body, (bytes, bytearray)):
-            body = body.decode("utf-8", "replace")
-        if not isinstance(body, str):
-            continue
-        bodies.append(body + "\n" + (row["title"] or ""))
-    return bodies
 
 
 def on_main(branch: str) -> bool:

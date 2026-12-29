@@ -434,19 +434,30 @@ def open_board(path):
         conn.row_factory = sqlite3.Row
         # `sqlite3.connect` is LAZY (= = it opens no file), = = so the
         # connection alone proves nothing. A read is what fails when the
-        # `-shm` is missing, = = so the probe is a read.
+        # database cannot be opened, = = so the probe is a read.
         conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
         return conn
     except sqlite3.Error:
-        # A WAL database that has just been checkpointed has no `-shm`
-        # file, and a read-only connection cannot create one (= = so the
-        # read fails with "unable to open database file"). A WRITE
-        # connection recreates the `-shm`, = = but closing it checkpoints
-        # the WAL and takes the `-shm` away again, = = so the writer stays
-        # OPEN while the read-only connection is made. Measured 2026-12-29:
-        # = = the board's `-shm` is absent after every checkpoint, = = and
-        # that is when the closeout gate and the landing preflight both
-        # reported the board unreadable.
+        # A WAL database needs its `-shm` (= = the shared-memory index)
+        # to be read, = = and the read-only connection CREATES that file
+        # itself when the `-wal` is present. = = So the state that breaks
+        # the read is the one where BOTH the `-wal` and the `-shm` are
+        # gone (= = which is what the daemon's last close leaves when it
+        # removes the WAL's own files), = = and then the read fails with
+        # "unable to open database file".
+        #
+        # MEASURED 2026-12-29 on the live board's own bytes: = = the `-shm`
+        # is PRESENT after a checkpoint under both interpreters; = = a
+        # plain `mode=ro` read CREATES the `-shm` when the `-wal` is
+        # present (= = and reads all 1538 rows); = = and only the missing
+        # `-wal` breaks it. = = An earlier note here said the opposite
+        # (= = "a checkpointed WAL database has no `-shm`"), = = and that
+        # was wrong.
+        #
+        # THE REPAIR: = = a WRITE connection recreates the `-wal`'s
+        # companions, = = so the read is made while that connection is
+        # open, = = and the read itself stays read-only (`mode=ro` = = and
+        # the board's own bytes are unchanged, = = measured).
         writer = None
         try:
             writer = sqlite3.connect(db, timeout=10)
