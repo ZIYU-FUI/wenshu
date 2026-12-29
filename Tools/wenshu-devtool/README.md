@@ -531,6 +531,29 @@ python3 Tools/wenshu-devtool/closeout_gate.py --scope 2026-11-24-flow-gates
 python3 Tools/wenshu-devtool/closeout_gate.py --scope 2026-11-24-flow-gates --json
 ```
 
+## Branch residue census
+
+Every local branch, and what may be done with it. The three verdicts are
+three different questions, and the tool answers each with the evidence it
+read:
+
+- `RESIDUE` (= = the change is already on `main`, = = and no scope's index
+  row names it) = = safe to delete the branch and its worktree.
+- `KEEP` (= = the change is NOT on `main`) = = another lane's in-flight
+  work, = = do not touch it.
+- `KEEP_THE_NAME` (= = the change is on `main`, = = but a scope's index
+  row names the branch) = = the scope's own gate reads that name to decide
+  whether the ticket landed, = = so delete the branch and leave a same-name
+  tag at the sha that landed (= = `rev_parse` resolves a tag, = = and the
+  residue scan reads only `refs/heads`).
+
+```bash
+python3 Tools/wenshu-devtool/branch_residue.py
+python3 Tools/wenshu-devtool/branch_residue.py --json
+python3 Tools/wenshu-devtool/branch_residue.py --scope 2026-12-02-editor-zone-rewrite
+python3 Tools/wenshu-devtool/branch_residue.py --explain wt/editor-zone-rewrite-008-2026-12-13
+```
+
 ## Review-lane hand-off gate
 
 Another separate tool, because it reads the BOARD instead of the source tree.
