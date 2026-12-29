@@ -171,7 +171,7 @@ def worktrees() -> dict[str, str]:
     return held
 
 
-def named_by_a_scope_row() -> dict[str, list[str]]:
+def named_by_a_scope() -> dict[str, list[str]]:
     """branch name -> the scopes that name it.
 
     THE READER IS THE GATE'S, = = WHOLE: = = the census calls
@@ -190,10 +190,13 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
     gate resolves no name for it) = = = EXCEPT when the index parses to
     ZERO rows (= = then the issue files ARE the ticket set, = = nothing is
     unlisted, = = and each of them is read and resolved body-first).
-    So the union named two names where the gate resolves one, = = and
-    named a name the gate does not resolve at all. = = The census.s job
-    is to say which branches may be cleaned, = = and a name the gate does
-    not resolve does not hold a ticket open.
+    ⇒ ⇒ ⇒ AND THE UNION IS WRONG IN THE ROWS-PRESENT ARM ONLY: = = there,
+    the gate resolves one name per ticket and the union named two (= = the
+    index row AND the body), = = and it named a name the gate does not
+    resolve at all. = = In the ZERO-rows arm the union names exactly what
+    the gate names, = = because there the ticket set IS the issue files.
+    The census.s job is to say which branches may be cleaned, = = and a
+    name the gate does not resolve does not hold a ticket open.
 
     ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
     paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a
@@ -251,7 +254,7 @@ def worktree_dirty(path: str) -> int:
 
 
 def classify() -> list[dict]:
-    named = named_by_a_scope_row()
+    named = named_by_a_scope()
     held = worktrees()
     rows: list[dict] = []
     for branch in branches():
