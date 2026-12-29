@@ -60,6 +60,48 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
+
+def _shared_checkout() -> Path:
+    """The checkout that holds the PLAN OF RECORD (= = `.scratch/`).
+
+    ⇒ ⇒ ⇒ AND THIS IS NOT THE WORKTREE: = = a scope's `issues/_index.md`
+    lives in the SHARED checkout's `.scratch/`, = = and a worktree has no
+    `.scratch/` of its own. = = MEASURED 2026-12-29: = = the same repo read
+    from the worktree and from the shared checkout printed DIFFERENT
+    verdicts for the branches a scope names (= = the worktree could not see
+    the scope rows, = = so it called them residue). = = A tool that answers
+    differently depending on where it runs is worse than no tool, = = so the
+    plan of record is read from the checkout that holds it.
+
+    ⇒ ⇒ ⇒ AND THE COMMON DIR IS THE DOOR: = = `git rev-parse --git-common-dir`
+    names the shared checkout from any worktree (= = and from the shared
+    checkout itself it names the same place).
+    """
+    proc = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=str(REPO),
+        capture_output=True,
+        text=True,
+    )
+    common = (proc.stdout or "").strip()
+    if not common or not common.startswith("/"):
+        return REPO
+    # the common dir is `<checkout>/.git` (= = or `<checkout>/.git/worktrees/<name>`)
+    root = Path(common)
+    if root.name == ".git":
+        root = root.parent
+    elif root.parent.name == ".git":
+        root = root.parent.parent
+    # = = AND THE FALLBACK IS THE REPO, = = never a path off the root:
+    # = = a failed `git rev-parse` must not send the plan of record to
+    # = = `/.scratch`.
+    if root.parent == root or len(root.parts) < 3:
+        return REPO
+    return root
+
+
+PLAN_ROOT = _shared_checkout() / ".scratch"
+
 # A branch-shaped token: = = a path-like name with at least one separator.
 _TOKEN = r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._/-]*"
 
@@ -141,7 +183,7 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
     """
     named: dict[str, list[str]] = {}
     live = set(branches())
-    scratch = REPO / ".scratch"
+    scratch = PLAN_ROOT
     if scratch.is_dir():
         for index in sorted(scratch.glob("*/issues/_index.md")):
             scope = index.parent.parent.name
