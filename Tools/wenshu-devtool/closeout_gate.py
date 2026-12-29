@@ -454,8 +454,12 @@ def open_board(path):
             conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
             conn.row_factory = sqlite3.Row
             conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
-            # the reader holds the shm open from here (= = the writer stays
-            # open too, = = and both are closed by the process exit)
+            # The reader holds the shm from here (= = it reads fine after
+            # the writer is closed, = = measured), = = so the writer is
+            # closed now (= = the gate does not hold the board open for
+            # the life of the process).
+            writer.close()
+            writer = None
             return conn
         except sqlite3.Error:
             if writer is not None:
