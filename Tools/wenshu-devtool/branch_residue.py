@@ -161,21 +161,28 @@ def worktrees() -> dict[str, str]:
 
 
 def named_by_a_scope_row() -> dict[str, list[str]]:
-    """branch name -> the scopes whose index row names it.
+    """branch name -> the scopes that name it.
 
-    TWO SOURCES, because the gate reads TWO:
+    THREE SOURCES, because the gate reads THREE:
 
-    1. a scope's plan of record (= = `.scratch/<scope>/issues/_index.md`),
+    1. a scope's index row (= = `closeout_gate.index_branch`),
+    2. a scope's ISSUE FILE body (= = `closeout_gate.named_branch`), = =
        and
-    2. a card body on the board.
+    3. a card body on the board.
 
-    ⇒ ⇒ ⇒ AND THE SECOND SOURCE IS NOT OPTIONAL: = = `closeout_gate.py`'s
-    `scope_cards` reads a card's BODY first (= = and the body is where a
-    review card names the branch it reviews), = = so a branch named only
-    in a card body is a name the gate resolves. = = Measured 2026-12-29:
-    = = 34 live local branches are named in a card body and in no index
-    row, = = so a census that reads only the index calls them RESIDUE
-    (= = "safe to delete") = = while the gate reads the name.
+    ⇒ ⇒ ⇒ AND THE READERS ARE THE GATE'S OWN: = = `index_branch` and
+    `named_branch` are imported from `closeout_gate.py`, = = so the census
+    and the gate cannot answer differently about the same name (= = one
+    reader, = = one answer). = = MEASURED 2026-12-29: = = a branch named
+    ONLY in a scope's issue file body (= = its index row's branch cell
+    reads "—") = = is a name the gate resolves, = = and a census that
+    reads only the index row calls it RESIDUE (= = "safe to delete").
+
+    ⇒ ⇒ ⇒ AND THE SECOND SOURCE IS NOT OPTIONAL EITHER: = =
+    `closeout_gate.py`'s `scope_cards` reads a card's BODY first, = = and
+    a review card names the branch it reviews there. = = Measured
+    2026-12-29: = = 34 live local branches are named in a card body and in
+    no index row.
 
     ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
     paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a
@@ -183,26 +190,49 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
     """
     named: dict[str, list[str]] = {}
     live = set(branches())
-    scratch = PLAN_ROOT
-    if scratch.is_dir():
-        for index in sorted(scratch.glob("*/issues/_index.md")):
-            scope = index.parent.parent.name
-            for line in index.read_text(encoding="utf-8").splitlines():
-                if not line.startswith("|"):
-                    continue
-                cells = [c.strip() for c in line.split("|")]
-                for cell in cells:
-                    name = cell.strip("`")
-                    if re.fullmatch(_TOKEN, name) and "/" in name and name in live:
-                        named.setdefault(name, [])
-                        if scope not in named[name]:
-                            named[name].append(scope)
+    for scope, branch in _scope_branches():
+        if branch and branch in live:
+            named.setdefault(branch, [])
+            if scope not in named[branch]:
+                named[branch].append(scope)
     for name, scopes in named_in_a_card_body(live).items():
         for scope in scopes:
             named.setdefault(name, [])
             if scope not in named[name]:
                 named[name].append(scope)
     return named
+
+
+def _scope_branches() -> list[tuple[str, str]]:
+    """(scope, branch) for every branch a scope's own plan names.
+
+    The gate's readers, applied to the scope's index row AND to each
+    issue file's body.
+    """
+    import closeout_gate
+
+    found: list[tuple[str, str]] = []
+    scratch = PLAN_ROOT
+    if not scratch.is_dir():
+        return found
+    for issues in sorted(scratch.glob("*/issues")):
+        scope = issues.parent.name
+        index = issues / "_index.md"
+        if index.is_file():
+            _header, rows = closeout_gate.parse_index(index)
+            for row in rows.values():
+                branch = closeout_gate.index_branch(row)
+                if branch:
+                    found.append((scope, branch))
+        for issue in sorted(issues.glob("*.md")):
+            if issue.name == "_index.md":
+                continue
+            branch = closeout_gate.named_branch(
+                issue.read_text(encoding="utf-8"), str(REPO)
+            )
+            if branch:
+                found.append((scope, branch))
+    return found
 
 
 def named_in_a_card_body(live: set[str]) -> dict[str, list[str]]:
