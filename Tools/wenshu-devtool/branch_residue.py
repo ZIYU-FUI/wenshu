@@ -163,24 +163,23 @@ def worktrees() -> dict[str, str]:
 def named_by_a_scope_row() -> dict[str, list[str]]:
     """branch name -> the scopes that name it.
 
-    THE SOURCES ARE THE GATE'S, = = and only the gate's: = = a scope's
-    index row (= = `closeout_gate.index_branch`) and a scope's issue file
-    body (= = `closeout_gate.named_branch`). = = The census names what
-    the gate resolves, = = because the census.s job is to say which
-    branches may be cleaned, = = and a name the gate does not resolve
-    does not hold a ticket open.
+    THE READER IS THE GATE'S, = = WHOLE: = = the census calls
+    `closeout_gate.read_tickets`, = = which is the one function that
+    decides a scope's ticket set and resolves each ticket's branch (= =
+    the issue file body first, = = the index row as the fallback). = = So
+    the census and the gate cannot answer differently about the same
+    names: = = there is one reader.
 
-    ⇒ ⇒ ⇒ AND A CARD BODY IS NOT ONE OF THEM: = = an earlier version read
-    the board's card bodies too (= = 34 live branches were "named" that
-    way). = = MEASURED 2026-12-29: = = **no gate path parses a branch
-    from a card body** (= = `closeout_gate.py`'s readers are the index
-    row and the issue file body, = = and nothing else), = = so those 34
-    names were the census's own, = = found by a bare substring test
-    (= = which also "names" the trunk `main`, = = because 1243 card
-    bodies mention it, = = and which counts a name as named when it is
-    a SUBSTRING of another branch's name). = = ⇒ ⇒ ⇒ AND THE VERDICT IS
-    THE GATE'S VERDICT: = = the census and the gate now answer about the
-    same names, = = from the same readers.
+    ⇒ ⇒ ⇒ AND WHY NOT A UNION OF THE TWO READERS: = = an earlier version
+    unioned `index_branch` over the index rows and `named_branch` over
+    EVERY issue file body. = = MEASURED 2026-12-29 by the review lane:
+    the gate resolves ONE name per ticket (= = body first, = = index row
+    as the fallback), = = and its ticket set is the INDEX'S ROW SET (= = an
+    issue file the index does not name is a leftover, = = and the gate
+    resolves no name for it). = = So the union named two names where the
+    gate resolves one, = = and named a name the gate does not resolve at
+    all. = = The census.s job is to say which branches may be cleaned, = =
+    and a name the gate does not resolve does not hold a ticket open.
 
     ⇒ ⇒ ⇒ AND ONLY A REAL BRANCH COUNTS: = = an index row also holds FILE
     paths (= = `Tests/.../QuietWindow.swift`), = = and a path is not a
@@ -197,10 +196,9 @@ def named_by_a_scope_row() -> dict[str, list[str]]:
 
 
 def _scope_branches() -> list[tuple[str, str]]:
-    """(scope, branch) for every branch a scope's own plan names.
+    """(scope, branch) for every branch the gate resolves for a scope.
 
-    The gate's readers, applied to the scope's index row AND to each
-    issue file's body.
+    The gate's own reader, = = over every scope the plan of record holds.
     """
     import closeout_gate
 
@@ -208,21 +206,15 @@ def _scope_branches() -> list[tuple[str, str]]:
     scratch = PLAN_ROOT
     if not scratch.is_dir():
         return found
+    repo = str(scratch.parent)
     for issues in sorted(scratch.glob("*/issues")):
         scope = issues.parent.name
-        index = issues / "_index.md"
-        if index.is_file():
-            _header, rows = closeout_gate.parse_index(index)
-            for row in rows.values():
-                branch = closeout_gate.index_branch(row)
-                if branch:
-                    found.append((scope, branch))
-        for issue in sorted(issues.glob("*.md")):
-            if issue.name == "_index.md":
-                continue
-            branch = closeout_gate.named_branch(
-                issue.read_text(encoding="utf-8"), str(REPO)
-            )
+        try:
+            read = closeout_gate.read_tickets(repo, scope)
+        except (OSError, ValueError):
+            continue
+        for ticket in read.get("tickets", []):
+            branch = ticket.get("branch")
             if branch:
                 found.append((scope, branch))
     return found
@@ -260,14 +252,18 @@ def classify() -> list[dict]:
         elif scopes:
             verdict = "KEEP_THE_NAME"
             why = (
-                "the change is on main, but the scope's index row names this branch "
-                f"(= = {', '.join(scopes)}), = = and closeout_gate.py reads that name to "
-                "decide whether the ticket landed (= = delete the branch, = = leave a "
-                "same-name tag at the sha that landed)"
+                "the change is on main, but the scope resolves this branch for one of "
+                f"its tickets (= = {', '.join(scopes)}), = = and closeout_gate.py reads "
+                "that name to decide whether the ticket landed (= = the issue file body "
+                "first, = = the index row as the fallback; = = delete the branch, = = leave "
+                "a same-name tag at the sha that landed)"
             )
         else:
             verdict = "RESIDUE"
-            why = "the change is on main and no scope row names it (= = safe to delete)"
+            why = (
+                "the change is on main and no scope resolves a name for it "
+                "(= = safe to delete)"
+            )
         rows.append({
             "branch": branch,
             "verdict": verdict,

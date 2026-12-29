@@ -441,20 +441,23 @@ def open_board(path):
         # A WAL database needs its `-shm` (= = the shared-memory index)
         # to be read, = = and the read-only connection CREATES that file
         # itself when the `-wal` is present. = = So the state that breaks
-        # the read is the one where BOTH the `-wal` and the `-shm` are
-        # gone (= = which is what the daemon's last close leaves when it
-        # removes the WAL's own files), = = and then the read fails with
-        # "unable to open database file".
+        # the read is the one where the `-wal` is GONE: = = then there is
+        # nothing to index, = = and the read fails with "unable to open
+        # database file".
         #
-        # MEASURED 2026-12-29 on the live board's own bytes: = = the `-shm`
-        # is PRESENT after a checkpoint under both interpreters; = = a
-        # plain `mode=ro` read CREATES the `-shm` when the `-wal` is
-        # present (= = and reads all 1538 rows); = = and only the missing
-        # `-wal` breaks it. = = An earlier note here said the opposite
-        # (= = "a checkpointed WAL database has no `-shm`"), = = and that
+        # MEASURED 2026-12-29 on copies of the live board's own bytes:
+        # the `-wal` and the `-shm` present = = the read is OK (= = 1539
+        # rows); = = the `-wal` present and the `-shm` gone = = the read
+        # is OK (= = the read creates the `-shm`, = = 1539 rows); = = the
+        # `-wal` gone and the `-shm` present = = the read FAILS; = = and
+        # both gone = = the read FAILS. = = ⇒ ⇒ ⇒ THE MISSING `-wal`
+        # ALONE BREAKS IT, = = and the `-shm` is not the thing that
+        # matters. = = An earlier note here said the opposite (= = "a
+        # checkpointed WAL database has no `-shm`", = = and "only the
+        # missing `-wal` breaks it" = = in the same block), = = and that
         # was wrong.
         #
-        # THE REPAIR: = = a WRITE connection recreates the `-wal`'s
+        # THE REPAIR: = = a WRITE connection recreates the WAL's own
         # companions, = = so the read is made while that connection is
         # open, = = and the read itself stays read-only (`mode=ro` = = and
         # the board's own bytes are unchanged, = = measured).

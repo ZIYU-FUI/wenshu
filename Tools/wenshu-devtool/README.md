@@ -537,15 +537,21 @@ Every local branch, and what may be done with it. The three verdicts are
 three different questions, and the tool answers each with the evidence it
 read:
 
-- `RESIDUE` (= = the change is already on `main`, = = and no scope's index
-  row names it) = = safe to delete the branch and its worktree.
+- `RESIDUE` (= = the change is already on `main`, = = and no scope resolves
+  a name for it) = = safe to delete the branch and its worktree.
 - `KEEP` (= = the change is NOT on `main`) = = another lane's in-flight
   work, = = do not touch it.
-- `KEEP_THE_NAME` (= = the change is on `main`, = = but a scope's index
-  row names the branch) = = the scope's own gate reads that name to decide
-  whether the ticket landed, = = so delete the branch and leave a same-name
-  tag at the sha that landed (= = `rev_parse` resolves a tag, = = and the
-  residue scan reads only `refs/heads`).
+- `KEEP_THE_NAME` (= = the change is on `main`, = = but a scope resolves a
+  name for one of its tickets) = = the scope's own gate reads that name to
+  decide whether the ticket landed, = = so delete the branch and leave a
+  same-name tag at the sha that landed (= = `rev_parse` resolves a tag, = =
+  and the residue scan reads only `refs/heads`).
+
+⇒ ⇒ ⇒ AND THE NAME A SCOPE RESOLVES: = = the issue file body first, = =
+the index row as the fallback, = = one name per ticket, = = and the
+ticket set is the index's rows (= = an issue file the index does not name
+is a leftover). = = The census reads that through the gate's own
+`read_tickets`, = = so the two cannot answer differently.
 
 ```bash
 python3 Tools/wenshu-devtool/branch_residue.py
