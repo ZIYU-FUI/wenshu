@@ -432,9 +432,35 @@ def open_board(path):
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
+        # `sqlite3.connect` is LAZY (= = it opens no file), = = so the
+        # connection alone proves nothing. A read is what fails when the
+        # `-shm` is missing, = = so the probe is a read.
+        conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
         return conn
     except sqlite3.Error:
-        return None
+        # A WAL database that has just been checkpointed has no `-shm`
+        # file, and a read-only connection cannot create one (= = so the
+        # read fails with "unable to open database file"). A WRITE
+        # connection recreates the `-shm`, = = but closing it checkpoints
+        # the WAL and takes the `-shm` away again, = = so the writer stays
+        # OPEN while the read-only connection is made. Measured 2026-12-29:
+        # = = the board's `-shm` is absent after every checkpoint, = = and
+        # that is when the closeout gate and the landing preflight both
+        # reported the board unreadable.
+        writer = None
+        try:
+            writer = sqlite3.connect(db, timeout=10)
+            writer.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            # the reader holds the shm open from here (= = the writer stays
+            # open too, = = and both are closed by the process exit)
+            return conn
+        except sqlite3.Error:
+            if writer is not None:
+                writer.close()
+            return None
 
 
 def scope_cards(conn, scope):
