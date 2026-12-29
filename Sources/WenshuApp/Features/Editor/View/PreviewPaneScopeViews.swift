@@ -36,12 +36,12 @@ extension PreviewPane {
     @ViewBuilder
 
     func referenceScopeView(category: EntityCategory?, tagOverride: String? = nil) -> some View {
-        //  — 'search,': apply the search filter (=
-        // previewSearchQuery) on top of the category filter. Both filters
-        // compose (= all entities → search filter → category filter).
-        // The entities come from the store's ONE list (= = the index is
-        // read once per library change, = = on the main actor (= = the
-        // library's own door is main-actor isolated), = = and the body
+        //  — 'search,': apply the search filter (= the host's binding over
+        // the material pane's own search text) on top of the category
+        // filter. Both filters compose (= all entities → search filter →
+        // category filter). The entities come from the store's ONE list (= =
+        // the index is read once per library change, = = on the main actor (= =
+        // the library's own door is main-actor isolated), = = and the body
         // pass reads nothing). = = A scope view that read the index
         // here would re-read it on every observation tick.
         let searched = PreviewPaneOps.searchFilteredEntities(referenceDocuments.documents, query: resolvedSearchQuery)
