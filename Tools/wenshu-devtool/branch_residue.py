@@ -13,21 +13,28 @@ three answers that are NOT the same question:
    work, = = whatever lane made it has not landed it yet. That is NOT
    residue, = = and the tool says so instead of deleting it.
 
-3. A branch NAMED BY A SCOPE'S INDEX ROW is the scope's RECORD, = = and the
-   scope's own gate (`closeout_gate.py`) reads that name to decide whether
-   the ticket landed (= = `ticket_landed` = = `rev_parse(branch)` + the
-   ancestry test). Deleting it flips a LANDED row to NOT LANDED. So the
-   name has to SURVIVE, = = and a same-name TAG keeps it resolvable
-   (= = `rev_parse` resolves a tag, = = and the residue scan reads only
-   `refs/heads`).
+3. A branch A SCOPE RESOLVES for one of its tickets is the scope's RECORD,
+   = = and the scope's own gate (`closeout_gate.py`) reads that name to
+   decide whether the ticket landed (= = `ticket_landed` = =
+   `rev_parse(branch)` + the ancestry test). Deleting it flips a LANDED
+   row to NOT LANDED. So the name has to SURVIVE, = = and a same-name TAG
+   keeps it resolvable (= = `rev_parse` resolves a tag, = = and the
+   residue scan reads only `refs/heads`).
+
+   = = THE NAME A SCOPE RESOLVES: = = the issue file body first, = = the
+   index row as the fallback, = = one name per ticket, = = and the ticket
+   set is the index's rows (= = an issue file the index does not name is
+   a leftover, = = and the gate resolves no name for it). = = The census
+   reads that through the gate's own `read_tickets`.
 
 THE THREE VERDICTS
 ==================
-- `RESIDUE`    = = the change is on `main` and no scope row names it
+- `RESIDUE`    = = the change is on `main` and no scope resolves a name
+                  for it
                   = = safe to delete the branch and its worktree.
 - `KEEP`       = = the change is not on `main`
                   = = another lane's in-flight work, = = do not touch it.
-- `KEEP_THE_NAME` = = the change is on `main` BUT a scope row names it
+- `KEEP_THE_NAME` = = the change is on `main` BUT a scope resolves a name
                   = = delete the branch, = = leave a same-name tag
                      pointing at the sha that landed.
 
@@ -35,8 +42,9 @@ WHAT IT MEASURES
 ================
 - `git diff --name-only main...<branch>` empty = = the change is on main.
 - `git rev-list --count main..<branch>` = = the commits main lacks.
-- every scope's `issues/_index.md` (= = the plan of record) = = the rows
-  that name a branch.
+- every scope's resolved ticket names (= = through the gate's own
+  `read_tickets` = = the issue file body first, = = the index row as the
+  fallback, = = over the index's rows).
 - the worktrees under `.worktrees/` = = the disk residue (= = the bytes,
   = = and only the bytes, = = are residue; = = the branch is a record).
 
@@ -124,7 +132,7 @@ def branches() -> list[str]:
 
     A same-name tag makes `%(refname:short)` ambiguous (= = git answers
     `heads/wt/foo`), = = so the full ref is read and the prefix stripped
-    here (= = the branch's name is what a scope row names).
+    here (= = the branch's name is what a scope resolves for a ticket).
     """
     out = git_out("for-each-ref", "--format=%(refname)", "refs/heads")
     names = []
