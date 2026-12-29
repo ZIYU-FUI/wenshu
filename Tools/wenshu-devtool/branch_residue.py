@@ -77,7 +77,7 @@ def _shared_checkout() -> Path:
     `.scratch/` of its own. = = MEASURED 2026-12-29: = = the same repo read
     from the worktree and from the shared checkout printed DIFFERENT
     verdicts for the branches a scope names (= = the worktree could not see
-    the scope rows, = = so it called them residue). = = A tool that answers
+    the plan of record, = = so it called them residue). = = A tool that answers
     differently depending on where it runs is worse than no tool, = = so the
     plan of record is read from the checkout that holds it.
 
@@ -294,7 +294,7 @@ def explain(branch: str) -> int:
     print(f"verdict       : {row['verdict']}")
     print(f"why           : {row['why']}")
     print(f"main lacks    : {row['commits_main_lacks']} commit(s)")
-    print(f"named by      : {', '.join(row['named_by_scope']) or '(no scope row)'}")
+    print(f"named by      : {', '.join(row['named_by_scope']) or '(no scope resolves a name)'}")
     if row["worktree"]:
         print(f"worktree      : {row['worktree']} (= = {row['worktree_dirty']} dirty line(s))")
     else:
