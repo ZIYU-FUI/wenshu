@@ -285,6 +285,31 @@ def run_case_3(root: Path) -> None:
           board_read.file_cards(BOARD) is None)
     os.environ.pop("HERMES_HOME", None)
 
+    # The reader's OWN failure shape (= = the shape the sixteen call sites
+    # already handle): it RAISES, and it never brings a board into being.
+    reader_dir = root / "reader"
+    reader_dir.mkdir(parents=True, exist_ok=True)
+    missing = reader_dir / "not-there.db"
+    try:
+        board_read.open_readonly(missing)
+        check("3.5 a missing board file raises, and is NOT created", False,
+              "the reader returned a connection")
+    except sqlite3.Error as exc:
+        check("3.5 a missing board file raises, and is NOT created",
+              not missing.exists() and "could not be found" in str(exc),
+              f"{exc}; file created = {missing.exists()}")
+    corrupt = reader_dir / "corrupt.db"
+    corrupt.write_bytes(b"this is not a database")
+    before = corrupt.read_bytes()
+    try:
+        board_read.open_readonly(corrupt)
+        check("3.6 a file that is not a database raises, and its bytes are untouched",
+              False, "the reader returned a connection")
+    except sqlite3.Error as exc:
+        check("3.6 a file that is not a database raises, and its bytes are untouched",
+              corrupt.read_bytes() == before,
+              f"{exc}")
+
 
 def run_case_4(root: Path) -> None:
     """A BLOB body comes back as text, because gates read text."""

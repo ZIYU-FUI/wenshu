@@ -98,6 +98,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import card_title  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
@@ -186,7 +187,7 @@ def _board_cards(board: str | None = None) -> list[dict] | None:
         print(f"no board database at {db}", file=sys.stderr)
         return None
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+        conn = board_read.open_readonly(db)
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
             "SELECT id, title, body, status, assignee, created_at FROM tasks"

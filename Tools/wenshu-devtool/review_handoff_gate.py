@@ -88,6 +88,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
 # The profiles that CREATE a review card (= = the review lane).
@@ -133,7 +134,7 @@ def _read_only(path: Path) -> sqlite3.Connection:
     and `query_only` is the belt (= = every statement is refused, so a
     stray INSERT cannot land even if the URI were rewritten).
     """
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+    conn = board_read.open_readonly(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only=1")
     return conn

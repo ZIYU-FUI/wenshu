@@ -58,6 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 import wave_gate  # noqa: E402  (sibling module, same directory)
 
@@ -78,7 +79,7 @@ def board_db_path(board: str = product_lines.DEFAULT_BOARD) -> Path | None:
 
 
 def _connect(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+    return board_read.open_readonly(path)
 
 
 def read_cards(conn: sqlite3.Connection) -> list[dict]:

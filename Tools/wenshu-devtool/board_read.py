@@ -149,6 +149,79 @@ def cli_cards(board: str | None) -> list[dict] | None:
     return list(data)
 
 
+def open_readonly(path) -> "sqlite3.Connection":
+    """Open a board database READ-ONLY, or raise `sqlite3.Error`.
+
+    ⇒ ⇒ ⇒ AND IT RAISES, = = AND IT DOES NOT RETURN None: = = the shape
+    the sixteen call sites already handle is a raised `sqlite3.Error`
+    (= = `sqlite3.connect` raised it before), = = and a reader that
+    returned None instead would slip past every `except sqlite3.Error`
+    and fail later on a `None.execute`. = = MEASURED 2026-12-30 by the
+    review lane: = = the sites whose None was unhandled.
+
+    ⇒ ⇒ ⇒ AND A READ-ONLY CONNECTION CANNOT OPEN A WAL DATABASE WHOSE
+    `-wal` IS GONE: = = sqlite needs the `-shm` (= = the shared-memory
+    index of the WAL), = = a read-only connection may not create one, = =
+    and the read fails with "unable to open database file". = = MEASURED
+    2026-12-30 on this board: = = the `-wal` is absent after the daemon's
+    last close, = = and `SELECT * FROM tasks` over `mode=ro` failed while
+    the card-by-id read (= = which does not scan the board) succeeded.
+
+    ⇒ ⇒ ⇒ AND THE REPAIR KEEPS THE READ READ-ONLY: = = a WRITE
+    connection recreates the WAL's companions, = = so the read is made
+    while that connection is open, = = and the read itself is still
+    `mode=ro` (= = and the board's own bytes and mtime are unchanged, = =
+    measured).
+
+    ⇒ ⇒ ⇒ AND `sqlite3.connect` IS LAZY (= = it opens no file), = = so
+    the probe is a READ (= = the connection alone proves nothing).
+
+    ⇒ ⇒ ⇒ AND THE WRITER IS CLOSED WHEN THE READ IS PROVED: = = the
+    reader holds the `-shm` on its own (= = measured: = = it reads fine
+    after the writer is closed), = = so the process does not hold the
+    board open for its life.
+
+    ⇒ ⇒ ⇒ AND THE READER NEVER BRINGS A BOARD INTO BEING: = = a board
+    file that is not there is a FACT (= = the board was never read), = =
+    not a file to create, = = so the reader refuses a missing path
+    BEFORE it opens anything (= = measured 2026-12-30: = = the repair's
+    plain `sqlite3.connect(path)` CREATED a 0-byte board, = = and the
+    read then answered "a board with no cards" for a board that was
+    never there (= = which is the `None` and `[]` collapse this module
+    exists to prevent)). = = The repair therefore opens `mode=rw` (= =
+    read-write, = = and NO create), = = so a path that is not there
+    fails there too (= = "unable to open database file", = = and nothing
+    is written).
+    """
+    if path is None:
+        raise sqlite3.Error("the board file could not be found")
+    path = str(path)
+    if not Path(path).is_file():
+        raise sqlite3.Error("the board file could not be found")
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        return conn
+    except sqlite3.Error:
+        pass
+    writer = None
+    try:
+        writer = sqlite3.connect(f"file:{path}?mode=rw", uri=True, timeout=10)
+        writer.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        writer.close()
+        writer = None
+        return conn
+    except sqlite3.Error as exc:
+        if writer is not None:
+            try:
+                writer.close()
+            except sqlite3.Error:
+                pass
+        raise sqlite3.Error(f"the board file could not be opened: {exc}") from exc
+
+
 def db_path(board: str | None) -> Path | None:
     """The board's database file, or None when it cannot be found.
 
@@ -208,7 +281,7 @@ def file_cards(
         print("the board file could not be found", file=sys.stderr)
         return None
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        conn = open_readonly(path)
     except sqlite3.Error as exc:
         print(f"the board file could not be opened: {exc}", file=sys.stderr)
         return None
@@ -281,7 +354,7 @@ def attach_runs(cards: list[dict], board: str | None) -> None:
     if path is None or not cards:
         return
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        conn = open_readonly(path)
     except sqlite3.Error:
         return
     try:

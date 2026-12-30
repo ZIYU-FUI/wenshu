@@ -53,6 +53,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
+
 HERMES_HOME = Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
 # The BOARDS live under the GLOBAL hermes home (the default profile's), not
 # under the profile that happens to be running this script. A worker profile's
@@ -141,7 +144,7 @@ def _card_session(conn: sqlite3.Connection, task_id: str) -> str | None:
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=20)
+    conn = board_read.open_readonly(path)
     conn.execute("PRAGMA busy_timeout=15000")
     return conn
 
@@ -172,15 +175,23 @@ def main() -> int:
         db_path = BOARDS_DIR / board / "kanban.db"
         if not db_path.exists():
             continue
-        conn = _read_only(db_path)
+        conn = None
         try:
+            conn = _read_only(db_path)
             rows = conn.execute(
                 "SELECT t.id, t.assignee, t.title, r.started_at "
                 "FROM tasks t JOIN task_runs r ON r.id = t.current_run_id "
                 "WHERE t.status = 'running' ORDER BY t.id"
             ).fetchall()
         except sqlite3.Error:
-            conn.close()
+            # ⇒ ⇒ ⇒ AND THE OPEN BELONGS INSIDE THE GUARD: = = the shared
+            # reader RAISES (= = MEASURED 2026-12-30: = = a corrupt board
+            # exits 0 here and skips that board), = = while this file's own
+            # read raised at its first QUERY (= = which is where the guard
+            # below already stood), = = so the open moved into the guard
+            # that used to cover the query.
+            if conn is not None:
+                conn.close()
             continue
         if not rows:
             conn.close()

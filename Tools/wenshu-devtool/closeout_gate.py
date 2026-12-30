@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory: where the boards live)
 
 # The board this gate reads (= the desktop line's board; the mobile line's
@@ -430,7 +431,7 @@ def open_board(path):
     if not db.is_file():
         return None
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        conn = board_read.open_readonly(db)
         conn.row_factory = sqlite3.Row
         # `sqlite3.connect` is LAZY (= = it opens no file), = = so the
         # connection alone proves nothing. A read is what fails when the
@@ -465,7 +466,7 @@ def open_board(path):
         try:
             writer = sqlite3.connect(db, timeout=10)
             writer.execute("SELECT count(*) FROM sqlite_master").fetchone()
-            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            conn = board_read.open_readonly(db)
             conn.row_factory = sqlite3.Row
             conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
             # The reader holds the shm from here (= = it reads fine after

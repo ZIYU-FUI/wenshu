@@ -56,6 +56,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
 HERMES = Path(os.path.expanduser("~/.hermes"))
@@ -117,7 +118,7 @@ def ro(path: Path) -> sqlite3.Connection | None:
     if not path.exists():
         return None
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        conn = board_read.open_readonly(path)
         conn.execute("PRAGMA busy_timeout=20000")
         return conn
     except sqlite3.Error:

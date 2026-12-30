@@ -54,6 +54,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
 # The repo this file lives in. A card worktree carries its own copy of this
@@ -396,7 +397,7 @@ def board_body(board: str, card_id: str) -> str | None:
     if not db.exists():
         return None
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+        conn = board_read.open_readonly(db)
         row = conn.execute("SELECT body FROM tasks WHERE id = ?", (card_id,)).fetchone()
         conn.close()
     except sqlite3.Error:

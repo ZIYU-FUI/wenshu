@@ -37,6 +37,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
 HERMES = Path(os.path.expanduser("~/.hermes"))
@@ -56,7 +57,7 @@ WRITE_TOOLS = {"write_file", "patch", "edit_file"}
 
 def ro(path: Path) -> sqlite3.Connection:
     """Open a database read-only. A locked board must never block a measurement."""
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+    conn = board_read.open_readonly(path)
     conn.execute("PRAGMA busy_timeout=20000")
     return conn
 
@@ -290,7 +291,15 @@ def attach_files(sessions: list[dict]) -> None:
         db = HERMES / "profiles" / prof / "state.db"
         if not db.exists():
             continue
-        conn = ro(db)
+        try:
+            conn = ro(db)
+        except sqlite3.Error:
+            # ⇒ ⇒ ⇒ AND THE OPEN BELONGS INSIDE THE GUARD: = = the shared
+            # reader RAISES (= = MEASURED 2026-12-30: = = a corrupt
+            # profile db is SKIPPED here and the run exits 0), = = while
+            # this file's own read raised at its first QUERY (= = which is
+            # where the guard below already stood).
+            continue
         try:
             for s in sessions:
                 if s["profile"] != prof:
@@ -357,7 +366,15 @@ def guardrail_halts(sessions: list[dict], hermes_root: Path | None = None,
         db = root / "profiles" / prof / "state.db"
         if not db.exists():
             continue
-        conn = ro(db)
+        try:
+            conn = ro(db)
+        except sqlite3.Error:
+            # ⇒ ⇒ ⇒ AND THE OPEN BELONGS INSIDE THE GUARD: = = the shared
+            # reader RAISES (= = MEASURED 2026-12-30: = = a corrupt
+            # profile db is SKIPPED here and the run exits 0), = = while
+            # this file's own read raised at its first QUERY (= = which is
+            # where the guard below already stood).
+            continue
         try:
             for s in sessions:
                 if s["profile"] != prof:

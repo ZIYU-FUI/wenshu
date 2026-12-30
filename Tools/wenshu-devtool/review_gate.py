@@ -64,6 +64,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 import ticket_tier  # noqa: E402  (sibling module, same directory)
 from ticket_tier import normalized, sections  # noqa: E402  (sibling module, same directory)
@@ -259,7 +260,7 @@ def review_cards_for(board: str = BOARD) -> list[dict] | None:
     if path is None:
         return None
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn = board_read.open_readonly(path)
     except sqlite3.Error:
         return None
     try:
@@ -1514,7 +1515,7 @@ def _profiles_of(card_id: str, board: str = BOARD) -> set[str]:
     if path is None:
         return set()
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn = board_read.open_readonly(path)
     except sqlite3.Error:
         return set()
     try:
@@ -1603,7 +1604,7 @@ def implementers_from_board(board: str = BOARD) -> dict[str, str | None]:
     if path is None:
         return out
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn = board_read.open_readonly(path)
     except sqlite3.Error:
         return out
     try:

@@ -100,6 +100,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_read  # noqa: E402  (sibling module, same directory)
 import product_lines  # noqa: E402  (sibling module, same directory)
 
 PROFILE_ROOT = Path.home() / ".hermes/profiles"
@@ -140,7 +141,7 @@ def _session_of_card(card_id: str) -> tuple[str | None, str | None]:
     """Return (profile, session_id) for the session that ran a card."""
     if not BOARD_DB.exists():
         return None, None
-    conn = sqlite3.connect(f"file:{BOARD_DB}?mode=ro", uri=True, timeout=30)
+    conn = board_read.open_readonly(BOARD_DB)
     conn.row_factory = sqlite3.Row
     row = conn.execute(
         "SELECT profile, metadata FROM task_runs WHERE task_id = ? "
@@ -217,7 +218,7 @@ def audit_session(profile: str, session_id: str) -> dict:
             "error": f"no state.db for profile {profile}",
         }
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+        conn = board_read.open_readonly(db)
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
             "SELECT id, role, content, tool_calls, tool_name, timestamp "
@@ -408,7 +409,7 @@ def audit_fanout(profile: str, parent_session_id: str) -> dict:
     db = _profile_db(profile)
     if not db.exists():
         return {"parent": parent_session_id, "error": f"no state.db for {profile}"}
-    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+    conn = board_read.open_readonly(db)
     conn.row_factory = sqlite3.Row
     parent = conn.execute(
         "SELECT * FROM sessions WHERE id = ?", (parent_session_id,)
@@ -611,7 +612,7 @@ def _sessions_of_profile(profile: str, limit: int) -> list[str]:
     db = _profile_db(profile)
     if not db.exists():
         return []
-    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+    conn = board_read.open_readonly(db)
     rows = conn.execute(
         "SELECT session_id FROM session_model_usage WHERE task = '' "
         "GROUP BY session_id ORDER BY sum(input_tokens) DESC LIMIT ?",
